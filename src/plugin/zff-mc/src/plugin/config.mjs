@@ -90,8 +90,12 @@ export function readDshHome (ctx) {
 
 /** 默认配置（与 schemastery 的 Config 默认值一致；改一处要一起改） */
 export const DEFAULT_CONFIG = {
-  /** 哪些 preset 算 ZFF MC 模式（= presets/zff-mc.patch.yml 的 config.id） */
-  modePresets: ['zff-mc'],
+  /** 哪些 preset 算 ZFF MC 模式（服务器陪玩 / 通关游戏） */
+  modePresets: ['zff-mc', 'zff-mc-completion'],
+  /** 第二套模式：通关游戏（独立 prompt 目录 + 自动启动关键词） */
+  completionPreset: 'zff-mc-completion',
+  /** 通关 prompt 目录；null = <promptDir>/completion */
+  completionPromptDir: null,
   /** 管理员玩家名（游戏名，大小写不敏感）。空 = 谁都不能让 AI 下线 */
   adminPlayers: [],
   /** 总计开关：关掉后完全不注入（刹车 0） */
@@ -149,6 +153,8 @@ export function normalizeConfig (raw) {
   const strOr = (v, d) => (typeof v === 'string' && v.trim() ? v.trim() : d)
   return {
     modePresets: arr(c.modePresets, DEFAULT_CONFIG.modePresets),
+    completionPreset: strOr(c.completionPreset, DEFAULT_CONFIG.completionPreset),
+    completionPromptDir: typeof c.completionPromptDir === 'string' && c.completionPromptDir.trim() ? c.completionPromptDir.trim() : null,
     adminPlayers: arr(c.adminPlayers, DEFAULT_CONFIG.adminPlayers),
     enableResume: c.enableResume !== false,
     requireRunSwitch: c.requireRunSwitch !== false,
@@ -180,6 +186,8 @@ try { z = (await import('@deepseek-ai/schemastery')).default ?? null } catch { /
 export const Config = z
   ? z.object({
       modePresets: z.array(z.string()).default(DEFAULT_CONFIG.modePresets),
+      completionPreset: z.string().default(DEFAULT_CONFIG.completionPreset),
+      completionPromptDir: z.string(),
       adminPlayers: z.array(z.string()).default(DEFAULT_CONFIG.adminPlayers),
       enableResume: z.boolean().default(true),
       autoPauseFromChat: z.boolean().default(true),

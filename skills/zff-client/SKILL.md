@@ -8,6 +8,8 @@ description: Use when an AI or harness needs to control, observe, launch, or deb
 ## 两种入口
 
 - **DSH 插件内**：只调用插件工具 `zff_client`；插件包内置 client，`{action:"status"}` 查看，未运行时 `{action:"serve"}` 启动内置 client，`{action:"call",name:"...",args:{...}}` 调工具。不要直接运行 node CLI。
+  - 插件有两套默认模式：服务器陪玩（`zff-mc`）和通关游戏（`zff-mc-completion`）。
+  - 在任意目录的 ZFF 会话输入 `通关游戏`，插件会自动切到通关 prompt 并开始，无需 ▶。
 - **独立命令行**：使用发布版 `bin\zff-client.exe`。不要用 `node src/client/cli.mjs`。
 
 ## 绝对规则

@@ -40,6 +40,7 @@ const SUITES = [
   { name: 'plugin clientOnly (no game execution)', file: `${ROOT}/test/plugin-client-only.mjs` },
   { name: 'plugin integrated client (serve/status/stop)', file: `${ROOT}/test/plugin-integrated-client.mjs` },
   { name: 'plugin prompt integration (zff_client/no stale zff__*)', file: `${ROOT}/test/plugin-prompt-integration.mjs` },
+  { name: 'plugin completion mode (two prompts/通关游戏 auto-start)', file: `${ROOT}/test/plugin-completion-mode.mjs` },
   { name: 'bridge modVersions contract', file: `${ROOT}/test/bridge-mod-versions.mjs` },
   { name: 'release artifacts (client/plugin/bridge)', file: `${ROOT}/test/release-artifacts.mjs` },
   { name: 'docs contract', file: `${ROOT}/scripts/check-docs.mjs` },

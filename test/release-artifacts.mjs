@@ -43,6 +43,10 @@ for (const name of [
   'AI PLAYER MANUEL.md',
   'defaults/tools.md',
   'defaults/rules.md',
+  'defaults/completion/tools.md',
+  'defaults/completion/rules.md',
+  'defaults/completion/persona.md',
+  'presets/zff-mc-completion.patch.yml',
 ]) {
   assert.ok(pluginZip.has(name), name)
 }

@@ -62,10 +62,12 @@ for (const f of files) {
           if (!ins.id || !ins.name) throw new Error('insert entry needs id + name');
         }
       }
-      // The preset must still declare the id the plugin keys on.
+      // Both selectable presets are intentionally supported.
       if (rel.includes('presets')) {
         const preset = doc[0]?.insert?.[0]?.config;
-        if (!preset || preset.id !== 'zff-mc') throw new Error('preset config.id must stay "zff-mc" (index.js keys on it)');
+        if (!preset || !['zff-mc', 'zff-mc-completion'].includes(preset.id)) {
+          throw new Error('preset config.id must be zff-mc or zff-mc-completion')
+        }
         const persona = (preset.plugins ?? []).find((p) => p.id === 'persona');
         if (!persona) throw new Error('the preset no longer mounts the persona plugin');
         const pre = String(persona.config?.prefix ?? '');

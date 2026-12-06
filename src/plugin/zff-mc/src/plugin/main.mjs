@@ -110,6 +110,17 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   const zffHome = join(homeDir, 'zff-mc')
   const promptDir = cfg.promptDir ?? userPromptDir(homeDir)
   const defaultsRoot = pkgRoot ?? join(pluginRoot, 'defaults')
+  const completionPromptDir = cfg.completionPromptDir || join(promptDir, 'completion')
+  const completionDefaultsRoot = join(defaultsRoot, 'completion')
+  const isCompletionPreset = (agent) => presetIdOf(agent) === cfg.completionPreset
+  const promptModeOf = (agent) => {
+    const st = stateOf(agent)
+    return st?.promptMode === 'completion' || isCompletionPreset(agent) ? 'completion' : 'server'
+  }
+  const promptPathsForMode = (mode) => mode === 'completion'
+    ? { mode, dir: completionPromptDir, pkgRoot: existsSync(completionDefaultsRoot) ? completionDefaultsRoot : defaultsRoot }
+    : { mode: 'server', dir: promptDir, pkgRoot: defaultsRoot }
+  const promptPaths = (agent) => promptPathsForMode(promptModeOf(agent))
   const logFile = join(zffHome, 'logs', 'zff-mc.log')
   /** 最近一次用到的工作目录：没有会话时全局心跳也要知道往哪打（需求 6） */
   const lastWsFile = join(zffHome, 'zff-workspace.json')
@@ -893,14 +904,18 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
    */
   const buildPromptBundle = (agent) => {
     const ws = workspaceOf(agent)
-    const bundle = readBundle({ dir: promptDir, pkgRoot: defaultsRoot })
+    const paths = promptPaths(agent)
+    const bundle = readBundle({ dir: paths.dir, pkgRoot: paths.pkgRoot })
     const facts = {
       playerName: cfg.launcher?.playerName,
       server: cfg.launcher?.server,   // 账号/服务器只是"事实"，不再用于启动（启动器已移除）
       presetId: presetIdOf(agent),
+      promptMode: paths.mode,
+      promptModeLabel: paths.mode === 'completion' ? '通关游戏' : '服务器陪玩',
+      completionKick: stateOf(agent)?.completionKick || null,
       workspace: ws,
       runtimeDir: ws ? runtimeDir(ws) : null,
-      promptDir,
+      promptDir: paths.dir,
       manual: manualFact(),
       runSwitch: (stateOf(agent)?.run?.state ?? runStateOf(agent).state) === 'running' ? '⏸ 进行中（允许续跑）' : '▶ 已结束（不要续跑，玩家可以自由提问）',
       cli: cliPath(),
@@ -935,6 +950,12 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       if (!decision || decision.kind !== 'enter') return decision
       if (isChildSession(agent)) return decision   // 子代理有自己的提示词与生命周期，别塞续跑文案
+      if (isZffMode(agent)) {
+        try {
+          const hit = modeRequestOf(decision.messages)
+          if (hit) activatePromptMode(agent, hit)
+        } catch (e) { pushError('通关/陪玩触发检测失败', e) }
+      }
       const msgs = []
       // ① 待投递的续跑/事件提示行（steer 不可用时的降落伞）
       if (pendingNotices.length) {
@@ -965,14 +986,17 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const built = buildPromptBundle(agent)
         const ledger = promptLedgerOf(agent)
         if (ledger.fp !== built.fp || !ledger.delivered) {
+          const paths = promptPaths(agent)
           const truncNote = PROMPT_SLOTS
-            .filter((s) => readSlot({ slot: s.slot, dir: promptDir, pkgRoot: defaultsRoot }).truncated === true)
+            .filter((s) => readSlot({ slot: s.slot, dir: paths.dir, pkgRoot: paths.pkgRoot }).truncated === true)
             .map((s) => s.slot)
-          const head = `Instructions from: zff-mc/prompts/{rules,tools,persona}.md`
+          const head = paths.mode === 'completion'
+            ? 'Instructions from: zff-mc/prompts/completion/{rules,tools,persona}.md'
+            : 'Instructions from: zff-mc/prompts/{rules,tools,persona}.md'
           const note = truncNote.length ? `\n\n（提示：这些槽位超过 64 KB 已被截断：${truncNote.join(', ')}）` : ''
           msgs.push(makeNoticeMessage({
             text: `${head}\n\n${built.text}${note}`,
-            summary: 'ZFF MC 提示词（A 工具 / B 规则 / C 角色）',
+            summary: paths.mode === 'completion' ? 'ZFF MC 通关提示词（A/B/C）' : 'ZFF MC 提示词（A 工具 / B 规则 / C 角色）',
           }))
           ledger.fp = built.fp
           ledger.delivered = true
@@ -997,6 +1021,50 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     let l = promptLedger.get(agent)
     if (!l) { l = { fp: null, delivered: false, sources: {}, sections: [], skipped: [] }; promptLedger.set(agent, l) }
     return l
+  }
+
+  /** Text of a DSH user message; content may be a string or content-block array. */
+  const messageText = (m) => {
+    const c = m?.content
+    if (typeof c === 'string') return c
+    if (Array.isArray(c)) return c.map((x) => (typeof x === 'string' ? x : String(x?.text ?? ''))).join(' ')
+    return String(c?.text ?? '')
+  }
+  const isUserMessage = (m) => m?.role === 'user' && String(m?.source?.kind ?? '') !== SOURCE_KIND
+  const modeRequestOf = (messages) => {
+    const users = (Array.isArray(messages) ? messages : []).filter(isUserMessage)
+    const last = users[users.length - 1]
+    if (!last) return null
+    const text = messageText(last)
+    const mode = /通关游戏/.test(text) ? 'completion' : (/服务器陪玩|陪玩模式/.test(text) ? 'server' : null)
+    if (!mode) return null
+    const key = String(last.id ?? last.messageId ?? hashString(`${mode}\n${text}`))
+    return { mode, key, text }
+  }
+  const activatePromptMode = (agent, hit, t = now()) => {
+    const st = stateOf(agent)
+    if (!st || st.lastModeKey === hit.key) return
+    st.lastModeKey = hit.key
+    st.promptMode = hit.mode
+    st.completionKick = hit.mode === 'completion'
+      ? '玩家已在对话中输入「通关游戏」。这是正式的通关任务：先连上 client，按通关路线从当前进度继续，不要停在请示/汇报。'
+      : null
+    st.completionRequested = hit.mode === 'completion'
+    st.idleStreak = 0
+    st.selfStreak = 0
+    st.lowPower = false
+    promptLedger.delete(agent)   // 立即重投对应模式的 A/B/C
+    if (hit.mode === 'completion') {
+      try {
+        const ws = workspaceOf(agent)
+        if (ws) {
+          const w = writeRun(ws, 'running', 'chat:通关游戏', BOOT_ID, t, sessionIdOf(agent))
+          st.run = w
+          setPaused({ workspace: ws, paused: false, by: 'chat:通关游戏', reason: hit.text, now: t })
+        }
+      } catch (e) { pushError('通关触发写 run 失败（继续执行）', e) }
+    }
+    log(`对话触发：${hit.mode === 'completion' ? '通关游戏' : '服务器陪玩'}（${String(hit.text).slice(0, 40)}）`)
   }
 
   const isOurNotice = (m) => String(m?.source?.kind ?? '') === SOURCE_KIND
@@ -1285,10 +1353,18 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             source: st.env.source ?? null,
             checkedAt: st.env.checkedAt ?? st.env.at ?? null,
           } : null,
-          prompts: { dir: promptDir, files: Object.fromEntries(PROMPT_SLOTS.map((s) => {
-            const r = readSlot({ slot: s.slot, dir: promptDir, pkgRoot: defaultsRoot })
-            return [s.slot, { source: r.source, bytes: r.bytes, blank: isBlankPrompt(r.text) }]
-          })) },
+          promptMode: agent ? promptPaths(agent).mode : null,
+          prompts: (() => {
+            const paths = agent ? promptPaths(agent) : { dir: promptDir, pkgRoot: defaultsRoot }
+            return {
+              dir: paths.dir,
+              mode: paths.mode || null,
+              files: Object.fromEntries(PROMPT_SLOTS.map((s) => {
+                const r = readSlot({ slot: s.slot, dir: paths.dir, pkgRoot: paths.pkgRoot })
+                return [s.slot, { source: r.source, bytes: r.bytes, blank: isBlankPrompt(r.text) }]
+              })),
+            }
+          })(),
           promptSections: built ? built.sections : null,
           diagnostics: { ...diagnostics, errors: diagnostics.errors.slice(-10) },
         }
@@ -1364,33 +1440,36 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     }),
     zff_prompts: makeTool({
       name: 'zff_prompts',
-      description: '【提示词三件套 A/B/C】读或改 `$DSH_HOME/zff-mc/prompts/{tools,rules,persona}.md`。\n'
+      description: '【提示词三件套 A/B/C】读或改两套 prompt：服务器陪玩（默认）或通关游戏。\n'
+        + '`$DSH_HOME/zff-mc/prompts/{tools,rules,persona}.md`；通关版在 `prompts/completion/`。\n'
         + 'action：list（默认，看三份的来源/大小/生效文本）· save（要 slot + text，≤64 KB）· reset（回到包内默认）。\n'
-        + '保存后**下一个会话**生效（本会话已注入的那份不会中途换掉）。',
+        + 'mode：server / completion；默认跟随当前会话。保存后**下一个会话**生效。',
       parameters: {
         action: { type: 'string', enum: ['list', 'save', 'reset'], description: 'list / save / reset' },
         slot: { type: 'string', enum: ['tools', 'rules', 'persona'], description: 'A=tools / B=rules / C=persona' },
+        mode: { type: 'string', enum: ['server', 'completion'], description: '编辑哪套 prompt；默认跟随当前会话' },
         text: { type: 'string', description: 'action=save 时的正文（UTF-8，≤64 KB）' },
       },
       timeoutMs: 10_000,
       render: (args, v) => (v?.ok === false ? `❌ ${v.error}` : JSON.stringify(v, null, 2)),
-      execute: async (args) => {
+      execute: async (args, exec) => {
         const action = String(args?.action ?? 'list')
         try {
+          const paths = args?.mode ? promptPathsForMode(args.mode) : (exec?.agent ? promptPaths(exec.agent) : promptPathsForMode('server'))
           if (action === 'save') {
             if (!slotMeta(args?.slot)) return { ok: false, error: 'slot 必须是 tools/rules/persona' }
-            const r = saveSlot({ dir: promptDir, slot: args.slot, text: String(args?.text ?? '') })
-            log(`zff_prompts：已保存 ${r.slot}（${r.bytes} 字节）`)
-            return { ok: true, action, ...r, note: '下一个会话生效' }
+            const r = saveSlot({ dir: paths.dir, slot: args.slot, text: String(args?.text ?? '') })
+            log(`zff_prompts[${paths.mode}]：已保存 ${r.slot}（${r.bytes} 字节）`)
+            return { ok: true, action, mode: paths.mode, ...r, note: '下一个会话生效' }
           }
           if (action === 'reset') {
             if (!slotMeta(args?.slot)) return { ok: false, error: 'slot 必须是 tools/rules/persona' }
-            const r = resetSlot({ dir: promptDir, slot: args.slot })
-            log(`zff_prompts：已恢复默认 ${r.slot}`)
-            return { ok: true, action, ...r }
+            const r = resetSlot({ dir: paths.dir, slot: args.slot })
+            log(`zff_prompts[${paths.mode}]：已恢复默认 ${r.slot}`)
+            return { ok: true, action, mode: paths.mode, ...r }
           }
-          const snap = promptsSnapshot({ dir: promptDir, pkgRoot: defaultsRoot, brief: true })
-          return { ok: true, action: 'list', ...snap }
+          const snap = promptsSnapshot({ dir: paths.dir, pkgRoot: paths.pkgRoot, brief: true })
+          return { ok: true, action: 'list', mode: paths.mode, ...snap }
         } catch (e) {
           return { ok: false, error: String(e?.message ?? e) }
         }
@@ -1478,16 +1557,21 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     const agent = pickAgent(null)
     try {
       if (path === '/api/zff-mc/prompts' && req.method === 'GET') {
-        return sendJson(res, 200, { ok: true, ...promptsSnapshot({ dir: promptDir, pkgRoot: defaultsRoot }) })
+        const mode = url.searchParams.get('mode') === 'completion' ? 'completion' : 'server'
+        const paths = promptPathsForMode(mode)
+        return sendJson(res, 200, { ok: true, mode, ...promptsSnapshot({ dir: paths.dir, pkgRoot: paths.pkgRoot }) })
       }
       if (path === '/api/zff-mc/prompts' && req.method === 'PUT') {
         const body = JSON.parse(await readBody(req) || '{}')
-        const r = saveSlot({ dir: promptDir, slot: body?.slot, text: String(body?.text ?? '') })
-        return sendJson(res, 200, { ok: true, ...r, note: '下一个会话生效' })
+        const paths = promptPathsForMode(body?.mode === 'completion' ? 'completion' : 'server')
+        const r = saveSlot({ dir: paths.dir, slot: body?.slot, text: String(body?.text ?? '') })
+        return sendJson(res, 200, { ok: true, mode: paths.mode, ...r, note: '下一个会话生效' })
       }
       if (path === '/api/zff-mc/prompts' && req.method === 'DELETE') {
-        const r = resetSlot({ dir: promptDir, slot: url.searchParams.get('slot') })
-        return sendJson(res, 200, { ok: true, ...r })
+        const mode = url.searchParams.get('mode') === 'completion' ? 'completion' : 'server'
+        const paths = promptPathsForMode(mode)
+        const r = resetSlot({ dir: paths.dir, slot: url.searchParams.get('slot') })
+        return sendJson(res, 200, { ok: true, mode: paths.mode, ...r })
       }
       if (path === '/api/zff-mc/status' && req.method === 'GET') {
         const st = agent ? stateOf(agent) : null

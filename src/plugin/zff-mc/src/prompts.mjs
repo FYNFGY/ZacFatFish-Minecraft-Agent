@@ -156,6 +156,8 @@ export function runtimeFacts (facts = {}) {
   push('运行开关', facts.runSwitch)
   push('服务器', facts.server)
   push('会话模式', facts.presetId)
+  push('任务模式', facts.promptModeLabel || (facts.promptMode === 'completion' ? '通关游戏' : facts.promptMode === 'server' ? '服务器陪玩' : null))
+  push('通关触发', facts.completionKick)
   push('工作目录', facts.workspace)
   push('插件运行时目录', facts.runtimeDir)
   push('提示词目录', facts.promptDir)

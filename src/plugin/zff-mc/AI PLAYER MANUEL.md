@@ -16,6 +16,18 @@ zff_client {action:"stop_client"}
 
 不要 import SDK、写 `.mjs`、直接跑 node CLI 或 HTTP；这些是 AI 层硬规则。客户端内部实现可以启动子进程，但 AI 只面对 `zff_client`。
 
+## 两种默认模式
+
+| 模式 | preset | prompt | 用途 |
+|---|---|---|---|
+| 服务器陪玩 | `zff-mc` | `$DSH_HOME/zff-mc/prompts/*.md`（默认） | 和玩家聊天、协作、做工 |
+| 通关游戏 | `zff-mc-completion` | `$DSH_HOME/zff-mc/prompts/completion/*.md` | 以击杀 Ender Dragon 为唯一目标 |
+
+- 在 DSH 新建会话时直接选 `ZFF MC 通关 Mode`。
+- 在任意目录、任意 ZFF 模式会话里输入 **`通关游戏`**，插件会自动切到通关 prompt、把运行开关置为 running，并立即开始；不需要再点开始，不需要额外路径。
+- 输入 `服务器陪玩` 可切回陪玩 prompt。
+- 通关 prompt 的阶段路线在 `defaults/completion/rules.md`，工具规则在 `defaults/completion/tools.md`；可用 `zff_prompts {action:"list",mode:"completion"}` 查看/编辑。
+
 ## 工具调用循环
 
 1. `zff_client status`。

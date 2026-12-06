@@ -43,7 +43,8 @@
     "bundle": {
       "patch": [
         "./cordis.patch.yml",
-        "./presets/zff-mc.patch.yml"
+        "./presets/zff-mc.patch.yml",
+        "./presets/zff-mc-completion.patch.yml"
       ]
     },
     "client": {
