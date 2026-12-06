@@ -24,8 +24,8 @@ import { sanitizeChatText } from './lib/chat-sanitize.mjs';
 import { synthesize as synthesizeReachability } from './lib/reachability.mjs';
 import { ToolUsage } from './lib/tool-usage.mjs'
 // CLI feature parity: reuse the client-side schematic helpers (pure Node, no bridge dependency).
-import { searchBlueprints, downloadBlueprint, sanitizeName } from '../../src/plugin/zff-mc/src/tool-core/lib/schematics.mjs'
-import { readSchematic } from '../../src/plugin/zff-mc/src/tool-core/lib/nbt-lite.mjs';
+import { searchBlueprints, downloadBlueprint, sanitizeName } from './lib/schematics.mjs'
+import { readSchematic } from './lib/nbt-lite.mjs';
 
 const VERSION = '0.1.0';
 const PROTOCOL = 1;
