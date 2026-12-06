@@ -170,9 +170,10 @@ export function runtimeFacts (facts = {}) {
     push('client', '先 `zff_client {action:"status"}`；未运行时 `{action:"serve"}` 启动内置 client；不要直接跑 node CLI/SDK/HTTP')
     push('skill', '插件包内 `skills/zff-client/SKILL.md` 与 `AI PLAYER MANUEL.md` 是唯一工具说明')
   } else {
-    push('游戏工具前缀', '`zff__*`（只有这些工具能操作游戏）')
-    push('事件规则', '每个工具响应都带 `infoTxt: string[]` 并清零；`zff__query_event` 只拉取。看到 `CHAT` 先 `chat_turn`，看到 `WATCHDOG` 先 `job_cancel`/换方案；`zff__wait_event` 是唯一阻塞调用，最多 30 秒')
-    push('记忆', '每个 session 一个文本文件：用 `zff__memory_write` / `zff__memory_read` 读写；游戏端不再保存 AI 记忆')
+    const p = facts.toolPrefix || 'mcp__mc__'
+    push('游戏工具前缀', `\`${p}*\`（插件在 DSH 进程内注册；只有这些工具能操作游戏）`)
+    push('事件规则', `每个工具响应都带 \`infoTxt: string[]\` 并清零；\`${p}query_event\` 只拉取。看到 \`CHAT\` 先 \`${p}chat_turn\`，看到 \`WATCHDOG\` 先 \`${p}job_cancel\`/换方案；\`${p}wait_events\` 是唯一阻塞调用，最多 30 秒`)
+    push('记忆', `每个 session 一个文本文件：用 \`${p}memory_write\` / \`${p}memory_read\` 读写；游戏端不再保存 AI 记忆`)
   }
   push('续跑规则', '每轮输出停止后插件会自动续跑；玩家说停则暂停，管理员要求下线则终止')
   return lines.join('\n')

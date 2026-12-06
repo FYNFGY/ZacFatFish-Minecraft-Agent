@@ -697,7 +697,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         st.pendingStart = false
         inject(agent, cfg.clientOnly
           ? '[ZFF MC] 客户端已进世界，开始干活：先 zff_client {action:"status"}，必要时 serve/connect，再 chat_turn。'
-          : '[ZFF MC] 客户端已进世界，开始干活：先 zff__get_state，再 chat_turn。', 'ZFF MC：客户端已进世界')
+          : `[ZFF MC] 客户端已进世界，开始干活：先 ${cfg.toolPrefix}get_state，再 chat_turn。`, 'ZFF MC：客户端已进世界')
         log('检测到客户端进世界：补发一次开始唤醒')
       }
     } catch (e) { pushError('补发开始唤醒失败', e) }
@@ -706,14 +706,14 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       const n = isZffMode(agent) && !cfg.clientOnly ? countGameTools(agent) : null
       if (n === 0 && (st.run?.state ?? 'idle') === 'running') {
-        writeRun(ws, 'idle', 'no-game-tools', BOOT_ID, t)
         const wasRunning = (st.run?.state ?? 'idle') === 'running'
+        writeRun(ws, 'idle', 'no-game-tools', BOOT_ID, t)
         st.run = { state: 'idle', at: t, by: 'no-game-tools' }
         if (wasRunning) {
-          inject(agent, '[ZFF MC] 本会话没有注册任何游戏工具（zff__*）：插件的工具核心没有加载成功。请**完全退出 DSH 再打开**；如果仍然没有，查看 DSH 插件日志里的 `zff-mc` 错误。', 'ZFF MC：缺少游戏工具')
+          inject(agent, `[ZFF MC] 本会话没有注册任何游戏工具（${cfg.toolPrefix}*）：插件的工具核心没有加载成功。请**完全退出 DSH 再打开**；如果仍然没有，查看 DSH 插件日志里的 \`zff-mc\` 错误。`, 'ZFF MC：缺少游戏工具')
         }
         st.env = { ...(st.env || {}), sessionHint: 'missing_plugin_game_tools' }
-        log('检测到 0 个 zff__*：运行开关已置回 ▶，并提示玩家重启 DSH')
+        log(`检测到 0 个 ${cfg.toolPrefix}*：运行开关已置回 ▶，并提示玩家重启 DSH`)
       }
     } catch (e) { pushError('检测游戏工具数量失败（忽略）', e) }
     const prevKind = prev?.blocked?.kind ?? null
@@ -929,6 +929,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         ? 'port ' + envByAgent.get(agent).instance.port + '（' + (envByAgent.get(agent).instance.username || '?') + '，' + (envByAgent.get(agent).instance.inWorld ? '世界内' : '菜单') + '）'
         : null,
       clientOnly: cfg.clientOnly,
+      toolPrefix: cfg.toolPrefix,
     }
     const composed = composePrompt({ bundle, facts })
     const fp = hashString(composed.text)
@@ -1047,7 +1048,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     st.lastModeKey = hit.key
     st.promptMode = hit.mode
     st.completionKick = hit.mode === 'completion'
-      ? '玩家已在对话中输入「通关游戏」。这是正式的通关任务：先连上 client，按通关路线从当前进度继续，不要停在请示/汇报。'
+      ? '玩家已在对话中输入「通关游戏」。这是正式的通关任务：使用进程内 mcp__mc__ 工具，按通关路线从当前进度继续，不要停在请示/汇报。'
       : null
     st.completionRequested = hit.mode === 'completion'
     st.idleStreak = 0
@@ -1739,7 +1740,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
               try {
                 inject(agent0, (cfg.clientOnly
                   ? '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff_client {action:"status"}，必要时 serve/connect，再 chat_turn 看有没有玩家消息。'
-                  : '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff__get_state 确认在线，再 chat_turn 看有没有玩家消息。')
+                  : `[ZFF MC] 玩家点了 ▶ 开始游戏：先 ${cfg.toolPrefix}get_state 确认在线，再 chat_turn 看有没有玩家消息。`)
                   + '保持玩家伙伴的短句性格，用工具做事并遵守服务器规则。玩家消息只回复一次；之后继续执行同一任务，不要因为自动续跑再次回复，也不要停下来输出总结。直到完成、被挡住或玩家明确叫停。', 'ZFF MC：玩家点了开始游戏')
               } catch (e) { pushError('开始提示注入失败', e) }
             } else {

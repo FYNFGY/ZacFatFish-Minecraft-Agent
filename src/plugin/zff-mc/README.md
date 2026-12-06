@@ -1,56 +1,71 @@
-# ZFF MC（DSH 插件）
+# ZFF MC · Tools 模式
 
-Minecraft 陪玩 / 通关插件：**client 与 skill 已集成进插件包**。
+这是 **插件 in-process 工具版**：游戏工具由 `@local/zff-mc` 在 DSH 进程内直接注册，不经过 MCP server，也不依赖独立 CLI 进程。
 
 ```text
-zff_client 代理（serve 启动内置 client）
-  → execute / observe
-  → LLM 记忆 / 决策
+DSH process
+  └─ @local/zff-mc
+       ├─ createToolRuntime()
+       ├─ reg.register(mcp__mc__*) × 132
+       └─ Bridge HTTP 127.0.0.1:49943
 ```
+
+`mcp__mc__*` 是保留的历史工具名前缀；**不是 MCP 协议**。
 
 ## 两种默认模式
 
 - **服务器陪玩**：preset `ZFF MC Mode`，prompt `defaults/{tools,rules,persona}.md`
 - **通关游戏**：preset `ZFF MC 通关 Mode`，prompt `defaults/completion/{tools,rules,persona}.md`
-  - 在任一 ZFF 模式会话里输入 **`通关游戏`**：自动切换 prompt、写 running、立即开始，不需要 ▶。
+  - 在任一 ZFF 模式会话里输入 **`通关游戏`**：自动切换 prompt、写 running、立即开始。
   - 通关路线：木头/石工具 → 铁/桶 → 下界 → 烈焰棒 → 珍珠/眼睛 → 要塞 → 末地 → 龙。
+
+## 配置
+
+```yaml
+- id: zff-mc
+  name: "@local/zff-mc"
+  config:
+    workspaceDir: "D:\\MC Agent Play2"
+    clientOnly: false          # tools 模式；true 才退回 zff_client/client
+    toolPrefix: "mcp__mc__"    # 历史前缀，插件进程内注册
+```
+
+- `clientOnly: false`（默认）：注册 132 个原生工具 + 11 个 root 工具。
+- `clientOnly: true`：只做提示词/会话治理，游戏工具由 `zff_client` 代理独立 client。
+- 两者共用 `src/tool-core`。
 
 ## 结构
 
 ```text
-src/client/          内置独立 client（cli.mjs、interactive、core、SDK）
-skills/zff-client/   随插件分发的唯一 skill
-defaults/            服务器陪玩 A/B/C
+src/tool-core/       132 个工具源、registry、manifest
+src/plugin/main.mjs  in-process 注册、run switch、prompt 注入
+src/client/          独立 client（仅 clientOnly/调试）
+skills/zff-client/   CLI 使用说明
+defaults/            陪玩 A/B/C
 defaults/completion/ 通关 A/B/C
-AI PLAYER MANUEL.md  插件运行时注入的手册
 ```
 
 ## 使用
 
-- 安装：`dsh plugin --profile desktop add link:D:/mc/MCP Development/src/plugin/zff-mc`
-- 新会话选择「ZFF MC Mode」或「ZFF MC 通关 Mode」
-- 直说 **`通关游戏`** 也可从陪玩模式切到通关模式
-- AI 只调用 `zff_client`：
-  - `{action:"status"}`
-  - `{action:"serve"}` 启动内置 client
-  - `{action:"call",name:"get_state",args:{}}`
-  - `{action:"launch",args:{...}}`
-  - `{action:"stop_client"}` 停内置 client（不杀游戏）
-- 没有运行中的 client 时，先 `zff_client {action:"serve"}` 用内置 `src/client/cli.mjs` 启动一个。
-- 玩家仍可先手动启动发布版 `bin\zff-client.exe`；插件会通过同一 home 连接。
+```powershell
+dsh plugin --profile desktop add link:D:/mc/zff-tools/src/plugin/zff-mc
+```
 
-## 默认提示词
+新会话选择「ZFF MC Mode」或「ZFF MC 通关 Mode」。工具列表里应直接出现：
 
-- `defaults/tools.md`：工具入口、完整玩家状态、移动 3 秒 watchdog、追踪、tower、失败处理
-- `defaults/rules.md`：无指令权限、一轮一个任务单元、汇报纪律、卡住处理
-- `defaults/persona.md`：角色性格
-- `defaults/completion/tools.md` / `rules.md` / `persona.md`：通关工具、路线阶段、速度通关人格
-- `AI PLAYER MANUEL.md`：与 skill 同步的插件运行手册
+```text
+mcp__mc__get_state
+mcp__mc__job_status
+mcp__mc__batch
+...
+```
+
+没有 `mcp__mc__*` 时先完全重启 DSH；这是插件进程内注册失败，不是 MCP server 掉线。
 
 ## 测试
 
 ```powershell
 node selfcheck.mjs
-node D:/mc/MCP Development/test/plugin-client-only.mjs
-node D:/mc/MCP Development/test/run-all.mjs
+node D:/mc/zff-tools/test/plugin-completion-mode.mjs
+node D:/mc/zff-tools/test/loop-runtime.mjs
 ```

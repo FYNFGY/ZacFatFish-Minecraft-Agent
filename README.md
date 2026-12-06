@@ -2,6 +2,8 @@
 
 Minecraft 客户端 AI 玩家：独立 client + NeoForge Bridge + 集成 client/skill 的 DSH 插件。
 
+> 这是 **tools 分支**：插件在 DSH 进程内注册游戏工具，不依赖 MCP server/CLI 进程。架构与三版本对比见 [TOOLS.md](TOOLS.md)。
+
 ## 当前架构
 
 ```text
