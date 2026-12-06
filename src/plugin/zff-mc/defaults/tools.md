@@ -41,6 +41,15 @@ zff_client {action:"stop_client"}           # 停内置 client server（不杀�
 - `collect_item`/`collect_drops` 卡住会 `no_progress`，不是成功。
 - 一次只提交一个移动目标，等 `done/failed/cancelled` 再提交下一个。
 
+## 下矿/远征前置
+
+下矿前必须读 `inventory_slots`/`item_info`：
+
+- 主镐 `remaining/maxDamage >= 50%`，并带备用镐；没有备用镐不接长挖矿。
+- 食物 ≥12、food ≥16、6 个空槽、方块/火把/水桶。
+- 耐久 <25% 或剩余 <50 次、食物 <8、背包 ≤3 格：立即回地面。
+- 同一耐久/食物失败两次，停矿补给；不要原样重试。
+
 ## 追踪实体
 
 ```text

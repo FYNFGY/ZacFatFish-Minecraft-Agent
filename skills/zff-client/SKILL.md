@@ -143,7 +143,14 @@ call tower --args "{\"blocks\":3}"
 - 10 格内出现苦力怕：有盾举盾，同时创建逃跑 job；无盾也逃跑。
 - 逃跑 job 使用 3 秒不动 watchdog；看到 `no_progress` 立即停，换方向。
 
-## 8. 工具选择
+## 8. 下矿/远征前置
+
+- 下矿前读 `inventory_slots`/`item_info`：主镐 `remaining/maxDamage >= 50%`，并带备用镐。
+- 食物 ≥12 份、food ≥16、6 个空槽、方块/火把/水桶齐全；缺一项先补给。
+- 主镐 <25%、食物 <8、背包 ≤3 格：立即返回地面。
+- 没有备用镐不接长挖矿；同一耐久/食物失败两次就停矿改计划。
+
+## 9. 工具选择
 
 ```text
 call get_state --args "{}"

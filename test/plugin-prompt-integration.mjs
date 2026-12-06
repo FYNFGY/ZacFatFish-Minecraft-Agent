@@ -16,7 +16,10 @@ assert.match(tools, /task_status/)
 assert.doesNotMatch(tools, /所有工具响应顶层/)
 
 const rules = read('src/plugin/zff-mc/defaults/rules.md')
-assert.match(rules, /zff_client/)
+assert.match(tools, /下矿|耐久|备用镐/)
+assert.match(tools, /食物/)
+assert.match(rules, /下矿|耐久|备用镐/)
+assert.match(rules, /食物/)
 assert.doesNotMatch(rules, /已运行的独立 client/)
 
 const preset = read('src/plugin/zff-mc/presets/zff-mc.patch.yml')

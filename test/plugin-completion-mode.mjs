@@ -53,6 +53,8 @@ try {
   const completion = p.buildPromptBundle(agent)
   assert.ok(completion.sections.includes('rules'))
   assert.match(completion.text, /Ender Dragon|末地|烈焰|stronghold|recipe_lookup/)
+  assert.match(completion.text, /下矿|耐久|备用镐/)
+  assert.match(completion.text, /食物/)
   assert.match(completion.text, /通关游戏/)
   assert.doesNotMatch(completion.text, /zff__\*/)
 
