@@ -85,8 +85,11 @@ export async function waitFor (api, first, { wait = true, timeoutMs = 180_000 } 
     try { r = await api.task(taskId) } catch (e) { return { ...r, error: { code: e.code || 'task_error', message: e.message } } }
   }
   let value = r?.result ?? r
-  if (value?.jobId) {
-    const jobId = value.jobId
+  // Canonical action envelopes can carry the job under result.value; CLI must
+  // still wait for it instead of returning a queued job immediately.
+  const jobId = r?.jobId || value?.jobId || value?.value?.jobId
+  if (jobId) {
+    const job = jobId
     let j = null
     while (Date.now() <= deadline) {
       try { j = await api.call('job_status', { jobId }) } catch (e) { return { ...r, error: { code: e.code || 'job_error', message: e.message } } }
