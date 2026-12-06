@@ -1,0 +1,84 @@
+# ZFF MC AI 玩家手册（插件集成版）
+
+## 入口
+
+插件默认 `clientOnly` 模式：不注册 `zff__*` 游戏工具，统一使用 `zff_client` 代理。插件包内置独立 client（`src/client/cli.mjs`）；没有运行中的 client 时，先 `zff_client {action:"serve"}` 启动它。
+
+```text
+zff_client {action:"status"}
+zff_client {action:"serve"}
+zff_client {action:"call",name:"get_state",args:{}}
+zff_client {action:"observe"}
+zff_client {action:"launch",args:{...}}
+zff_client {action:"stop"}
+zff_client {action:"stop_client"}
+```
+
+不要 import SDK、写 `.mjs`、直接跑 node CLI 或 HTTP；这些是 AI 层硬规则。客户端内部实现可以启动子进程，但 AI 只面对 `zff_client`。
+
+## 工具调用循环
+
+1. `zff_client status`。
+2. 看返回的 `player` / `alive` / `stateSnapshot`。
+3. 一个移动目标一次 `call`；默认等待 task/job 终态。
+4. 读 `delta`、`lastAction`、`error`；不要靠猜。
+5. 阻塞或超时就停，重新探测，不要连续硬顶。
+
+## 完整状态
+
+`call` 返回顶层包含：
+
+```json
+{
+  "player": {
+    "name": "DeepSeekDSH",
+    "health": 20, "maxHp": 20, "food": 18, "saturation": 5,
+    "x": 0, "y": 64, "z": 0,
+    "dimension": "minecraft:overworld", "gameMode": "survival",
+    "alive": true, "dead": false
+  },
+  "alive": true,
+  "dead": false,
+  "stateSnapshot": {"pos": [0,64,0], "hp": 20, "food": 18, "inventory": {}},
+  "delta": {"inventory": {"changed": false}, "drops": null},
+  "lastAction": {"tool": "eat", "drops": null, "ageMs": 10}
+}
+```
+
+不要只看 `eat` 的 `foodAfter`/`healthAfter`。不要为了查死亡反复 `get_state`：读任意响应的 `alive/dead`，或 `wait` 事件。
+
+## 移动与拾取
+
+- 所有移动工具 `timeoutSeconds` 最大 60 秒。
+- 3 秒没有显著位移，Bridge 会立即标记 `no_progress` 并停止当前移动。
+- `collect_item`/`collect_drops` 卡住会失败，不会一直向前顶。
+- 被挡后：停 → `get_state`/`block_query` 看障碍 → 换路线；不要原参数重试超过一次。
+
+## 追踪
+
+```text
+zff_client {action:"call",name:"track_entity",args:{type:"minecraft:pig",ticks:20,timeoutSeconds:60}}
+zff_client {action:"call",name:"track_entity",args:{item:"minecraft:apple",radius:16}}
+zff_client {action:"call",name:"track_entity",args:{name:"DeepSeekDSH"}}
+```
+
+支持玩家、生物、掉落物；结果有 `entityType/entityName/item/distance/path`。
+
+## Tower
+
+```text
+zff_client {action:"call",name:"tower",args:{blocks:3}}
+```
+
+需要完整方块地面和快捷栏真实方块（dirt/cobblestone）。`item` 可省略，Bridge 会自动选块，不会拿剑/镐。身体格被占返回 `tower_blocked`。
+
+## 自卫
+
+`self_protect` 默认开启。10 格内苦力怕：有盾举盾并逃跑，无盾也逃跑。3 秒不动 watchdog 会中止逃跑，必须换方向。
+
+## 记忆与汇报
+
+- 多步任务先写 TodoList；关键坐标/箱子/配方写记忆。
+- 不汇报过程；只在完成/被挡/回答玩家时汇报。
+- 汇报 ≤3 行：做了什么 → 结果 → 下一步。
+- 不要说“请指示”“要我继续吗”。

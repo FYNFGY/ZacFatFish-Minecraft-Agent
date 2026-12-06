@@ -1,50 +1,27 @@
-# Documentation
+# 文档总入口
 
-本目录是 ZFF MC Agent 的总文档入口。
+## 当前
 
-## 当前系统图与工具契约
+- [00-overview/CLIENT-ARCHITECTURE.md](00-overview/CLIENT-ARCHITECTURE.md) — 客户端执行循环/工具分层/工作池
+- [00-overview/STANDALONE-CLIENT.md](00-overview/STANDALONE-CLIENT.md) — 独立 client / lease / API / SDK
+- [00-overview/LAUNCHER.md](00-overview/LAUNCHER.md) — 启动器 / 账号 / 子进程生命周期
+- [00-overview/DEBUGGER.md](00-overview/DEBUGGER.md) — 人类调试器 / 命令行 / AI 循环
+- [00-overview/MOD-PACKAGES.md](00-overview/MOD-PACKAGES.md) — 已安装模组过滤 / .zpck / 插件瘦身
+- [00-overview/MEMORY.md](00-overview/MEMORY.md) — 插件 session 记忆
+- [00-overview/Mission.md](00-overview/Mission.md) — 当前任务
+- [ph10/README.md](ph10/README.md) — 当前阶段与验收命令
+- [../README.md](../README.md) — 仓库入口
 
-- [SADT.md](SADT.md) — 系统上下文、A0 分解、数据流、控制/机制
-- [FAST.md](FAST.md) — 功能树、Why–How、端到端功能链
-- [MCP-TOOLS.md](MCP-TOOLS.md) — 122 个内置 MCP 工具 + 7 个 DSH 插件工具的参数/返回/功能
+## 工具使用文档（已迁入 skill）
 
-## 下一轮开发：Ph9
+工具协议、工具目录、持久 CLI 和 AI 玩家手册统一放在 skill 包，避免与运行时提示词产生第二份说明：
 
-入口：[ph9/README.md](ph9/README.md)
+- [../skills/zff-client/SKILL.md](../skills/zff-client/SKILL.md) — 唯一入口
+- [../skills/zff-client/references/TOOL-PROTOCOL.md](../skills/zff-client/references/TOOL-PROTOCOL.md) — 调用/返回包/task/wait_event/run_script
+- [../skills/zff-client/references/TOOL-CATALOG.md](../skills/zff-client/references/TOOL-CATALOG.md) — 132 个游戏原语 + root 工具
+- [../skills/zff-client/references/CLI-REPL.md](../skills/zff-client/references/CLI-REPL.md) — 持久 CLI / args-file / 状态与掉落物返回
+- [../skills/zff-client/references/AI-PLAYER-MANUAL.md](../skills/zff-client/references/AI-PLAYER-MANUAL.md) — AI 玩家手册
 
-核心文档：
+## 说明
 
-- [ph9/01-scope-and-goals.md](ph9/01-scope-and-goals.md) — 范围、目标、非目标
-- [ph9/02-requirements.md](ph9/02-requirements.md) — FR/NFR
-- [ph9/03-architecture.md](ph9/03-architecture.md) — 组件/端口/时序
-- [ph9/04-tool-contracts.md](ph9/04-tool-contracts.md) — 新工具 schema/返回/错误码
-- [ph9/05-test-plan.md](ph9/05-test-plan.md) — 真机测试矩阵
-- [ph9/06-roadmap.md](ph9/06-roadmap.md) — 9.1–9.5 里程碑
-- [ph9/07-backlog.md](ph9/07-backlog.md) — 优先级与已知缺陷
-- [ph9/08-runbook.md](ph9/08-runbook.md) — 安装/启动/排障
-- [ph9/09-release-checklist.md](ph9/09-release-checklist.md)
-- [ph9/10-risk-register.md](ph9/10-risk-register.md)
-- [ph9/11-data-and-storage.md](ph9/11-data-and-storage.md)
-- [ph9/12-observability.md](ph9/12-observability.md)
-- [ph9/13-acceptance.md](ph9/13-acceptance.md)
-- [ph9/14-glossary.md](ph9/14-glossary.md)
-- [ph9/15-handoff-prompt.md](ph9/15-handoff-prompt.md)
-- [ph9/16-evidence-template.md](ph9/16-evidence-template.md)
-- [ph9/17-open-questions.md](ph9/17-open-questions.md)
-- [ph9/18-compatibility.md](ph9/18-compatibility.md)
-- [ph9/19-source-map.md](ph9/19-source-map.md)
-
-## 历史阶段
-
-- [Ph1](Ph1/) — 归档
-- [Ph2](Ph2/) — 早期交接文档
-- [Ph3](Ph3/) … [Ph8](Ph8/) — 各阶段实现/测试/证据
-- [architechture.md](architechture.md) — 早期 SR/CR/AR 协作设计（历史）
-- [Requirement.original.md](Requirement.original.md) — 原始需求
-- [CLIENT-ONLY-ANALYSIS.md](CLIENT-ONLY-ANALYSIS.md) / [STORAGE-INVENTORY.md](STORAGE-INVENTORY.md) — 分析与清点
-
-## 项目入口
-
-- [../README.md](../README.md)
-- [../release/](../release/)
-- [../evidence/](../evidence/)
+旧的架构/M0–M2 迁移记录/Ph1–Ph9 历史阶段文档已删除；本目录只保留当前客户端架构、记忆与阶段文档。所有工具使用说明以 `skills/zff-client` 为唯一来源。
