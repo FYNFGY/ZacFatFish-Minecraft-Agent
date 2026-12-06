@@ -1912,6 +1912,74 @@ function createServer(store, memory, ctx) {
     timeoutSeconds: t,
   }, async (a) => store.rpc('schematicannon_status', a, a.timeoutSeconds || 3));
 
+  reg('create_action', 'Create 机械动力交互统一入口：真实右键/潜行右键/空手，支持置物台、手摇曲柄、机械手、分液池、漏斗、货运蛙港、黄铜扳手；action=gui 时在交互后返回 GUI 描述。', {
+    action: z.enum(['use', 'sneak_use', 'empty_hand', 'wrench', 'wrench_sneak', 'probe', 'gui']),
+    x: coord, y: coord, z: coord,
+    item: z.string().optional(),
+    face: z.enum(['up', 'down', 'north', 'south', 'east', 'west']).optional(),
+    timeoutSeconds: t,
+  }, async (a) => {
+    const x = a.x, y = a.y, z = a.z;
+    if (a.action === 'probe') return store.rpc('create_probe', { x, y, z }, a.timeoutSeconds || 4);
+    let selected = null;
+    if (a.item || a.action === 'wrench' || a.action === 'wrench_sneak') {
+      const wanted = a.item || 'create:wrench';
+      const inv = await store.rpc('inventory_slots', {}, 4);
+      const hit = (Array.isArray(inv?.slots) ? inv.slots : []).find((s) => s && s.id === wanted && Number(s.count) > 0);
+      if (!hit) return { ok: false, error: 'item_not_found', item: wanted };
+      const slot = Number(hit.invSlot ?? hit.slot);
+      if (!Number.isInteger(slot) || slot < 0 || slot > 8) return { ok: false, error: 'item_not_in_hotbar', item: wanted, slot };
+      await store.rpc('select_slot', { slot }, 3);
+      selected = slot;
+    }
+    const before = await store.rpc('create_probe', { x, y, z }, 4).catch(() => null);
+    const use = {
+      x, y, z, mode: 'block',
+      ...(a.face ? { face: a.face } : {}),
+      ...(a.action === 'empty_hand' ? { hand: 'empty' } : {}),
+      ...(a.action === 'sneak_use' || a.action === 'wrench_sneak' ? { sneak: true } : {}),
+    };
+    let used = null; let usedError = null;
+    try { used = await store.rpc('use_block', use, 15); } catch (e) { usedError = { error: e?.code || String(e?.message || e) }; }
+    let gui = null;
+    if (a.action === 'gui' || used) { try { gui = await store.rpc('gui_describe', {}, 4); } catch { /* no screen */ } }
+    const after = await store.rpc('create_probe', { x, y, z }, 4).catch(() => null);
+    return { ok: !usedError, action: a.action, pos: [x, y, z], selected, used, ...(usedError ? { usedError } : {}), before, after, ...(gui ? { gui } : {}) };
+  });
+
+  reg('schematic_info', '读取本地 .nbt 蓝图的尺寸、方块数、调色板和 DataVersion。', {
+    name: z.string().max(200).optional(),
+    path: z.string().max(500).optional(),
+    timeoutSeconds: t,
+  }, async (a) => {
+    const list = await store.rpc('schematic_list', { limit: 500 }, 5);
+    const files = Array.isArray(list?.schematics) ? list.schematics : (Array.isArray(list?.files) ? list.files : []);
+    const hit = files.find((f) => (a.name && f.name === a.name) || (a.path && f.path === a.path));
+    if (!hit) return { ok: false, error: 'not_found', name: a.name || null, path: a.path || null };
+    return { ok: true, ...hit };
+  });
+
+  reg('schematic_download', '下载 .nbt 蓝图到客户端 gameDir/schematics。', {
+    url: z.string().url(),
+    name: z.string().max(160).optional(),
+    overwrite: z.boolean().optional(),
+    timeoutSeconds: t,
+  }, async (a) => {
+    const gd = await store.gameDir();
+    if (!gd) return { ok: false, error: 'no_client' };
+    const safe = String(a.name || path.basename(new URL(a.url).pathname) || 'schematic.nbt').replace(/[^A-Za-z0-9._-]/g, '_');
+    const name = safe.endsWith('.nbt') ? safe : `${safe}.nbt`;
+    const dir = path.join(gd, 'schematics');
+    const file = path.join(dir, name);
+    if (!a.overwrite && fs.existsSync(file)) return { ok: false, error: 'exists', name, path: file };
+    const res = await fetch(a.url, { signal: AbortSignal.timeout((a.timeoutSeconds || 20) * 1000) });
+    if (!res.ok) return { ok: false, error: `http_${res.status}`, url: a.url };
+    const buf = Buffer.from(await res.arrayBuffer());
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(file, buf);
+    return { ok: true, name, path: file, bytes: buf.length };
+  });
+
   return server;
 }
 
