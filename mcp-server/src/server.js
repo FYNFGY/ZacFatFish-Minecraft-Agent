@@ -22,7 +22,10 @@ import { InterruptManager } from './lib/interrupts.mjs';
 import { EmergencyState } from './lib/emergency.mjs';
 import { sanitizeChatText } from './lib/chat-sanitize.mjs';
 import { synthesize as synthesizeReachability } from './lib/reachability.mjs';
-import { ToolUsage } from './lib/tool-usage.mjs';
+import { ToolUsage } from './lib/tool-usage.mjs'
+// CLI feature parity: reuse the client-side schematic helpers (pure Node, no bridge dependency).
+import { searchBlueprints, downloadBlueprint, sanitizeName } from '../../src/plugin/zff-mc/src/tool-core/lib/schematics.mjs'
+import { readSchematic } from '../../src/plugin/zff-mc/src/tool-core/lib/nbt-lite.mjs';
 
 const VERSION = '0.1.0';
 const PROTOCOL = 1;
@@ -1947,16 +1950,25 @@ function createServer(store, memory, ctx) {
     return { ok: !usedError, action: a.action, pos: [x, y, z], selected, used, ...(usedError ? { usedError } : {}), before, after, ...(gui ? { gui } : {}) };
   });
 
+  reg('schematic_search', '搜索公开 Create 蓝图仓库（GitHub 中的 .nbt 文件），返回标题、路径、大小和下载地址。', {
+    query: z.string().max(120).optional(),
+    limit: z.number().int().min(1).max(30).optional(),
+    timeoutSeconds: t,
+  }, async (a) => {
+    const r = await searchBlueprints({ query: a.query || '', limit: a.limit || 10, timeoutSeconds: a.timeoutSeconds || 20 });
+    return { ok: true, query: a.query || '', results: r.results, sources: r.sources, rateLimited: r.rateLimited };
+  });
+
   reg('schematic_info', '读取本地 .nbt 蓝图的尺寸、方块数、调色板和 DataVersion。', {
     name: z.string().max(200).optional(),
     path: z.string().max(500).optional(),
     timeoutSeconds: t,
   }, async (a) => {
     const list = await store.rpc('schematic_list', { limit: 500 }, 5);
-    const files = Array.isArray(list?.schematics) ? list.schematics : (Array.isArray(list?.files) ? list.files : []);
+    const files = Array.isArray(list?.files) ? list.files : (Array.isArray(list?.schematics) ? list.schematics : []);
     const hit = files.find((f) => (a.name && f.name === a.name) || (a.path && f.path === a.path));
     if (!hit) return { ok: false, error: 'not_found', name: a.name || null, path: a.path || null };
-    return { ok: true, ...hit };
+    return { ok: true, ...hit, meta: readSchematic(hit.path) };
   });
 
   reg('schematic_download', '下载 .nbt 蓝图到客户端 gameDir/schematics。', {
