@@ -18,6 +18,7 @@ let invCount = 1
 const fake = {
   async invoke (name, args = {}) {
     calls.push([name, args])
+    if (name === 'get_state' && args.delayMs) await new Promise((r) => setTimeout(r, args.delayMs))
     if (name === 'get_state') return { ok: true, value: { player: { health: 20, food: 18, saturation: 5, inventory: { usedSlots: 2, freeSlots: 34 } } } }
     if (name === 'query_env_info') return { ok: true, value: { weather: 'clear', gameTime: 1000 } }
     if (name === 'scan_surface') return { ok: true, value: { surface: ['stone'] } }
@@ -54,6 +55,13 @@ try {
   assert.equal(p.player.health, 20)
   assert.equal(p.player.alive, null)
   assert.ok(p.delta && p.delta.inventory)
+
+  // A perception call that takes longer than the old 25ms race must still
+  // return the canonical envelope (not a bare task-status object).
+  const slowState = await loop.invoke({ name: 'get_state' }, { delayMs: 80 })
+  assert.ok(slowState.stateSnapshot, 'slow perception lost stateSnapshot')
+  assert.ok(slowState.player, 'slow perception lost player')
+  assert.ok(slowState.lastAction !== undefined, 'slow perception lost lastAction')
 
   const mine = await loop.invoke({ name: 'mine_block' }, { x: 1, y: 2, z: 3 })
   assert.ok(mine.delta, 'mining response has delta')

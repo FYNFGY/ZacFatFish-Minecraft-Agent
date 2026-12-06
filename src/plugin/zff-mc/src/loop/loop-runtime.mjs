@@ -249,9 +249,14 @@ export class LoopRuntime {
       if (jobId) void this._watchJob(task, String(jobId), args || {}, before)
       return enriched
     })
-    // Fast calls include their result; long actions return taskId + jobId and
-    // are enriched when the task/job actually completes.
-    await Promise.race([task.promise, new Promise((r) => setTimeout(r, 25))])
+    // Perception/transaction calls are short: wait for the real value so the
+    // response always has the canonical stateSnapshot/delta envelope. Only
+    // action jobs are allowed to return early with taskId + jobId.
+    if (kind !== 'action') {
+      try { await task.promise } catch { /* task error is surfaced below */ }
+    } else {
+      await Promise.race([task.promise, new Promise((r) => setTimeout(r, 25))])
+    }
     const r = task.state === 'done' ? await task.promise : null
     const resultValue = r?.value && typeof r.value === 'object' && r.value.value && typeof r.value.value === 'object'
       ? r.value.value
