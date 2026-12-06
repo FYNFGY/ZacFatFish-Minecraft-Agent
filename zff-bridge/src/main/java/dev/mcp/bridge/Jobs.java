@@ -253,6 +253,19 @@ public final class Jobs {
         return cancelled;
     }
 
+    /** Must be called on the client thread. Fails every non-terminal job of one tool. */
+    public int failTool(String tool, String code, String message) {
+        int failed = 0;
+        for (Job job : new ArrayList<>(jobs.values())) {
+            if (!job.isTerminal() && tool.equals(job.tool)) {
+                safeCancel(job);
+                job.fail(code, message);
+                failed++;
+            }
+        }
+        return failed;
+    }
+
     /** Must be called on the client thread. Cancels every non-terminal job. */
     public int cancelAll(String reason) {
         int cancelled = 0;

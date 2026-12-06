@@ -1,0 +1,4052 @@
+{
+  "manifestVersion": 1,
+  "runtimeVersion": "0.2.0-m2",
+  "toolCount": 132,
+  "aliases": {
+    "entity_query": "query_entities",
+    "query": "query_entities"
+  },
+  "deprecated": {
+    "entity_query": "use query_entities",
+    "query": "use query_entities"
+  },
+  "tools": [
+    {
+      "name": "get_state",
+      "description": "读取玩家/世界/背包快照。compact=true（默认）只保留关键字段以加快响应；compact=false 返回完整数据。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "compact": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "scan_area",
+      "description": "【调试/X-ray，勿用于游戏决策】按球/立方体暴力扫描方块（能看穿墙）。正常探索请用 scan_connected。radius 1..32；返回 truncated/bytes。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "radius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "sphere",
+              "cube"
+            ]
+          },
+          "filter": {
+            "type": "string"
+          },
+          "includeAir": {
+            "type": "boolean"
+          },
+          "includeEntities": {
+            "type": "boolean"
+          },
+          "includeProperties": {
+            "type": "boolean"
+          },
+          "includeCollision": {
+            "type": "boolean"
+          },
+          "xray": {
+            "type": "boolean"
+          },
+          "maxBlocks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6000
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "scan_connected",
+      "description": "连通空间扫描（P1-1）：从玩家所在空腔做 flood fill，只返回能走到的空腔表面方块；门/栅栏门/活板门不阻断区域，实心墙后面的东西看不见。radius 1..64。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "radius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "heightRadius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "maxSurface": {
+            "type": "integer",
+            "minimum": 32,
+            "maximum": 8000
+          },
+          "maxVisitedCells": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 2000000
+          },
+          "timeBudgetMs": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 5000
+          },
+          "includeEntities": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "scan_surface",
+      "description": "表面扫描：从眼睛对可达开放空间做 flood fill，只返回贴着开放空间的方块（surface/heightMap/pits/doors/containers）。mode=connected|los|fov。includeNonFull（默认 true）把门/活板门/栅栏门/床/告示牌也放进 surface（ISSUE-8）。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "radius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "los",
+              "fov"
+            ]
+          },
+          "includeNonFull": {
+            "type": "boolean"
+          },
+          "fovDegrees": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 180
+          },
+          "faceSamples": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "maxRaySteps": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 256
+          },
+          "includeEntities": {
+            "type": "boolean"
+          },
+          "maxSurface": {
+            "type": "integer",
+            "minimum": 32,
+            "maximum": 8000
+          },
+          "maxVisitedCells": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 2000000
+          },
+          "timeBudgetMs": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 5000
+          },
+          "heightRadius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "batch",
+      "description": "把一串 mine/place/use 操作打包成任务顺序执行，中途不查询状态；整批完成后一次性回读校验（verifiedOk/unverified）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "place",
+                    "mine",
+                    "use"
+                  ]
+                },
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                },
+                "z": {
+                  "type": "integer"
+                },
+                "face": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "op",
+                "x",
+                "y",
+                "z"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2048
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "ops"
+        ]
+      }
+    },
+    {
+      "name": "watch_damage",
+      "description": "等待下一次生命值下降，返回伤害量、原因（fall / mob:<type> / fire / drown / starve 等）和位置。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "damage_log",
+      "description": "最近的受伤记录（默认 10 条，含原因、伤害量、前后血量、位置）。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          }
+        }
+      }
+    },
+    {
+      "name": "mlg_water",
+      "description": "MLG 落地水：从边缘走出去，在离地 3 格内把水放在脚下，落地后报告下落高度。需要快捷栏有水桶。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "yaw": {
+            "type": "number"
+          },
+          "maxTicks": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 600
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "select_slot",
+      "description": "选择快捷栏槽位（0-8），切换手持物品。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "slot"
+        ]
+      }
+    },
+    {
+      "name": "dump_junk",
+      "description": "前往附近丢垃圾：整组丢出后立刻跑开，避免掉落物被吸回来。target=想要的空格数。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "run": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 12
+          },
+          "all": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "drop_junk",
+      "description": "[DEPRECATED since Ph4: use delete_item (server-synced, verified)] 背包满时丢弃垃圾方块（泥土/砂砾/安山岩等），直到有 target 个空位。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        }
+      }
+    },
+    {
+      "name": "delete_item",
+      "description": "服务端同步删除物品（快捷栏 SWAP + DROP_ALL_ITEMS + 校验；本地背包不被修改）。给 item 或 slot(0..35)，run 为丢完跑开距离。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 35
+          },
+          "run": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "ore_log",
+      "description": "矿石探针流：每次挖掉一个方块都会探测它的 6 个邻居，这里返回最近发现的矿石坐标。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "ghosts",
+      "description": "幽灵方块/客户端-服务端不同步事件（position_jump / mined_revert / invisible_wall）。check=true 时现场检测卡在空气里的情况。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "check": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "walk_to",
+      "description": "短距离直线行走：朝 (x,z) 移动、自动跳 1 格台阶、无进展立即报 no_progress。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "z": {
+            "type": "number"
+          },
+          "range": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 16
+          },
+          "maxTicks": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1200
+          },
+          "allowBreak": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "tower",
+      "description": "跳起并在脚下放方块，连续搭高 blocks 格；执行前先检查 h+2 格竖直列。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "blocks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "item": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "fish",
+      "description": "只抛一次鱼竿：找水、抛竿、等咬钩、收竿；不会自动连钓。timeoutSeconds 为等待咬钩时间。满包时入口立即失败，不抛竿。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 180
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "combat_attack",
+      "description": "内建 AutoAim 的单目标战斗：近战按冷却攻击，远程用弓/弩/三叉戟蓄力后释放。只打 Enemy（除非 weapon=force）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "integer"
+          },
+          "weapon": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "entityId"
+        ]
+      }
+    },
+    {
+      "name": "combat_job",
+      "description": "运行数据驱动的语义战斗 job：target + states（face/shield/unshield/move/retreat/attack/wait/select） + on 事件转移（shield_hit/target_dead/target_attacking/distance_*/health_*/other_enemies_lte/action_done）+ timeout。AI 可自定义物种战法。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "spec": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "spec"
+        ]
+      }
+    },
+    {
+      "name": "combat_auto",
+      "description": "扫描最近的敌对生物，并为最近的至多 N 个目标启动 combat_attack（内建 AutoAim）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "maxTargets": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "kill_target_close",
+      "description": "16 格内索敌并近战击杀；有盾牌时自动换到副手并在攻击间隙举盾。rangedFallback=true 时，目标在 16 格外但 64 格内且远程视线可达，会用背包里的弓/弩/三叉戟击杀。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "weapon": {
+            "type": "string"
+          },
+          "rangedFallback": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "kill_target_far",
+      "description": "64 格内索敌，自动用弓/弩/三叉戟瞄准并射击直到击杀；返回 health/armor/attacks/hits/outcome。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "weapon": {
+            "type": "string"
+          },
+          "aimOffset": {
+            "type": "number"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "escape",
+      "description": "敌对生物超过阈值时逃跑，直到 20x20 范围安全；返回 health/armor/outcome。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "self_protect",
+      "description": "开启/关闭自卫：被非玩家敌对生物伤害时中断其他 job，并反击/举盾/逃跑。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      }
+    },
+    {
+      "name": "bow_probe",
+      "description": "诊断用：读取主手/副手/箭数/使用状态/服务端弹药物。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "combat_status",
+      "description": "战斗能力：内建 AutoAim 永远启用；战斗逻辑全部内置在 Bridge 模组中。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "walk",
+      "description": "按世界朝向走一小段（真实客户端移动），可 jump 跳下、sprint 疾跑、up 上浮/爬台阶。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "yaw": {
+            "type": "number"
+          },
+          "ticks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 400
+          },
+          "jump": {
+            "type": "boolean"
+          },
+          "sprint": {
+            "type": "boolean"
+          },
+          "up": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "craft",
+      "description": "一键合成：默认用配方书放置（3x3 自动找附近工作台），配方没解锁时自动改用 JEI 式逐格放料；manual 可强制走 JEI 式。容量不足时入口立即失败，不消耗材料；dryRun 只预检。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "table": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "item"
+        ]
+      }
+    },
+    {
+      "name": "loot_chest",
+      "description": "打开一个箱子/容器，把前 27 个槽的整叠物品全部 shift-click 拿走后关闭，返回拿到的物品列表。满包时入口立即失败，不打开容器；dryRun 只预检。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "auto_respawn",
+      "description": "查看/设置死亡自动复活（默认开启）；返回死亡次数和最后一次死亡信息。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "parallel",
+      "description": "并行执行 2–4 个短查询（如 scan_area/get_state/entity_query），用于边走边观察；返回每个调用的结果。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string"
+                },
+                "args": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "tool"
+              ]
+            },
+            "minItems": 2,
+            "maxItems": 4
+          }
+        },
+        "required": [
+          "calls"
+        ]
+      }
+    },
+    {
+      "name": "block_query",
+      "description": "读取指定方块的状态、碰撞箱和交互箱；positions 为 [x,y,z] 列表，最多 64 个。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "maxItems": 64
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "query_layer",
+      "description": "以玩家为中心读取 xOz 平面 15x15x1 的全部方块；y 为绝对方块高度。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "y": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "y"
+        ]
+      }
+    },
+    {
+      "name": "query_layer_foot",
+      "description": "读取玩家脚部高度（player.blockY）的 15x15x1 平面。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "reachable_synthese",
+      "description": "以玩家为中心扫描 15x15x4 的可达性，返回 2D 标记网格（o/+/-/=/*/l/u/d/t/%/&）。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "entity_query",
+      "description": "查询客户端已跟踪的实体，含掉落物、生物和其他玩家。半径 >48 会自动改成分环扫描；空结果带 note（ISSUE-12）。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": {
+        "aliasOf": "query_entities",
+        "reason": "use query_entities"
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "radius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "query_entities",
+      "description": "M1：返回半径内所有已加载实体（玩家/生物/怪物/掉落物/投射物/船/矿车/展示框/模组实体）。radius 1..128，默认 16；limit 默认 200；按距离排序；total/truncated 反映截断。旧名 entity_query 继续保留。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [
+        "entity_query",
+        "query"
+      ],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "radius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "includeSelf": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "query",
+      "description": "query_entities 的短别名（M1）。参数同 query_entities。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": {
+        "aliasOf": "query_entities",
+        "reason": "use query_entities"
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "radius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "includeSelf": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "query_xaero_map",
+      "description": "M2：以玩家为中心生成通用地图（固定 <gameDir>/zff_map/query_xaero_map.png），叠加实体标记；a 是边长区块数（1..16，8 = 8×8 区块/128×128 方块）。不依赖 Xaero；Xaero 只做可选检测信息。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "Full",
+              "Layered",
+              "Non"
+            ]
+          },
+          "y": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "collision_query",
+      "description": "读取指定方块的碰撞体积和交互体积 AABB 列表。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "maxItems": 64
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "chat",
+      "description": "发送一条聊天或 /命令（只发不听）。要听玩家消息必须用 chat_turn；两者不要对同一句话重复调用。不会把 bridge token 放进聊天。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "chat_history",
+      "description": "只读最近聊天记录。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "command",
+      "description": "发送服务器命令（可带或不带前导斜杠）。返回 known 表示命令是否在当前客户端命令树中。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    },
+    {
+      "name": "recipe_lookup",
+      "description": "按输出/输入物品查询运行时配方（RecipeManager + JEI 虚拟配方兜底）。不硬编码配方。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "output",
+              "input",
+              "any"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "path_to",
+      "description": "异步 Baritone 寻路到 (x,y,z)；range>0 时使用 GoalNear。立即返回 jobId；用 path_status/path_cancel。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "range": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "allowBreak": {
+            "type": "boolean"
+          },
+          "allowPlace": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "set_pathing_policy",
+      "description": "Set whether pathing may break/place blocks (P1-10; default both false). No args returns the current policy.",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "break": {
+            "type": "boolean"
+          },
+          "place": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "path_open",
+      "description": "带开门寻路的 path_to：走到目标点的同时自动打开挡住路线的门/栅栏门/活板门（村庄农田场景）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "range": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "path_status",
+      "description": "查询 path_to 任务状态；包含 distanceLeft/currentGoal/etaTicks；失败时附 layerFoot（query_layer_foot 结果）。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      }
+    },
+    {
+      "name": "path_cancel",
+      "description": "取消 path_to 任务并立即停止 Baritone。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      }
+    },
+    {
+      "name": "mine_block",
+      "description": "异步挖掘单个方块或 positions 列表；progress 带 blocksMined/total。立即返回 jobId。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "maxItems": 64
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "place_block",
+      "description": "异步放置方块到 (x,y,z)；可指定 face 或 item。立即返回 jobId。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "face": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "north",
+              "south",
+              "east",
+              "west"
+            ]
+          },
+          "item": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "use_block",
+      "description": "右键使用门/按钮/拉杆等方块；返回使用前后的方块状态。mode=block|item_on|use_item（营火/烘干架用 item_on）；sneak=true 蹲下右键（ISSUE-11/13）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "face": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "north",
+              "south",
+              "east",
+              "west"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "block",
+              "item_on",
+              "use_item"
+            ]
+          },
+          "hand": {
+            "type": "string",
+            "enum": [
+              "main",
+              "empty"
+            ]
+          },
+          "sneak": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "entity_interact",
+      "description": "右键/攻击实体；action=trade 打开村民交易菜单。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "integer"
+          },
+          "uuid": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "use",
+              "attack",
+              "trade"
+            ]
+          },
+          "itemSlot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "stop_all",
+      "description": "全局停止：取消所有 job、停 Baritone、清空调度器、关闭界面。收到“停”先调它。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "cancel_active",
+      "description": "P1-11：取消由插件启动且仍在运行的所有 job（用户中断/关闭会话时服务端也会自动调用）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "break_entity",
+      "description": "破坏实体（船/矿车/展示框/画/盔甲架）直到移除并报告掉落；不要用 mine_block 处理这些。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "integer"
+          },
+          "uuid": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "collect_drops",
+      "description": "走向附近掉落物并捡起，直到半径内没有物品或超时；捡不到时用 path_to 走到掉落物所在高度再试。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "radius": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "collect_item",
+      "description": "只拾取指定 item id 的掉落物：先同步检查背包容量与目标是否存在；满包/无目标立即返回，不移动、不建 job。count 可选（默认范围内全部），执行中满包停止并返回 partial。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2304
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          }
+        },
+        "required": [
+          "item_id"
+        ]
+      }
+    },
+    {
+      "name": "dig_shaft",
+      "description": "安全向下挖：mode=stair（默认 45° 阶梯）或 shaft（1x2 竖井）；先探水/岩浆，拒绝 1x1 直下。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "minimum": -64,
+            "maximum": 320
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "stair",
+              "shaft",
+              "up",
+              "down"
+            ]
+          },
+          "yaw": {
+            "type": "number"
+          },
+          "maxBlocks": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 20000
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1200
+          }
+        },
+        "required": [
+          "level"
+        ]
+      }
+    },
+    {
+      "name": "dig_sealed_shaft",
+      "description": "Ph5 P5-1：密封竖井——每挖一格就用圆石/泥土把头顶上方封住，海水/含水层不会灌进来；拒绝岩浆、拒绝下方有空洞。用于海底/水下作业。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "minimum": -64,
+            "maximum": 320
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "level"
+        ]
+      }
+    },
+    {
+      "name": "branch_mine",
+      "description": "鱼骨挖矿：主巷 1x2 + 每 spacing 格一条支巷（挖完退回主巷），自动插火把、探水/岩浆。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "corridorLength": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 256
+          },
+          "spacing": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 8
+          },
+          "branchLength": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 128
+          },
+          "branches": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "yaw": {
+            "type": "number"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          },
+          "maxBlocks": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 20000
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1200
+          }
+        }
+      }
+    },
+    {
+      "name": "dig_tunnel",
+      "description": "实心岩石隧道 A->B（P2-1）：沿直线挖 1 宽 2 高走廊，每 8 格插火把，逐块验证（无幽灵方块），可自动沿隧道走回起点。from/to 为 [x,y,z]，坡度超过 45° 会拒绝。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "maxBlocks": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 20000
+          },
+          "torches": {
+            "type": "boolean"
+          },
+          "returnTrip": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "throw_item",
+      "description": "右键投掷/使用手里的物品（如末影之眼），返回生成的投射物实体 id。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "eye_throw",
+      "description": "末影之眼协议（P1-7）：投一颗眼，前 4 tick 抓到投射物，追踪到落点并报方位角；掉落的眼会走回去捡起来。一次只投一颗，禁止原地连投。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "track_entity",
+      "description": "异步采样实体轨迹 N tick，返回 dx/dy/dz、水平方位 yaw 和 vertical=up/down/flat。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "integer"
+          },
+          "ticks": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 200
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "entityId"
+        ]
+      }
+    },
+    {
+      "name": "place_boat",
+      "description": "在指定的水面方块上放下船，返回船实体 id（等实体真正生成后再返回）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "item": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "boat_sail",
+      "description": "上船并驶向 (x,z)，到达 range 内自动下船。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "z": {
+            "type": "number"
+          },
+          "range": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "light_map",
+      "description": "扫描脚下可行走区域的光照：返回 darkCells 数量、最暗方块光、黑暗格子列表。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "y": {
+            "type": "integer"
+          },
+          "radius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "torch_at",
+      "description": "在 (x,y,z) 放一支火把（自动找相邻实心方块吸附），需要快捷栏有火把。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "triangulate",
+      "description": "纯计算：多条 (x,z,yaw) 射线求交点，用于末影之眼三角定位。射线夹角可以很小（远距离目标），质量按夹角和交点在两条射线前方判断。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "rays": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "z": {
+                  "type": "number"
+                },
+                "yaw": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "z",
+                "yaw"
+              ]
+            },
+            "minItems": 2,
+            "maxItems": 6
+          }
+        },
+        "required": [
+          "rays"
+        ]
+      }
+    },
+    {
+      "name": "inventory_swap",
+      "description": "通过玩家背包菜单把主背包槽位与快捷栏槽位交换（服务端同步），用于把镐子/方块移到快捷栏。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "fromSlot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 45
+          },
+          "hotbarSlot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "fromSlot",
+          "hotbarSlot"
+        ]
+      }
+    },
+    {
+      "name": "hotbar",
+      "description": "读取快捷栏 9 个槽位的物品（快速检查手上的工具/方块）。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "inventory_slots",
+      "description": "List all 36 inventory slots with invSlot/menuSlot indices, item id, count and tool durability.",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "save_world",
+      "description": "保存世界（发送 /save-all）。重启客户端前必须先调用，否则强制结束进程会丢失上次自动存档之后的进度（位置/方块）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "resync",
+      "description": "强制清理客户端状态：关界面、取消所有 job、停 Baritone，并返回最新背包快照（真正的服务端同步需要重登）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "container_open",
+      "description": "右键打开方块容器，并回读菜单与槽位。同步，默认 10 秒。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "face": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "north",
+              "south",
+              "east",
+              "west"
+            ]
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "container_read",
+      "description": "读取当前打开的容器菜单；默认只返回非空槽（省 token），full:true 返回全部槽位。标记哪些是玩家背包槽。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "full": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "container_move",
+      "description": "点击容器槽位并回读验证。mode=quick/take/put/split/move；fromSlot 是菜单槽索引。默认只回传变化槽（changed）与非空槽；光标持物时会先放回背包再 quick。容量不足时不移动；dryRun 只预检。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "fromSlot": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "toSlot": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "take",
+              "put",
+              "split",
+              "move"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "fromSlot"
+        ]
+      }
+    },
+    {
+      "name": "container_close",
+      "description": "关闭当前容器菜单。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "villager_trades",
+      "description": "读取当前村民菜单的报价（付款 A/B、结果、uses、maxUses、是否售罄）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "trade_select",
+      "description": "选择并执行第 index 个村民交易，times 为次数；返回 uses 前后对比。满包时入口立即失败，不点交易；dryRun 只预检。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "times": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "index"
+        ]
+      }
+    },
+    {
+      "name": "screenshot",
+      "description": "在渲染线程抓取真实画面，返回 PNG 路径；inline=true 时同时返回图片内容（供视觉模型）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "inline": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "jobs_list",
+      "description": "列出本客户端当前的 job（id/tool/state/progress）；CR 用来看\"现在手里还有什么在跑\"。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "wait_events",
+      "description": "阻塞等待游戏事件（聊天/受伤/死亡/复活），返回事件；最多 30 秒，超出按 30 秒。结束后自动附带 env_read（含 areaScan/surfaceScan/layerFoot/playerState/inventoryDetail）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "since": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "query_event",
+      "description": "主动拉取 InfoTxt 并清零；等同一次空操作。没有事件时返回 infoTxt: []。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "tool_usage",
+      "description": "统计每个工具的调用次数（持久化到 workspace/runtime/tool-usage.json）。参数 limit 控制返回条数，按次数降序。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "job_status",
+      "description": "查询任意异步任务的完整状态：state/progress/metrics/reason/error/result；寻路失败时附 layerFoot。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      }
+    },
+    {
+      "name": "job_cancel",
+      "description": "取消任意异步任务；若已终止则返回当前状态。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      }
+    },
+    {
+      "name": "zff_status",
+      "description": "服务端状态（来自 mod 的 SavedData）：dist、watchdog 配置、actorId、memory/todo 数量、rev、在线玩家。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "zff_todo_add",
+      "description": "把任务加到服务端 TodoList（所有 AI 共享同一份清单）。spec 可是字符串或 {tool,args}/{steps}。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8192
+              },
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "zff_todo_list",
+      "description": "列出服务端 TodoList 的全部任务（id/status/priority/spec/jobId/actorId）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "zff_todo_done",
+      "description": "把服务端 TodoList 的一个任务标记为 done。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "zff_todo_update",
+      "description": "更新服务端 TodoList 任务的状态和备注（例如 running / cancelled）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "zff_todo_clear",
+      "description": "清空服务端 TodoList。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "mc_instances",
+      "description": "列出实例心跳文件；默认只返回 20 秒内仍存活的实例。不会返回 token。Ph7 起每个实例带 `username`（桥接上报的游戏内名字，未进世界为 null）与 `inWorld`。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "includeExpired": {
+            "type": "boolean"
+          },
+          "withUsername": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "mc_attach",
+      "description": "手动按实例文件或 port+tokenFile 附加客户端；不会接受内联 token。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "instanceFile": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "tokenFile": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "bridge_info",
+      "description": "读取当前桥接客户端的信息（版本、加载器、MC 版本、玩家、维度）；不含 token。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "chat_turn",
+      "description": "说完再听：发送（可选）+ 读取未读聊天。只有 CR 调用；message 可为字符串或数组（≤5 条，逐条回复）；drain=false 只发不听且不清除 Flag_User_Chat。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "maxItems": 5
+              }
+            ]
+          },
+          "drain": {
+            "type": "boolean"
+          },
+          "ack": {
+            "type": "integer"
+          },
+          "gapMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      }
+    },
+    {
+      "name": "env_read",
+      "description": "读取 mod 常驻采样的环境 inbox（位置/血量/氧气/时间/天气/当前 job/附近/警报/staleMs），并附带 areaScan、surfaceScan、layerFoot、playerState、inventoryDetail。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "query_env_info",
+      "description": "立即读取环境：声音字幕、游戏/现实时间、天气、季节（Serene Seasons 可选）。不创建 job。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "gui_describe",
+      "description": "读取当前 GUI 的 Screen/widgets/menu；widget index 用于 gui_click/gui_set。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "gui_click",
+      "description": "点击当前 GUI 的 widget（按 gui_describe 的 index）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "index"
+        ]
+      }
+    },
+    {
+      "name": "gui_set",
+      "description": "设置当前 GUI 的 slider/editbox（按 index；slider 值 0..1）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "type": "number"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "index",
+          "value"
+        ]
+      }
+    },
+    {
+      "name": "gui_click_at",
+      "description": "按 GUI 缩放坐标点击当前 Screen（自绘界面的兜底）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "name": "gui_scroll",
+      "description": "在当前 Screen 的 GUI 坐标处滚动（自绘界面的兜底）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "delta": {
+            "type": "number"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "delta"
+        ]
+      }
+    },
+    {
+      "name": "create_action",
+      "description": "Create 机械动力交互统一入口：真实右键/潜行右键/空手，支持置物台、手摇曲柄、机械手、分液池、漏斗、货运蛙港、黄铜扳手；action=gui 时在交互后返回 GUI 描述。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "use",
+              "sneak_use",
+              "empty_hand",
+              "wrench",
+              "wrench_sneak",
+              "probe",
+              "gui"
+            ]
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "item": {
+            "type": "string"
+          },
+          "face": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "north",
+              "south",
+              "east",
+              "west"
+            ]
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "action",
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "schematic_search",
+      "description": "搜索公开 Create 蓝图仓库（GitHub 中的 .nbt 文件），返回标题、路径、大小和下载地址。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "schematic_download",
+      "description": "下载 .nbt 蓝图到工作区并安装到客户端 gameDir/schematics；支持 GitHub repo+path 或直接 URL。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "repo": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "branch": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "sha": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "overwrite": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "schematic_list",
+      "description": "列出客户端 gameDir/schematics 下的 .nbt 蓝图。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "schematic_info",
+      "description": "读取本地 .nbt 蓝图的尺寸、方块数、调色板和 DataVersion。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "schematicannon_status",
+      "description": "读取 Create 大炮的状态、燃料、蓝图槽、打印进度和锚点。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "schematicannon_load",
+      "description": "把已下载蓝图装载到大炮，设置绝对锚点/朝向，并把物品移入蓝图槽；大炮会按锚点自动开始打印。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "anchor": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "string",
+            "enum": [
+              "none",
+              "clockwise_90",
+              "180",
+              "counterclockwise_90"
+            ]
+          },
+          "mirror": {
+            "type": "string",
+            "enum": [
+              "none",
+              "left_right",
+              "front_back"
+            ]
+          },
+          "fuel": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "creativeCrate": {
+            "type": "boolean"
+          },
+          "placeCannon": {
+            "type": "boolean"
+          },
+          "overwrite": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z",
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "schematicannon_print",
+      "description": "操作大炮开始/停止打印并回读状态；start 会点击大炮 GUI 的播放按钮。",
+      "status": "implemented",
+      "tier": "transaction",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "status",
+              "stop"
+            ]
+          },
+          "waitSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "create_probe",
+      "description": "读取 Create 方块实体：转速控制器 ScrollValueBehaviour，以及置物台/机械手/Deployer 当前持有的物品。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    {
+      "name": "create_scroll",
+      "description": "直接设置 Create ScrollValueBehaviour 的值（如转速控制器），不需要打开 GUI。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "value": {
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z",
+          "value"
+        ]
+      }
+    },
+    {
+      "name": "gui_close",
+      "description": "关闭当前 GUI。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "store_get",
+      "description": "读 store：store=cr|mod。mod 只读（客户端写的 mod-store.json），cr 是 agent 自己的 store。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string",
+            "enum": [
+              "cr",
+              "mod"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "env",
+              "inventory",
+              "backend"
+            ]
+          }
+        },
+        "required": [
+          "store"
+        ]
+      }
+    },
+    {
+      "name": "store_set",
+      "description": "写 CR store（只有 cr 可写；同名 key 与 mod store 互不相干）。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "const": "cr",
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {},
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      }
+    },
+    {
+      "name": "store_list",
+      "description": "列出 CR store 的 key（可按前缀）；CR 自主整理用。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "const": "cr",
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    {
+      "name": "store_delete",
+      "description": "删除 CR store 的一个 key。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "const": "cr",
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "key"
+        ]
+      }
+    },
+    {
+      "name": "zff_chat_stats",
+      "description": "聊天中断诊断：unread/inflight 数量、cursor、Flag_User_Chat、规则与豁免表。不改任何状态。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "zff_preempt",
+      "description": "CR 抢占记录（§2.3）：把 preempted 事件写进 CR store，便于复盘\"为什么这个任务没做完\"。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "taskId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "tool": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "tool"
+        ]
+      }
+    },
+    {
+      "name": "zff_kill_client",
+      "description": "管理员下线（§2.6）第 2 步：先 disconnect，10 s 内没退出就结束该客户端进程。只允许作用于当前已附加实例的 gameDir。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "wake",
+      "description": "起床（ISSUE-2）：发 STOP_SLEEPING 并逐 tick 回读 isSleeping（最多 60 tick）。不在床上时返回 note，不报错。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "eat",
+      "description": "吃东西（ISSUE-3）：选中→按住 useItem→保持到吃完→release→回读 food/数量。物品必须带 food 组件。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 35
+          },
+          "item": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "hand": {
+            "type": "string",
+            "enum": [
+              "main",
+              "off"
+            ]
+          },
+          "maxTicks": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 400
+          }
+        }
+      }
+    },
+    {
+      "name": "use_item",
+      "description": "通用「按住右键」（ISSUE-3）：弓/药水/盾/食物均可，超时强制松开。不要求 food 组件。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 35
+          },
+          "item": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "hand": {
+            "type": "string",
+            "enum": [
+              "main",
+              "off"
+            ]
+          },
+          "maxTicks": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 400
+          }
+        }
+      }
+    },
+    {
+      "name": "read_book",
+      "description": "读手上的书写成书/书与笔（ISSUE-15）：返回 title/author/pages 纯文本。不是书 → unsupported。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 35
+          },
+          "hand": {
+            "type": "string",
+            "enum": [
+              "main",
+              "off"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "read_sign",
+      "description": "读告示牌正反两面 4 行文字（ISSUE-15）。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "pos": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "item_info",
+      "description": "读手持/指定槽的完整 components（ISSUE-15），书面会展开成纯文本 pages。",
+      "status": "implemented",
+      "tier": "perception",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 35
+          },
+          "hand": {
+            "type": "string",
+            "enum": [
+              "main",
+              "off"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "screenshot_gui",
+      "description": "含 GUI 覆盖层的截图（ISSUE-15）：先 flush GUI 再抓主渲染目标；文件名带 -gui。",
+      "status": "implemented",
+      "tier": "action",
+      "async": false,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "walk_dir",
+      "description": "语义化移动（ISSUE-7）：direction=north/south/east/west（yaw 0→+Z 南，90→-X 西，180→-Z 北，270→+X 东）。返回 jobId。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "north",
+              "south",
+              "east",
+              "west",
+              "n",
+              "s",
+              "e",
+              "w",
+              "+x",
+              "-x",
+              "+z",
+              "-z"
+            ]
+          },
+          "yaw": {
+            "type": "number"
+          },
+          "ticks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 400
+          },
+          "jump": {
+            "type": "boolean"
+          },
+          "sprint": {
+            "type": "boolean"
+          },
+          "up": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "path_open_ex",
+      "description": "path_open 的显式版（ISSUE-5）：默认只开门/栅栏门/活板门；openContainers:true 恢复“顺手开箱”。返回 jobId。",
+      "status": "implemented",
+      "tier": "action",
+      "async": true,
+      "aliases": [],
+      "deprecated": null,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "z": {
+            "type": "integer"
+          },
+          "range": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "openContainers": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    }
+  ]
+}

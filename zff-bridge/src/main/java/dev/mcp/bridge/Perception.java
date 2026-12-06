@@ -231,6 +231,7 @@ public final class Perception {
         JsonObject o = Json.ok();
         o.addProperty("radius", radius);
         o.addProperty("requestedRadius", requested);
+        o.add("center", Json.intArray((int) Math.floor(cx), (int) Math.floor(cy), (int) Math.floor(cz)));
         o.addProperty("scanMode", ringMode ? "rings" : "single");
         o.addProperty("rings", rings);
         o.addProperty("scanBoxes", scanBoxes);
@@ -374,6 +375,17 @@ public final class Perception {
             o.addProperty("player", true);
             o.addProperty("gameMode", p.isCreative() ? "creative" : p.isSpectator() ? "spectator" : "survival");
         }
+        if (e.getVehicle() != null) {
+            o.addProperty("vehicle", e.getVehicle().getId());
+        }
+        JsonArray passengers = new JsonArray();
+        for (Entity passenger : e.getPassengers()) {
+            JsonObject p = new JsonObject();
+            p.addProperty("id", passenger.getId());
+            p.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(passenger.getType()).toString());
+            passengers.add(p);
+        }
+        o.add("passengers", passengers);
         return o;
     }
 

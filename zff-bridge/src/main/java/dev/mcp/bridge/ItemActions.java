@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -112,8 +113,17 @@ public final class ItemActions {
     public static Jobs.Job trackEntity(JsonObject args) {
         int entityId = Json.i(args, "entityId", -1);
         int ticks = MathUtil.clamp(Json.i(args, "ticks", 20), 2, 200);
-        int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 30), 1, 600);
-        return BridgeRuntime.jobs.create("track_entity", timeout, new TrackTask(entityId, ticks));
+        int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 30), 1, 60);
+        String type = Json.str(args, "type", null);
+        String name = Json.str(args, "name", null);
+        String item = Json.str(args, "item", null);
+        double radius = MathUtil.clamp(Json.d(args, "radius", 16.0), 1.0, 64.0);
+        if (entityId < 0 && (type == null || type.isBlank()) && (name == null || name.isBlank())
+                && (item == null || item.isBlank())) {
+            throw new Errors.BridgeException(Errors.INTERNAL, "track_entity needs entityId or type/name/item");
+        }
+        return BridgeRuntime.jobs.create("track_entity", timeout,
+                new TrackTask(entityId, ticks, type, name, item, radius));
     }
 
     /** Job: place a boat on the water at (x,y,z) - the block must be water. */
@@ -236,21 +246,68 @@ public final class ItemActions {
     private static final class TrackTask implements Jobs.TickTask {
         private final int entityId;
         private final int maxTicks;
+        private final String type;
+        private final String name;
+        private final String item;
+        private final double radius;
         private final List<double[]> samples = new ArrayList<>();
+        private Entity target;
         private int ticks;
         private double startX;
         private double startZ;
         private double startY;
 
-        private TrackTask(int entityId, int maxTicks) {
+        private TrackTask(int entityId, int maxTicks, String type, String name, String item, double radius) {
             this.entityId = entityId;
             this.maxTicks = maxTicks;
+            this.type = type;
+            this.name = name;
+            this.item = item;
+            this.radius = radius;
         }
 
         @Override
         public void start(Jobs.Job job) {
             job.metric("entityId", entityId);
             job.metric("samples", 0);
+            if (type != null) job.metric("type", type);
+            if (name != null) job.metric("name", name);
+            if (item != null) job.metric("item", item);
+        }
+
+        private Entity resolve(ClientLevel level, LocalPlayer player) {
+            if (entityId >= 0) {
+                return level.getEntity(entityId);
+            }
+            List<Entity> found = level.getEntities(player, player.getBoundingBox().inflate(radius),
+                    e -> e != player && matches(e));
+            Entity best = null;
+            double bestDistance = Double.MAX_VALUE;
+            for (Entity e : found) {
+                double d = e.distanceToSqr(player);
+                if (d < bestDistance) {
+                    best = e;
+                    bestDistance = d;
+                }
+            }
+            return best;
+        }
+
+        private boolean matches(Entity e) {
+            if (type != null && !type.isBlank()) {
+                String actual = EntityActions.typeOf(e);
+                String wanted = type.contains(":") ? type : "minecraft:" + type;
+                if (!actual.equalsIgnoreCase(wanted) && !actual.endsWith(":" + type)) return false;
+            }
+            if (name != null && !name.isBlank()
+                    && !e.getName().getString().toLowerCase().contains(name.toLowerCase())) return false;
+            if (item != null && !item.isBlank()) {
+                if (!(e instanceof ItemEntity drop)) return false;
+                String actual = BuiltInRegistries.ITEM.getKey(drop.getItem().getItem()).toString();
+                String wanted = item.contains(":") ? item : "minecraft:" + item;
+                if (!actual.equalsIgnoreCase(wanted) && !actual.endsWith(":" + item)) return false;
+            }
+            return true;
         }
 
         @Override
@@ -262,25 +319,37 @@ public final class ItemActions {
                 job.fail(Errors.DISCONNECTED, "player left the world");
                 return;
             }
-            Entity target = level.getEntity(entityId);
-            if (target == null) {
-                job.fail(Errors.ENTITY_NOT_FOUND, "entity " + entityId + " is gone (it may have shattered)");
+            if (target == null || target.isRemoved()) {
+                target = resolve(level, player);
+            }
+            if (target == null || target.isRemoved()) {
+                String why = entityId >= 0
+                        ? "tracked entity is no longer within " + radius + " blocks"
+                        : "no matching entity/type/name/item within " + radius + " blocks";
+                job.fail(Errors.ENTITY_NOT_FOUND, why);
                 return;
             }
             if (ticks == 0) {
                 startX = target.getX();
                 startY = target.getY();
                 startZ = target.getZ();
+                job.metric("entityId", target.getId());
+                job.metric("entityType", EntityActions.typeOf(target));
+                job.metric("entityName", target.getName().getString());
+                if (target instanceof ItemEntity drop) {
+                    job.metric("item", BuiltInRegistries.ITEM.getKey(drop.getItem().getItem()).toString());
+                }
             }
             ticks++;
             samples.add(new double[]{target.getX() - startX, target.getY() - startY, target.getZ() - startZ});
             job.metric("samples", samples.size());
+            job.metric("distance", MathUtil.round2(Math.sqrt(target.distanceToSqr(player))));
             if (ticks >= maxTicks) {
-                finish(job);
+                finish(job, player);
             }
         }
 
-        private void finish(Jobs.Job job) {
+        private void finish(Jobs.Job job, LocalPlayer player) {
             double dx = 0;
             double dz = 0;
             double dy = 0;
@@ -292,7 +361,16 @@ public final class ItemActions {
                 dz = last[2];
             }
             JsonObject r = Json.ok();
-            r.addProperty("entityId", entityId);
+            r.addProperty("entityId", target == null ? entityId : target.getId());
+            if (target != null) {
+                r.addProperty("entityType", EntityActions.typeOf(target));
+                r.addProperty("entityName", target.getName().getString());
+                if (target instanceof ItemEntity drop) {
+                    r.addProperty("item", BuiltInRegistries.ITEM.getKey(drop.getItem().getItem()).toString());
+                    r.addProperty("count", drop.getItem().getCount());
+                }
+                r.addProperty("distance", MathUtil.round2(Math.sqrt(target.distanceToSqr(player))));
+            }
             r.addProperty("samples", samples.size());
             r.addProperty("dx", MathUtil.round2(dx));
             r.addProperty("dy", MathUtil.round2(dy));

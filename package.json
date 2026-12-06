@@ -1,0 +1,25 @@
+{
+  "name": "zff-mc-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ZFF MC client: plugin + CLI + tool core + execution loop",
+  "scripts": {
+    "start": "node src/plugin/zff-mc/src/cli.mjs status --json",
+    "client": "node src/client/cli.mjs",
+    "client:test": "node test/client-core.mjs",
+    "client:launcher-test": "node test/client-launcher.mjs",
+    "client:debug": "node src/client/debug/cli.mjs",
+    "client:debug-test": "node test/client-debug.mjs",
+    "client:exe": "node scripts/build-client-exe.mjs",
+    "client:serve": "node src/client/cli.mjs serve",
+    "loop": "node test/loop-runtime.mjs",
+    "check": "node test/run-all.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "docs:catalog": "node scripts/gen-tool-catalog.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "5.5.0",
+    "zod": "3.25.76"
+  }
+}

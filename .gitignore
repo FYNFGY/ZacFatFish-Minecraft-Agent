@@ -1,0 +1,29 @@
+# Dependencies / local runtime
+node_modules/
+runtime/
+.selfcheck-tmp/
+.zff-client/
+*.log
+
+# Large test environments and historical evidence
+test/env/
+test/evidence/
+evidence/
+ph7-env/
+MCP-GitHub Release/
+
+# Build caches/outputs
+src/**/.gradle/
+src/**/build/
+src/mod/mod-mdk/.gradle/
+src/mod/mod-mdk/build/
+zff-bridge/.gradle/
+zff-bridge/build/
+**/*.class
+
+# Runtime binaries (shipped in release/, not source)
+src/client/bin/node.exe
+src/client/bin/*.exe
+
+# Runtime state
+.mcp-agent/

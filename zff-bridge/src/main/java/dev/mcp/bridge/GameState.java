@@ -41,6 +41,9 @@ public final class GameState {
         out.add("autoRespawn", AutoRespawn.status());
         out.add("ghostEvents", Ghosts.recent(3));
         out.addProperty("ghostCount", Ghosts.total());
+        if (MovementWatch.lastReport() != null) {
+            out.addProperty("movementStuck", MovementWatch.lastReport());
+        }
         return out;
     }
 
@@ -123,6 +126,7 @@ public final class GameState {
             } else {
                 o.addProperty("id", BuiltInRegistries.ITEM.getKey(s.getItem()).toString());
                 o.addProperty("count", s.getCount());
+                o.addProperty("maxStackSize", s.getMaxStackSize());
                 if (s.getMaxDamage() > 0) {
                     o.addProperty("damage", s.getDamageValue());
                     o.addProperty("maxDamage", s.getMaxDamage());
@@ -341,6 +345,7 @@ public final class GameState {
         }
         o.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         o.addProperty("count", stack.getCount());
+        o.addProperty("maxStackSize", stack.getMaxStackSize());
         o.addProperty("name", stack.getHoverName().getString());
         if (stack.isDamageableItem()) {
             o.addProperty("damage", stack.getDamageValue());

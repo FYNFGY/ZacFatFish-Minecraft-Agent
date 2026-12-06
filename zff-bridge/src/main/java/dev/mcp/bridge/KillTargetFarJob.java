@@ -20,6 +20,7 @@ public final class KillTargetFarJob implements Jobs.TickTask {
     private final String requestedWeapon;
     private final double searchRadius;
     private final double aimOffset;
+    private final int forcedTargetId;
     private int slot = -1;
     private Entity target;
     private int chargeTicks = 20;
@@ -45,9 +46,14 @@ public final class KillTargetFarJob implements Jobs.TickTask {
     }
 
     public KillTargetFarJob(String requestedWeapon, double searchRadius, double aimOffset) {
+        this(requestedWeapon, searchRadius, aimOffset, -1);
+    }
+
+    public KillTargetFarJob(String requestedWeapon, double searchRadius, double aimOffset, int forcedTargetId) {
         this.requestedWeapon = requestedWeapon == null ? "" : requestedWeapon;
         this.searchRadius = searchRadius;
         this.aimOffset = aimOffset;
+        this.forcedTargetId = forcedTargetId;
     }
 
     @Override
@@ -78,11 +84,14 @@ public final class KillTargetFarJob implements Jobs.TickTask {
                 return;
             }
         }
-        target = CombatUtil.nearestEnemy(p, searchRadius);
+        target = forcedTargetId >= 0
+                ? CombatUtil.findEntityById(p, forcedTargetId, searchRadius)
+                : CombatUtil.nearestRangedEnemy(p, searchRadius, 24.0);
         if (target == null) {
-            job.fail(Errors.ENTITY_NOT_FOUND, "no Enemy within " + searchRadius + " blocks");
+            job.fail(Errors.ENTITY_NOT_FOUND, "no visible Enemy within " + searchRadius + " blocks");
             return;
         }
+        CombatUtil.equipShield(p);
         lastTargetHealth = Math.round(((LivingEntity) target).getHealth());
         if (slot < 9) Actions.selectSlot(p, slot);
         chargeTicks = weapon.getItem() instanceof BowItem ? 20 : weapon.getItem() instanceof CrossbowItem ? 25 : 10;
@@ -125,9 +134,8 @@ public final class KillTargetFarJob implements Jobs.TickTask {
             finish(job, outcome);
             return;
         }
-        if (p.distanceTo(target) > 24) {
-            // Far search is 64 blocks, but the actual bow shot is taken after closing to a reliable
-            // range. This is a moving AI, not a stationary 60-block accuracy lottery.
+        if (p.distanceTo(target) > 60) {
+            // Only close the last few blocks when the target is at the edge of bow range.
             if (CombatUtil.hasShield(p)) {
                 CombatUtil.face(p, target);
                 CombatUtil.shieldUp(p);
@@ -156,23 +164,54 @@ public final class KillTargetFarJob implements Jobs.TickTask {
             finish(job, "target_lost");
             return;
         }
-        aim(p, target, aimOffset);
+        if (!CombatUtil.canShoot(p, target)) {
+            // Do not empty the quiver into a wall. Reposition until the projectile line is clear.
+            CombatUtil.face(p, target);
+            if (CombatUtil.hasShield(p)) {
+                CombatUtil.shieldUp(p);
+                shieldHeld = true;
+            }
+            CombatUtil.moveToward(p, target, false);
+            job.metric("phase", "reposition");
+            job.metric("distance", MathUtil.round2(p.distanceTo(target)));
+            return;
+        }
+        CombatUtil.aimRanged(p, target, aimOffset);
         if (!using) {
-            CombatUtil.mouseRight(true);
+            // Replay a real player right-click: MouseHandler.onPress -> Minecraft.startUseItem.
+            // This is intentionally not a direct gameMode call; the vanilla input path is what a
+            // server without a custom bridge mod understands.
+            CombatUtil.mouseRightClick(true);
             mc.options.keyUse.setDown(true);
+            boolean started = CombatUtil.playerUse();
+            if (!started && !p.isUsingItem()) {
+                InteractionResult useResult = mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
+                p.startUsingItem(InteractionHand.MAIN_HAND);
+                job.metric("useFallback", String.valueOf(useResult));
+            } else {
+                job.metric("use", "vanilla_startUseItem");
+            }
+            // The integrated server did not observe the prediction packet in testing; send the
+            // same packet a real client sends, with the current rotation.
+            CombatUtil.sendUsePacket(p);
+            p.swing(InteractionHand.MAIN_HAND);
             using = true;
             rangedTicks = 0;
-            job.metric("use", "mouse_inject");
             job.metric("phase", "charging");
             return;
         }
+        // Some clients clear the synthetic key state; hold it for the duration of the draw.
+        mc.options.keyUse.setDown(true);
         rangedTicks++;
         if (rangedTicks < chargeTicks) return;
-        CombatUtil.mouseRight(false);
+        CombatUtil.mouseRightClick(false);
         mc.options.keyUse.setDown(false);
-        // This is the packet that actually fires the bow. stopUsingItem() is client-only.
-        mc.gameMode.releaseUsingItem(p);
-        p.stopUsingItem();
+        CombatUtil.sendReleasePacket(p);
+        // If the synthetic release did not end the draw, send the vanilla release packet too.
+        if (p.isUsingItem()) {
+            mc.gameMode.releaseUsingItem(p);
+            p.stopUsingItem();
+        }
         using = false;
         shieldUntil = now + 700L;
         attacks++;

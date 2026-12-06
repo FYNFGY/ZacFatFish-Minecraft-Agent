@@ -189,6 +189,17 @@ public final class IssueTools {
             if (mc.gameMode == null) {
                 throw Errors.notLoaded("the game mode is not ready");
             }
+            if (requireFood && player.getFoodData().getFoodLevel() >= 20) {
+                JsonObject skipped = Json.ok();
+                skipped.addProperty("skipped", "full_hunger");
+                skipped.addProperty("reason", "hunger is already full; refusing to waste food");
+                skipped.addProperty("foodBefore", player.getFoodData().getFoodLevel());
+                skipped.addProperty("foodAfter", player.getFoodData().getFoodLevel());
+                skipped.addProperty("healthBefore", MathUtil.round2(player.getHealth()));
+                skipped.addProperty("healthAfter", MathUtil.round2(player.getHealth()));
+                skipped.addProperty("result", "skipped_full_hunger");
+                return skipped;
+            }
             JsonObject ctx = Json.ok();
             int hotbarSlot = player.getInventory().selected;
             int resolvedSlot = -1;
@@ -259,6 +270,9 @@ public final class IssueTools {
             return ctx;
         });
         CompletableFuture<JsonObject> chain = started.thenCompose(ctx -> {
+            if (ctx.has("skipped")) {
+                return CompletableFuture.completedFuture(ctx);
+            }
             final String itemId = ctx.get("item").getAsString();
             final int countBefore = ctx.get("countBefore").getAsInt();
             final int foodBefore = ctx.get("foodBefore").getAsInt();

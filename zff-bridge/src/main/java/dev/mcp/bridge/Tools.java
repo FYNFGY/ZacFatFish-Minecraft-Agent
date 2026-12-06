@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.neoforged.fml.ModList;
 
 import java.util.Locale;
 
@@ -64,6 +65,7 @@ public final class Tools {
             case "tower" -> tower(args);
             case "fish" -> fish(args);
             case "combat_attack" -> combatAttack(args);
+            case "combat_job" -> combatJob(args);
             case "kill_target_close" -> killTargetClose(args);
             case "kill_target_far" -> killTargetFar(args);
             case "escape" -> escape(args);
@@ -90,6 +92,8 @@ case "walk_to" -> walkTo(args);
             case "use_block" -> sync("use_block", requestedTimeout, 5, () -> Actions.useBlock(args));
             case "break_entity" -> EntityActions.breakEntity(args);
             case "collect_drops" -> EntityActions.collectDrops(args);
+            case "collect_item" -> EntityActions.collectItem(args);
+            case "inventory_capacity" -> sync("inventory_capacity", requestedTimeout, 2, () -> InventoryService.capacity(args));
             case "dig_shaft" -> digShaft(args);
             case "dig_sealed_shaft" -> {
                 int level = Json.i(args, "level", Json.i(args, "targetY", Integer.MIN_VALUE));
@@ -128,6 +132,8 @@ case "walk_to" -> walkTo(args);
             case "trade_select" -> await(Containers.tradeSelect(args), timeoutMs(requestedTimeout, 10));
             case "screenshot" -> await(ScreenshotCapture.request(), timeoutMs(requestedTimeout, 5));
             case "job_status" -> jobStatus(args);
+            case "map_status" -> sync("map_status", requestedTimeout, 2, XaeroMapSupport::status);
+            case "query_xaero_map" -> sync("query_xaero_map", requestedTimeout, 10, () -> XaeroMapSupport.generate(args));
             case "job_cancel" -> jobCancel(args);
             case "jobs_list" -> jobsList();
             // Ph5 T2: server-side memory and todo list (SavedData in <world>/data/zff_agent.dat).
@@ -163,6 +169,10 @@ case "walk_to" -> walkTo(args);
             case "create_scroll" -> sync("create_scroll", requestedTimeout, 2,
                     () -> CreateAdapter.scroll(new net.minecraft.core.BlockPos(
                             Json.i(args, "x", 0), Json.i(args, "y", 0), Json.i(args, "z", 0)), Json.i(args, "value", 0)));
+            case "schematic_dir" -> sync("schematic_dir", requestedTimeout, 2, () -> SchematicTools.dir(args));
+            case "schematic_list" -> sync("schematic_list", requestedTimeout, 5, () -> SchematicTools.list(args));
+            case "schematic_install" -> sync("schematic_install", requestedTimeout, 10, () -> SchematicTools.install(args));
+            case "schematicannon_status" -> sync("schematicannon_status", requestedTimeout, 3, () -> SchematicTools.cannonStatus(args));
             case "backend", "zff_backend" -> sync("backend", requestedTimeout, 2, Backend::toJson);
             // Ph6 §2.4: the mod store is written by the mod and only read by the agent.
             case "mod_store_flush" -> sync("mod_store_flush", requestedTimeout, 5, ModStore::flush);
@@ -278,7 +288,7 @@ case "walk_to" -> walkTo(args);
     private static Object tower(JsonObject args) {
         int blocks = MathUtil.clamp(Json.i(args, "blocks", 1), 1, 64);
         String item = Json.str(args, "item", null);
-        int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 180), 1, 600);
+        int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 60), 1, 60);
         return BridgeRuntime.jobs.create("tower", timeout, new TowerJob(blocks, item));
     }
 
@@ -299,10 +309,23 @@ case "walk_to" -> walkTo(args);
                 new CombatJob(entityId, weapon));
     }
 
-    private static Object killTargetClose(JsonObject args) {
-        String weapon = Json.str(args, "weapon", "");
+    private static Object combatJob(JsonObject args) {
+        JsonObject spec = Json.sub(args, "spec");
+        if (spec == null) {
+            throw new Errors.BridgeException(Errors.INTERNAL, "spec is required");
+        }
+        if (!spec.has("states") || !spec.get("states").isJsonObject()) {
+            throw new Errors.BridgeException(Errors.INTERNAL, "spec.states is required");
+        }
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 120), 10, 600);
-        return BridgeRuntime.jobs.create("kill_target_close", timeout, new KillTargetCloseJob(weapon));
+        return BridgeRuntime.jobs.create("combat_job", timeout, new CombatBehaviorJob(spec));
+    }
+
+    private static Object killTargetClose(JsonObject args) {        String weapon = Json.str(args, "weapon", "");
+        boolean rangedFallback = Json.b(args, "rangedFallback", false);
+        int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 120), 10, 600);
+        return BridgeRuntime.jobs.create("kill_target_close", timeout,
+                new KillTargetCloseJob(weapon, 16.0, -1, rangedFallback));
     }
 
     private static Object killTargetFar(JsonObject args) {
@@ -647,6 +670,8 @@ private static Object walkTo(JsonObject args) {
             o.addProperty("dimension", BridgeRuntime.dimension);
         }
         o.addProperty("baritoneLoaded", BaritoneControl.isLoaded());
+        o.add("map", XaeroMapSupport.status());
+        o.addProperty("worldSession", BridgeRuntime.worldSession());
         o.addProperty("uptimeMs", System.currentTimeMillis() - BridgeRuntime.startedAt);
         // Ph5: the mod owns the watchdog (T3) and the memory/todo store lives on the server (T2).
         o.addProperty("side", "client");
@@ -664,7 +689,39 @@ private static Object walkTo(JsonObject args) {
         // Ph6 M1: the chat push is the path that makes "秒回" possible; its counters show a silent outage.
         o.add("chatPush", ChatPush.stats());
         o.add("modStore", ModStore.status());
+        o.add("mods", optionalMods());
+        o.add("modVersions", loadedModVersions());
         return o;
+    }
+
+    /** All loaded mods and their versions, for zpck/tool availability. */
+    private static JsonObject loadedModVersions() {
+        JsonObject m = new JsonObject();
+        try {
+            for (var info : ModList.get().getMods()) {
+                try { m.addProperty(info.getModId(), String.valueOf(info.getVersion())); } catch (Throwable ignored) { }
+            }
+        } catch (Throwable ignored) { }
+        return m;
+    }
+
+    /** MF-22 optional-mod matrix: clients and the agent can tell why a tool is unavailable. */
+    private static JsonObject optionalMods() {
+        JsonObject m = new JsonObject();
+        m.addProperty("xaerominimap", isModLoaded("xaerominimap"));
+        m.addProperty("xaeroworldmap", isModLoaded("xaeroworldmap"));
+        m.addProperty("create", isModLoaded("create"));
+        m.addProperty("sereneseasons", isModLoaded("sereneseasons"));
+        m.addProperty("baritone", isModLoaded("baritone"));
+        return m;
+    }
+
+    private static boolean isModLoaded(String id) {
+        try {
+            return ModList.get().isLoaded(id);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static JsonObject baritoneStatus() {

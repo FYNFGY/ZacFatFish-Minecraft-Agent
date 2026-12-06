@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class TowerJob implements Jobs.TickTask {
     private final int blocks;
-    private final String item;
+    private String item;
     private int placed;
     private final java.util.List<BlockPos> headroom = new java.util.ArrayList<>();
     private BlockMiner headroomMiner;
@@ -41,7 +41,7 @@ public final class TowerJob implements Jobs.TickTask {
         }
         // Towering only works when the feet rest on a full block: on stairs/slabs the jump window
         // can never clear the next block. Fail fast with the reason instead of spinning to timeout.
-        BlockPos below = BlockPos.containing(player.getX(), player.getY() - 0.5, player.getZ());
+        BlockPos below = player.blockPosition().below();
         BlockState floor = mc.level.getBlockState(below);
         double floorHeight = floor.getCollisionShape(mc.level, below).max(Direction.Axis.Y);
         if (floorHeight < 0.99) {
@@ -49,9 +49,26 @@ public final class TowerJob implements Jobs.TickTask {
                     + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(floor.getBlock())
                     + " (height " + MathUtil.round2(floorHeight) + ")");
         }
-        if (Actions.findItemSlot(player, item) < 0) {
-            throw Errors.unsupported("no matching block item in the hotbar");
+        // `item` is optional. Never fall back to "first non-empty hotbar slot": that is often a
+        // sword/pickaxe, so useItemOn succeeds as a use but never places a block. Pick a real
+        // BlockItem from the hotbar and remember its id for all placement attempts.
+        if (item == null || item.isBlank()) {
+            for (int i = 0; i < 9; i++) {
+                var stack = player.getInventory().getItem(i);
+                if (stack.isEmpty() || !(stack.getItem() instanceof net.minecraft.world.item.BlockItem)) {
+                    continue;
+                }
+                item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                break;
+            }
         }
+        if (item == null || item.isBlank()) {
+            throw Errors.unsupported("tower needs a placeable block item in the hotbar; put dirt/cobblestone there first (item can be omitted)");
+        }
+        if (Actions.findItemSlot(player, item) < 0) {
+            throw Errors.unsupported("tower item is not in the hotbar: " + item);
+        }
+        job.metric("blockItem", item);
         Jobs manager = BridgeRuntime.jobs;
         if (manager != null) {
             manager.cancelTool("path_to");
@@ -183,11 +200,11 @@ public final class TowerJob implements Jobs.TickTask {
                 }
                 int slot = Actions.findItemSlot(player, item);
                 if (slot < 0) {
-                    job.fail(Errors.UNSUPPORTED, "no matching block item in the hotbar");
+                    failPlacement(job, "no matching block item in the hotbar after " + placed + " placed");
                     return;
                 }
                 Actions.selectSlot(player, slot);
-                support = BlockPos.containing(player.getX(), player.getY() - 0.5, player.getZ());
+                support = player.blockPosition().below();
                 player.jumpFromGround();
                 phase = 1;
                 ticks = 0;
@@ -197,13 +214,18 @@ public final class TowerJob implements Jobs.TickTask {
                 if (player.getY() >= support.getY() + 2.02 && ticks >= 4) {
                     int slot = Actions.findItemSlot(player, item);
                     if (slot < 0) {
-                        job.fail(Errors.UNSUPPORTED, "no matching block item in the hotbar");
+                        failPlacement(job, "no matching block item in the hotbar after " + placed + " placed");
                         return;
                     }
                     Actions.selectSlot(player, slot);
                     BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), Direction.UP, support, false);
-                    mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+                    net.minecraft.world.InteractionResult result = mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
                     player.swing(InteractionHand.MAIN_HAND);
+                    if (result == net.minecraft.world.InteractionResult.FAIL) {
+                        // One failed placement is terminal; do not retry the same jump forever.
+                        failPlacement(job, "useItemOn returned FAIL");
+                        return;
+                    }
                     phase = 2;
                     ticks = 0;
                 } else if (ticks > 20) {
@@ -224,11 +246,10 @@ public final class TowerJob implements Jobs.TickTask {
                 ticks++;
                 BlockState placedState = mc.level.getBlockState(support.above());
                 if (placedState.isAir()) {
-                    if (player.onGround()) {
-                        phase = 0;
-                        ticks = 0;
-                    } else if (ticks > 30) {
-                        job.fail(Errors.INTERNAL, "the tower block was not placed");
+                    // Give the server one/two ticks to echo the block, then fail. Retrying would hide
+                    // the exact placement that failed and keep the caller waiting for a timeout.
+                    if (player.onGround() || ticks >= 3) {
+                        failPlacement(job, "the tower block did not appear at " + support.above().toShortString());
                     }
                     return;
                 }
@@ -239,12 +260,22 @@ public final class TowerJob implements Jobs.TickTask {
                     phase = 0;
                     ticks = 0;
                 } else if (ticks > 40) {
-                    job.fail(Errors.INTERNAL, "did not land on the new tower block");
+                    job.metric("placed", placed);
+                    job.fail(Errors.INTERNAL, "did not land on the new tower block at "
+                            + support.above().toShortString() + " after " + placed + "/" + blocks + " placed");
                 }
             }
             default -> {
             }
         }
+    }
+
+    /** A single rejected placement is terminal and carries the exact position + progress. */
+    private void failPlacement(Jobs.Job job, String why) {
+        job.metric("placed", placed);
+        String at = support == null ? "unknown" : support.above().toShortString();
+        job.fail(Errors.SERVER_REJECTED, "tower placement failed at " + at
+                + " after " + placed + "/" + blocks + " placed: " + why);
     }
 
     @Override

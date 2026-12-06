@@ -132,3 +132,10 @@
   - `HARD:` → mod 硬保护（air/lava）已触发 stop_all
 - **只有 FALL、air_critical、lava_at_feet 会 stop_all**；其它紧急项只写 InfoTxt，不取消 job。
 - `wait_events` 允许调用，但 **最多 10 秒**；长等待用 `query_event` / `job_status`，不要空等。
+
+## 下矿/远征前置
+
+- 下矿前读 `inventory_slots`/`item_info`：主镐 `remaining/maxDamage >= 50%`，并带备用镐。
+- 食物 ≥12、food ≥16、6 个空槽、方块/火把/水桶；缺一项先补给。
+- 主镐 <25%、食物 <8、背包 ≤3 格：立即返回地面。
+- 同一耐久/食物失败两次，停矿补给；不要原样重试。

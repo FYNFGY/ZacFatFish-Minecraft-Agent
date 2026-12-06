@@ -96,7 +96,9 @@ public final class EnvSampler {
             JsonObject inventory = new JsonObject();
             inventory.addProperty("used", usedSlots);
             inventory.addProperty("total", 36);
+            inventory.addProperty("freeSlots", 36 - usedSlots);
             o.add("inventory", inventory);
+            o.add("map", XaeroMapSupport.status());
             o.add("monsters", monsters(level, player));
 
             o.add("job", currentJob());

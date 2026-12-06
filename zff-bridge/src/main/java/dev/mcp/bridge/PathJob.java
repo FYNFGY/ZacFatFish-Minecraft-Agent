@@ -153,8 +153,7 @@ public final class PathJob implements Jobs.TickTask {
         if (distance <= range + 0.8) {
             BaritoneControl.cancel();
             BaritoneControl.setMovementPolicy(PathPolicy.breakAllowed(), PathPolicy.placeAllowed());
-            // Finish level instead of leaving the camera tilted from the last steering tick.
-            player.setXRot(0.0F);
+            // Do not force pitch to 0 on completion: a combat/aim job may own the camera.
             JsonObject result = new JsonObject();
             result.add("pos", Json.intArray(x, y, z));
             result.addProperty("distanceLeft", Json.round(left, 2));

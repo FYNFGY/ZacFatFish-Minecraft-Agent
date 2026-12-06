@@ -508,8 +508,8 @@ const main = async () => {
     eq('package.json name', pkg.name, '@local/zff-mc')
     eq('package.json type=module', pkg.type, 'module')
     eq('package.json main', pkg.main, 'index.js')
-    ok('dsh.bundle.patch 是数组且含 cordis.patch.yml + presets/zff-mc.patch.yml',
-      Array.isArray(pkg.dsh?.bundle?.patch) && pkg.dsh.bundle.patch.includes('./cordis.patch.yml') && pkg.dsh.bundle.patch.includes('./presets/zff-mc.patch.yml'))
+    ok('dsh.bundle.patch 是数组且含 cordis + 两套 preset',
+      Array.isArray(pkg.dsh?.bundle?.patch) && pkg.dsh.bundle.patch.includes('./cordis.patch.yml') && pkg.dsh.bundle.patch.includes('./presets/zff-mc.patch.yml') && pkg.dsh.bundle.patch.includes('./presets/zff-mc-completion.patch.yml'))
     eq('dsh.client.platform=web', pkg.dsh?.client?.platform, 'web')
     eq('exports["./client"]', pkg.exports['./client'], './client.js')
     const patch = readFileSync(join(ROOT, 'cordis.patch.yml'), 'utf8')
@@ -529,7 +529,7 @@ const main = async () => {
     // 默认配置与 brakes 默认值一致（避免两处漂移）
     eq('DEFAULT_CONFIG.idleStreakLimit 与 brakes 一致', DEFAULT_CONFIG.idleStreakLimit, DEFAULT_BRAKES.idleStreakLimit)
     eq('DEFAULT_CONFIG.selfStreakLimit 与 brakes 一致', DEFAULT_CONFIG.selfStreakLimit, DEFAULT_BRAKES.selfStreakLimit)
-    eq('DEFAULT_CONFIG.modePresets 默认 zff-mc', JSON.stringify(DEFAULT_CONFIG.modePresets), JSON.stringify(['zff-mc']))
+    eq('DEFAULT_CONFIG.modePresets 默认双模式', JSON.stringify(DEFAULT_CONFIG.modePresets), JSON.stringify(['zff-mc', 'zff-mc-completion']))
     eq('normalizeConfig 兜住非法值（负数 → 回默认）', normalizeConfig({ idleStreakLimit: -5 }).idleStreakLimit, DEFAULT_CONFIG.idleStreakLimit)
     eq('normalizeConfig 兜住极小值（tickMs<500 → 500）', normalizeConfig({ tickMs: 1 }).tickMs, 500)
     eq('normalizeConfig 保留合法覆盖', normalizeConfig({ idleStreakLimit: 3 }).idleStreakLimit, 3)

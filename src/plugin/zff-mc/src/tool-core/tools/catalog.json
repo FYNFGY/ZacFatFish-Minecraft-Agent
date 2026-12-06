@@ -1,0 +1,798 @@
+{
+  "generatedAt": "2026-11-30T11:34:18.170Z",
+  "count": 132,
+  "tools": [
+    {
+      "name": "get_state",
+      "path": "minecraft/perception/self/get_state.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "scan_area",
+      "path": "minecraft/perception/environment/scan_area.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "scan_connected",
+      "path": "minecraft/perception/environment/scan_connected.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "scan_surface",
+      "path": "minecraft/perception/environment/scan_surface.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "batch",
+      "path": "minecraft/action/survival/batch.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "watch_damage",
+      "path": "minecraft/perception/environment/watch_damage.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "damage_log",
+      "path": "minecraft/perception/self/damage_log.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "mlg_water",
+      "path": "minecraft/action/pathing/mlg_water.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "select_slot",
+      "path": "minecraft/action/survival/select_slot.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "dump_junk",
+      "path": "minecraft/action/survival/dump_junk.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "drop_junk",
+      "path": "minecraft/action/survival/drop_junk.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "delete_item",
+      "path": "minecraft/action/survival/delete_item.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "ore_log",
+      "path": "minecraft/perception/environment/ore_log.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "ghosts",
+      "path": "minecraft/perception/environment/ghosts.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "walk_to",
+      "path": "minecraft/action/pathing/walk_to.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "tower",
+      "path": "minecraft/action/pathing/tower.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "fish",
+      "path": "minecraft/action/survival/fish.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "combat_attack",
+      "path": "minecraft/action/combat/combat_attack.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/combat"
+    },
+    {
+      "name": "combat_job",
+      "path": "minecraft/action/combat/combat_job.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/combat"
+    },
+    {
+      "name": "combat_auto",
+      "path": "minecraft/action/combat/combat_auto.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/combat"
+    },
+    {
+      "name": "kill_target_close",
+      "path": "minecraft/action/combat/kill_target_close.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/combat"
+    },
+    {
+      "name": "kill_target_far",
+      "path": "minecraft/action/combat/kill_target_far.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/combat"
+    },
+    {
+      "name": "escape",
+      "path": "minecraft/action/combat/escape.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/combat"
+    },
+    {
+      "name": "self_protect",
+      "path": "minecraft/action/combat/self_protect.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/combat"
+    },
+    {
+      "name": "bow_probe",
+      "path": "minecraft/perception/self/bow_probe.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "combat_status",
+      "path": "minecraft/perception/self/combat_status.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "walk",
+      "path": "minecraft/action/pathing/walk.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "craft",
+      "path": "minecraft/action/survival/craft.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "loot_chest",
+      "path": "minecraft/action/survival/loot_chest.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "auto_respawn",
+      "path": "minecraft/action/survival/auto_respawn.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "parallel",
+      "path": "minecraft/base/transaction/parallel.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "block_query",
+      "path": "minecraft/perception/environment/block_query.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "query_layer",
+      "path": "minecraft/perception/environment/query_layer.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "query_layer_foot",
+      "path": "minecraft/perception/environment/query_layer_foot.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "reachable_synthese",
+      "path": "minecraft/perception/environment/reachable_synthese.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "entity_query",
+      "path": "minecraft/perception/environment/entity_query.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "query_entities",
+      "path": "minecraft/perception/environment/query_entities.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "query",
+      "path": "minecraft/perception/environment/query.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "query_xaero_map",
+      "path": "xaero/perception/query_xaero_map.mjs",
+      "modId": "xaero",
+      "category": "xaero/perception"
+    },
+    {
+      "name": "collision_query",
+      "path": "minecraft/perception/environment/collision_query.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "chat",
+      "path": "minecraft/action/survival/chat.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "chat_history",
+      "path": "minecraft/perception/environment/chat_history.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "command",
+      "path": "minecraft/action/survival/command.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "recipe_lookup",
+      "path": "jei/perception/recipe_lookup.mjs",
+      "modId": "jei",
+      "category": "jei/perception"
+    },
+    {
+      "name": "path_to",
+      "path": "minecraft/action/pathing/path_to.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "set_pathing_policy",
+      "path": "minecraft/action/pathing/set_pathing_policy.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "path_open",
+      "path": "minecraft/action/pathing/path_open.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "path_status",
+      "path": "minecraft/action/pathing/path_status.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "path_cancel",
+      "path": "minecraft/action/pathing/path_cancel.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "mine_block",
+      "path": "minecraft/action/survival/mine_block.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "place_block",
+      "path": "minecraft/action/survival/place_block.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "use_block",
+      "path": "minecraft/action/survival/use_block.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "entity_interact",
+      "path": "minecraft/action/survival/entity_interact.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "stop_all",
+      "path": "minecraft/base/transaction/stop_all.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "cancel_active",
+      "path": "minecraft/base/transaction/cancel_active.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "break_entity",
+      "path": "minecraft/action/survival/break_entity.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "collect_drops",
+      "path": "minecraft/action/survival/collect_drops.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "collect_item",
+      "path": "minecraft/action/survival/collect_item.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "dig_shaft",
+      "path": "minecraft/action/survival/dig_shaft.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "dig_sealed_shaft",
+      "path": "minecraft/action/survival/dig_sealed_shaft.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "branch_mine",
+      "path": "minecraft/action/survival/branch_mine.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "dig_tunnel",
+      "path": "minecraft/action/survival/dig_tunnel.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "throw_item",
+      "path": "minecraft/action/survival/throw_item.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "eye_throw",
+      "path": "minecraft/action/pathing/eye_throw.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "track_entity",
+      "path": "minecraft/perception/environment/track_entity.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "place_boat",
+      "path": "minecraft/action/pathing/place_boat.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "boat_sail",
+      "path": "minecraft/action/pathing/boat_sail.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "light_map",
+      "path": "minecraft/perception/environment/light_map.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "torch_at",
+      "path": "minecraft/action/survival/torch_at.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "triangulate",
+      "path": "minecraft/perception/environment/triangulate.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "inventory_swap",
+      "path": "minecraft/action/survival/inventory_swap.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "hotbar",
+      "path": "minecraft/perception/self/hotbar.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "inventory_slots",
+      "path": "minecraft/perception/self/inventory_slots.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "save_world",
+      "path": "minecraft/base/save_world.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "resync",
+      "path": "minecraft/base/resync.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "container_open",
+      "path": "minecraft/action/survival/container_open.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "container_read",
+      "path": "minecraft/action/survival/container_read.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "container_move",
+      "path": "minecraft/action/survival/container_move.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "container_close",
+      "path": "minecraft/action/survival/container_close.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "villager_trades",
+      "path": "minecraft/action/survival/villager_trades.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "trade_select",
+      "path": "minecraft/action/survival/trade_select.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "screenshot",
+      "path": "minecraft/base/screenshot.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "jobs_list",
+      "path": "minecraft/base/transaction/jobs_list.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "wait_events",
+      "path": "minecraft/base/transaction/wait_events.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "query_event",
+      "path": "minecraft/base/transaction/query_event.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "tool_usage",
+      "path": "minecraft/base/tool_usage.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "job_status",
+      "path": "minecraft/base/transaction/job_status.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "job_cancel",
+      "path": "minecraft/base/transaction/job_cancel.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_status",
+      "path": "minecraft/base/zff_status.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_todo_add",
+      "path": "minecraft/base/transaction/zff_todo_add.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_todo_list",
+      "path": "minecraft/base/transaction/zff_todo_list.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_todo_done",
+      "path": "minecraft/base/transaction/zff_todo_done.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_todo_update",
+      "path": "minecraft/base/transaction/zff_todo_update.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_todo_clear",
+      "path": "minecraft/base/transaction/zff_todo_clear.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "mc_instances",
+      "path": "minecraft/base/mc_instances.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "mc_attach",
+      "path": "minecraft/base/mc_attach.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "bridge_info",
+      "path": "minecraft/base/bridge_info.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "chat_turn",
+      "path": "minecraft/action/survival/chat_turn.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "env_read",
+      "path": "minecraft/perception/environment/env_read.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "query_env_info",
+      "path": "minecraft/perception/environment/query_env_info.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/environment"
+    },
+    {
+      "name": "gui_describe",
+      "path": "minecraft/action/survival/gui_describe.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "gui_click",
+      "path": "minecraft/action/survival/gui_click.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "gui_set",
+      "path": "minecraft/action/survival/gui_set.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "gui_click_at",
+      "path": "minecraft/action/survival/gui_click_at.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "gui_scroll",
+      "path": "minecraft/action/survival/gui_scroll.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "create_action",
+      "path": "create/action/create_action.mjs",
+      "modId": "create",
+      "category": "create/action"
+    },
+    {
+      "name": "schematic_search",
+      "path": "create/perception/schematic_search.mjs",
+      "modId": "create",
+      "category": "create/perception"
+    },
+    {
+      "name": "schematic_download",
+      "path": "create/action/schematic_download.mjs",
+      "modId": "create",
+      "category": "create/action"
+    },
+    {
+      "name": "schematic_list",
+      "path": "create/perception/schematic_list.mjs",
+      "modId": "create",
+      "category": "create/perception"
+    },
+    {
+      "name": "schematic_info",
+      "path": "create/perception/schematic_info.mjs",
+      "modId": "create",
+      "category": "create/perception"
+    },
+    {
+      "name": "schematicannon_status",
+      "path": "create/perception/schematicannon_status.mjs",
+      "modId": "create",
+      "category": "create/perception"
+    },
+    {
+      "name": "schematicannon_load",
+      "path": "create/action/schematicannon_load.mjs",
+      "modId": "create",
+      "category": "create/action"
+    },
+    {
+      "name": "schematicannon_print",
+      "path": "create/action/schematicannon_print.mjs",
+      "modId": "create",
+      "category": "create/action"
+    },
+    {
+      "name": "create_probe",
+      "path": "create/perception/create_probe.mjs",
+      "modId": "create",
+      "category": "create/perception"
+    },
+    {
+      "name": "create_scroll",
+      "path": "create/action/create_scroll.mjs",
+      "modId": "create",
+      "category": "create/action"
+    },
+    {
+      "name": "gui_close",
+      "path": "minecraft/action/survival/gui_close.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "store_get",
+      "path": "minecraft/base/transaction/store_get.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "store_set",
+      "path": "minecraft/base/transaction/store_set.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "store_list",
+      "path": "minecraft/base/transaction/store_list.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "store_delete",
+      "path": "minecraft/base/transaction/store_delete.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_chat_stats",
+      "path": "minecraft/base/zff_chat_stats.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_preempt",
+      "path": "minecraft/base/transaction/zff_preempt.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "zff_kill_client",
+      "path": "minecraft/base/zff_kill_client.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "wake",
+      "path": "minecraft/action/survival/wake.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "eat",
+      "path": "minecraft/action/survival/eat.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "use_item",
+      "path": "minecraft/action/survival/use_item.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/survival"
+    },
+    {
+      "name": "read_book",
+      "path": "minecraft/perception/self/read_book.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "read_sign",
+      "path": "minecraft/perception/self/read_sign.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "item_info",
+      "path": "minecraft/perception/self/item_info.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/perception/self"
+    },
+    {
+      "name": "screenshot_gui",
+      "path": "minecraft/base/screenshot_gui.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/base"
+    },
+    {
+      "name": "walk_dir",
+      "path": "minecraft/action/pathing/walk_dir.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    },
+    {
+      "name": "path_open_ex",
+      "path": "minecraft/action/pathing/path_open_ex.mjs",
+      "modId": "minecraft",
+      "category": "minecraft/action/pathing"
+    }
+  ]
+}

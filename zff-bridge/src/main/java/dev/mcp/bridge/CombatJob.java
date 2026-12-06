@@ -52,6 +52,7 @@ public final class CombatJob implements Jobs.TickTask {
             return;
         }
         double dist = p.distanceTo(target);
+        CombatUtil.equipShield(p);
         weaponSlot = chooseWeapon(p, dist);
         if (weaponSlot < 0) {
             job.fail(Errors.WRONG_TOOL, "no suitable melee/ranged weapon in the hotbar");
@@ -109,9 +110,13 @@ public final class CombatJob implements Jobs.TickTask {
                 job.fail(Errors.OUT_OF_REACH, "target is " + MathUtil.round2(dist) + " blocks away");
                 return;
             }
-            aim(p, target, false);
+            CombatUtil.face(p, target);
             float cooldown = p.getAttackStrengthScale(0.5f);
-            if (cooldown < 0.92f) return;
+            if (cooldown < 0.92f) {
+                if (CombatUtil.hasShield(p)) CombatUtil.shieldUp(p);
+                return;
+            }
+            CombatUtil.releaseUse(p);
             mc.gameMode.attack(p, target);
             p.swing(InteractionHand.MAIN_HAND);
             attacked = true;
@@ -120,17 +125,39 @@ public final class CombatJob implements Jobs.TickTask {
             return;
         }
         if (phase == 2) {
-            aim(p, target, true);
+            if (!CombatUtil.canShoot(p, target)) {
+                CombatUtil.releaseUse(p);
+                job.fail(Errors.BLOCKED, "no projectile line of sight to target");
+                return;
+            }
+            CombatUtil.aimRanged(p, target, 0.0);
             if (rangedTicks == 0) {
-                InteractionResult r = mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
+                // Replay the player's right-click instead of bypassing input handling.
+                CombatUtil.mouseRightClick(true);
+                mc.options.keyUse.setDown(true);
+                boolean started = CombatUtil.playerUse();
+                if (!started && !p.isUsingItem()) {
+                    InteractionResult r = mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
+                    p.startUsingItem(InteractionHand.MAIN_HAND);
+                    job.metric("useFallback", String.valueOf(r));
+                } else {
+                    job.metric("use", "vanilla_startUseItem");
+                }
+                CombatUtil.sendUsePacket(p);
                 p.swing(InteractionHand.MAIN_HAND);
-                job.metric("use", String.valueOf(r));
+            } else {
+                mc.options.keyUse.setDown(true);
             }
             rangedTicks++;
             if (rangedTicks < chargeTicks) return;
             // Release only once; do not re-use the item every tick (that resets the charge).
-            mc.gameMode.releaseUsingItem(p);
-            p.stopUsingItem();
+            CombatUtil.mouseRightClick(false);
+            mc.options.keyUse.setDown(false);
+            CombatUtil.sendReleasePacket(p);
+            if (p.isUsingItem()) {
+                mc.gameMode.releaseUsingItem(p);
+                p.stopUsingItem();
+            }
             attacked = true;
             phase = 3;
             job.metric("phase", "released");
@@ -154,6 +181,11 @@ public final class CombatJob implements Jobs.TickTask {
     }
 
     private int chooseWeapon(LocalPlayer p, double dist) {
+        // An explicit weapon request must be honored; auto-selection is the default.
+        if (!wantedWeapon.isEmpty() && !wantedWeapon.equals("auto") && !wantedWeapon.equalsIgnoreCase("force")) {
+            int requested = CombatUtil.findItem(p, wantedWeapon, null);
+            if (requested >= 0) return requested;
+        }
         int best = -1;
         double bestScore = -1;
         for (int i = 0; i < 9; i++) {
@@ -225,6 +257,7 @@ public final class CombatJob implements Jobs.TickTask {
     }
 
     private void succeed(Jobs.Job job) {
+        CombatUtil.releaseUse(Minecraft.getInstance().player);
         JsonObject out = new JsonObject();
         out.addProperty("entityId", entityId);
         out.addProperty("ranged", ranged);

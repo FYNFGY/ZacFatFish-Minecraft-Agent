@@ -1834,6 +1834,84 @@ function createServer(store, memory, ctx) {
     timeoutSeconds: t,
   }, async (a) => store.rpc('path_open_ex', a, 3));
 
+  // ── CLI feature parity: tools that already exist in the bridge but were
+  // missing from the legacy MCP surface. Keep the old names/aliases intact.
+  const queryEntitiesAlias = async (a) => {
+    const radius = Math.max(1, Math.min(128, Number(a.radius) || 16));
+    const limit = Math.max(1, Math.min(200, Number(a.limit) || 200));
+    const raw = await store.rpc('entity_query', { radius, limit: 200 }, a.timeoutSeconds || 5);
+    let entities = Array.isArray(raw?.entities) ? raw.entities : [];
+    const types = Array.isArray(a.types) ? a.types.map((x) => String(x).toLowerCase()).filter(Boolean) : [];
+    if (types.length) entities = entities.filter((e) => {
+      const typ = String(e?.type || '').toLowerCase();
+      return types.some((want) => typ === want || typ.includes(want));
+    });
+    entities = entities.filter((e) => {
+      const d = Number(e?.distance);
+      return !Number.isFinite(d) || d <= radius;
+    });
+    entities.sort((x, y) => Number(x.distance || 0) - Number(y.distance || 0));
+    return {
+      ok: true,
+      center: raw?.center ?? null,
+      radius,
+      scanMode: raw?.scanMode ?? null,
+      entities: entities.slice(0, limit),
+      total: entities.length,
+      truncated: entities.length > limit || raw?.truncated === true,
+    };
+  };
+  reg('query_entities', 'M1：返回半径内所有已加载实体（玩家/生物/怪物/掉落物/投射物/船/矿车/展示框/模组实体）。radius 1..128，默认 16；limit 默认 200；按距离排序。', {
+    radius: z.number().int().min(1).max(128).optional(),
+    types: z.array(z.string()).optional(),
+    includeSelf: z.boolean().optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+    timeoutSeconds: t,
+  }, queryEntitiesAlias);
+  reg('query', 'query_entities 的短别名（M1）。参数同 query_entities。', {
+    radius: z.number().int().min(1).max(128).optional(),
+    types: z.array(z.string()).optional(),
+    includeSelf: z.boolean().optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+    timeoutSeconds: t,
+  }, queryEntitiesAlias);
+
+  reg('collect_item', '只拾取指定 item id 的掉落物；bridge 负责移动与预检，最多 60s。', {
+    item_id: z.string().min(1),
+    radius: z.number().min(1).max(16).optional(),
+    count: z.number().int().min(1).max(2304).optional(),
+    timeoutSeconds: z.number().int().min(1).max(60).optional(),
+  }, async (a) => store.rpc('collect_item', {
+    ...a,
+    item_id: String(a.item_id).includes(':') ? a.item_id : `minecraft:${a.item_id}`,
+  }, (a.timeoutSeconds || 30) + 5));
+
+  reg('combat_job', '数据驱动的语义战斗 job：target + states（face/shield/unshield/move/retreat/attack/wait/select）+ on 事件转移 + timeout。', {
+    spec: z.record(z.any()),
+    timeoutSeconds: z.number().int().min(10).max(60).optional(),
+  }, async (a) => store.rpc('combat_job', a, (a.timeoutSeconds || 60) + 10));
+
+  reg('query_xaero_map', '以玩家为中心生成通用地图（固定 <gameDir>/zff_map/query_xaero_map.png），叠加实体标记。', {
+    a: z.number().int().min(1).max(16),
+    mode: z.enum(['Full', 'Layered', 'Non']).optional(),
+    y: z.number().int().optional(),
+    timeoutSeconds: t,
+  }, async (a) => store.rpc('query_xaero_map', {
+    a: a.a,
+    mode: a.mode || 'Full',
+    ...(a.y === undefined ? {} : { y: a.y }),
+  }, a.timeoutSeconds || 10));
+
+  reg('schematic_list', '列出客户端 gameDir/schematics 下的 .nbt 蓝图。', {
+    limit: z.number().int().min(1).max(500).optional(),
+    timeoutSeconds: t,
+  }, async (a) => store.rpc('schematic_list', { limit: a.limit || 200 }, a.timeoutSeconds || 5));
+
+  reg('schematicannon_status', '读取 Create 大炮的状态、燃料、蓝图槽、打印进度和锚点。', {
+    x: coord, y: coord, z: coord,
+    timeoutSeconds: t,
+  }, async (a) => store.rpc('schematicannon_status', a, a.timeoutSeconds || 3));
+
   return server;
 }
 

@@ -134,7 +134,10 @@ function readDshHome (ctx) {
 /** 默认配置（与 schemastery 的 Config 默认值一致；改一处要一起改） */
 export const DEFAULT_CONFIG = {
   /** 哪些 preset 算 ZFF MC 模式（= presets/zff-mc.patch.yml 的 config.id） */
-  modePresets: ['zff-mc'],
+  modePresets: ['zff-mc', 'zff-mc-completion'],
+  /** second mode: completion; MCP tool prefix remains mcp__mc__ */
+  completionPreset: 'zff-mc-completion',
+  completionPromptDir: null,
   /** 管理员玩家名（游戏名，大小写不敏感）。空 = 谁都不能让 AI 下线 */
   adminPlayers: [],
   /** 总计开关：关掉后完全不注入（刹车 0） */
@@ -193,6 +196,8 @@ export function normalizeConfig (raw) {
   const strOr = (v, d) => (typeof v === 'string' && v.trim() ? v.trim() : d)
   return {
     modePresets: arr(c.modePresets, DEFAULT_CONFIG.modePresets),
+    completionPreset: strOr(c.completionPreset, DEFAULT_CONFIG.completionPreset),
+    completionPromptDir: typeof c.completionPromptDir === 'string' && c.completionPromptDir.trim() ? c.completionPromptDir.trim() : null,
     adminPlayers: arr(c.adminPlayers, DEFAULT_CONFIG.adminPlayers),
     enableResume: c.enableResume !== false,
     requireRunSwitch: c.requireRunSwitch !== false,
@@ -223,6 +228,8 @@ try { z = (await import('@deepseek-ai/schemastery')).default ?? null } catch { /
 export const Config = z
   ? z.object({
       modePresets: z.array(z.string()).default(DEFAULT_CONFIG.modePresets),
+      completionPreset: z.string().default(DEFAULT_CONFIG.completionPreset),
+      completionPromptDir: z.string(),
       adminPlayers: z.array(z.string()).default(DEFAULT_CONFIG.adminPlayers),
       enableResume: z.boolean().default(true),
       autoPauseFromChat: z.boolean().default(true),
@@ -310,6 +317,17 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   const zffHome = join(homeDir, 'zff-mc')
   const promptDir = cfg.promptDir ?? userPromptDir(homeDir)
   const defaultsRoot = pkgRoot ?? fileURLToPath(new URL('./defaults/', import.meta.url))
+  const completionPromptDir = cfg.completionPromptDir || join(promptDir, 'completion')
+  const completionDefaultsRoot = join(defaultsRoot, 'completion')
+  const isCompletionPreset = (agent) => presetIdOf(agent) === cfg.completionPreset
+  const promptModeOf = (agent) => {
+    const st = stateOf(agent)
+    return st?.promptMode === 'completion' || isCompletionPreset(agent) ? 'completion' : 'server'
+  }
+  const promptPathsForMode = (mode) => mode === 'completion'
+    ? { mode, dir: completionPromptDir, pkgRoot: existsSync(completionDefaultsRoot) ? completionDefaultsRoot : defaultsRoot }
+    : { mode: 'server', dir: promptDir, pkgRoot: defaultsRoot }
+  const promptPaths = (agent) => promptPathsForMode(promptModeOf(agent))
   const logFile = join(zffHome, 'logs', 'zff-mc.log')
   /** 最近一次用到的工作目录：没有会话时全局心跳也要知道往哪打（需求 6） */
   const lastWsFile = join(zffHome, 'mcp-workspace.json')
@@ -815,14 +833,18 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
    */
   const buildPromptBundle = (agent) => {
     const ws = workspaceOf(agent)
-    const bundle = readBundle({ dir: promptDir, pkgRoot: defaultsRoot })
+    const paths = promptPaths(agent)
+    const bundle = readBundle({ dir: paths.dir, pkgRoot: paths.pkgRoot })
     const facts = {
       playerName: cfg.launcher?.playerName,
       server: cfg.launcher?.server,   // 账号/服务器只是"事实"，不再用于启动（启动器已移除）
       presetId: presetIdOf(agent),
+      promptMode: paths.mode,
+      promptModeLabel: paths.mode === 'completion' ? '通关游戏' : '服务器陪玩',
+      completionKick: stateOf(agent)?.completionKick || null,
       workspace: ws,
       runtimeDir: ws ? runtimeDir(ws) : null,
-      promptDir,
+      promptDir: paths.dir,
       runSwitch: (stateOf(agent)?.run?.state ?? runStateOf(agent).state) === 'running' ? '⏸ 进行中（允许续跑）' : '▶ 已结束（不要续跑，玩家可以自由提问）',
       mcpEnv: envByAgent.get(agent)?.blocked
         ? '不可用：' + explainBlocked(envByAgent.get(agent).blocked)
@@ -842,6 +864,47 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     }
   }
 
+  const messageText = (m) => {
+    const c = m?.content
+    if (typeof c === 'string') return c
+    if (Array.isArray(c)) return c.map((x) => (typeof x === 'string' ? x : String(x?.text ?? ''))).join(' ')
+    return String(c?.text ?? '')
+  }
+  const isUserMessage = (m) => m?.role === 'user' && String(m?.source?.kind ?? '') !== SOURCE_KIND
+  const modeRequestOf = (messages) => {
+    const users = (Array.isArray(messages) ? messages : []).filter(isUserMessage)
+    const last = users[users.length - 1]
+    if (!last) return null
+    const text = messageText(last)
+    const mode = /通关游戏/.test(text) ? 'completion' : (/服务器陪玩|陪玩模式/.test(text) ? 'server' : null)
+    if (!mode) return null
+    return { mode, key: String(last.id ?? last.messageId ?? hashString(`${mode}\n${text}`)), text }
+  }
+  const activatePromptMode = (agent, hit, t = now()) => {
+    const st = stateOf(agent)
+    if (!st || st.lastModeKey === hit.key) return
+    st.lastModeKey = hit.key
+    st.promptMode = hit.mode
+    st.completionKick = hit.mode === 'completion'
+      ? '玩家已在对话中输入「通关游戏」。这是正式的通关任务：使用 mcp__mc__ 工具从当前进度继续，不要停在请示/汇报。'
+      : null
+    st.idleStreak = 0
+    st.selfStreak = 0
+    st.lowPower = false
+    promptLedger.delete(agent)
+    if (hit.mode === 'completion') {
+      try {
+        const ws = workspaceOf(agent)
+        if (ws) {
+          const w = writeRun(ws, 'running', 'chat:通关游戏', BOOT_ID, t, sessionIdOf(agent))
+          st.run = w
+          setPaused({ workspace: ws, paused: false, by: 'chat:通关游戏', reason: hit.text, now: t })
+        }
+      } catch (e) { pushError('通关触发写 run 失败（继续执行）', e) }
+    }
+    log(`对话触发：${hit.mode === 'completion' ? '通关游戏' : '服务器陪玩'}（${String(hit.text).slice(0, 40)}）`)
+  }
+
   /**
    * `agent/pre-step` 的改写：把提示词 + 待投递提示行塞到本步消息**最前面**。
    * 🔴 这是 cordis waterfall：**必须交棒**（`next()`），且**无论成败都不能否决整条链**
@@ -851,6 +914,12 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       if (!decision || decision.kind !== 'enter') return decision
       if (isChildSession(agent)) return decision   // 子代理有自己的提示词与生命周期，别塞续跑文案
+      if (isZffMode(agent)) {
+        try {
+          const hit = modeRequestOf(decision.messages)
+          if (hit) activatePromptMode(agent, hit)
+        } catch (e) { pushError('通关/陪玩触发检测失败', e) }
+      }
       const msgs = []
       // ① 待投递的续跑/事件提示行（steer 不可用时的降落伞）
       if (pendingNotices.length) {
@@ -863,14 +932,17 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const built = buildPromptBundle(agent)
         const ledger = promptLedgerOf(agent)
         if (ledger.fp !== built.fp || !ledger.delivered) {
+          const paths = promptPaths(agent)
           const truncNote = PROMPT_SLOTS
-            .filter((s) => readSlot({ slot: s.slot, dir: promptDir, pkgRoot: defaultsRoot }).truncated === true)
+            .filter((s) => readSlot({ slot: s.slot, dir: paths.dir, pkgRoot: paths.pkgRoot }).truncated === true)
             .map((s) => s.slot)
-          const head = `Instructions from: zff-mc/prompts/{rules,tools,persona}.md`
+          const head = paths.mode === 'completion'
+            ? 'Instructions from: zff-mc/prompts/completion/{rules,tools,persona}.md'
+            : 'Instructions from: zff-mc/prompts/{rules,tools,persona}.md'
           const note = truncNote.length ? `\n\n（提示：这些槽位超过 64 KB 已被截断：${truncNote.join(', ')}）` : ''
           msgs.push(makeNoticeMessage({
             text: `${head}\n\n${built.text}${note}`,
-            summary: 'ZFF MC 提示词（A 工具 / B 规则 / C 角色）',
+            summary: paths.mode === 'completion' ? 'ZFF MC 通关提示词（A/B/C）' : 'ZFF MC 提示词（A 工具 / B 规则 / C 角色）',
           }))
           ledger.fp = built.fp
           ledger.delivered = true
@@ -1111,10 +1183,18 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             blockedText: st.env.blocked ? explainBlocked(st.env.blocked) : null,
             checkedAt: st.env.checkedAt ?? st.env.at ?? null,
           } : null,
-          prompts: { dir: promptDir, files: Object.fromEntries(PROMPT_SLOTS.map((s) => {
-            const r = readSlot({ slot: s.slot, dir: promptDir, pkgRoot: defaultsRoot })
-            return [s.slot, { source: r.source, bytes: r.bytes, blank: isBlankPrompt(r.text) }]
-          })) },
+          promptMode: agent ? promptPaths(agent).mode : null,
+          prompts: (() => {
+            const paths = agent ? promptPaths(agent) : { dir: promptDir, pkgRoot: defaultsRoot }
+            return {
+              dir: paths.dir,
+              mode: paths.mode || null,
+              files: Object.fromEntries(PROMPT_SLOTS.map((s) => {
+                const r = readSlot({ slot: s.slot, dir: paths.dir, pkgRoot: paths.pkgRoot })
+                return [s.slot, { source: r.source, bytes: r.bytes, blank: isBlankPrompt(r.text) }]
+              })),
+            }
+          })(),
           promptSections: built ? built.sections : null,
           diagnostics: { ...diagnostics, errors: diagnostics.errors.slice(-10) },
         }

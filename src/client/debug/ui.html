@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZFF Client Debugger</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--fg:#e6edf3;--muted:#8b949e;--ok:#3fb950;--bad:#f85149;--accent:#58a6ff}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 ui-monospace,Consolas,monospace}
+  header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:#010409}
+  header h1{font-size:16px;margin:0;font-weight:600} .badge{padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  .wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;padding:12px;height:calc(100vh - 52px)}
+  .col{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:0;display:flex;flex-direction:column}
+  .card h2{font-size:12px;color:var(--muted);margin:0;padding:8px 10px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.06em}
+  .card .body{padding:8px 10px;overflow:auto;min-height:0;white-space:pre-wrap;word-break:break-word}
+  .grow{flex:1}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block}
+  .dot.on{background:var(--ok)}
+  button{background:#21262d;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+  button:hover{border-color:var(--accent)} button:disabled{opacity:.5;cursor:default}
+  input{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:inherit;flex:1}
+  .cmd{padding:10px;border-top:1px solid var(--line);display:flex;gap:8px}
+  .out{padding:8px 10px;color:var(--muted);max-height:180px;overflow:auto;border-top:1px solid var(--line)}
+  .log{font-size:12px}.log .t{color:var(--muted);margin-right:8px}
+  .muted{color:var(--muted)} .ok{color:var(--ok)} .bad{color:var(--bad)}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr;height:auto}.card{max-height:42vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ZFF Client Debugger</h1>
+  <span class="badge" id="client">client: ?</span>
+  <span class="badge" id="game">game: ?</span>
+  <span class="badge" id="brain">brain: ?</span>
+  <span style="flex:1"></span>
+  <button id="btnObserve">Observe</button>
+  <button id="btnStopGame">Stop game</button>
+</header>
+<div class="wrap">
+  <div class="col">
+    <div class="card grow">
+      <h2>Observation</h2>
+      <div class="body" id="obs">(no client)</div>
+    </div>
+    <div class="card" style="max-height:35%">
+      <h2>Tasks</h2>
+      <div class="body" id="tasks">[]</div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card" style="max-height:38%">
+      <h2>Agent</h2>
+      <div class="body" id="agent">idle</div>
+    </div>
+    <div class="card grow">
+      <h2>Console</h2>
+      <div class="body log" id="log"></div>
+      <div class="cmd">
+        <input id="cmd" placeholder="/help  or  type a goal for the AI" autocomplete="off">
+        <button id="send">Send</button>
+      </div>
+      <div class="out" id="out"></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+let lastLog = 0
+function show (id, v, cls) { const e = $(id); e.textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2); if (cls) { e.className = 'body ' + cls } }
+async function refresh () {
+  try {
+    const r = await fetch('/api/state'); const s = await r.json()
+    $('client').textContent = 'client: ' + (s.ok ? (s.status?.connected ? 'connected' : 'idle') : (s.error || 'not running'))
+    $('client').style.color = s.ok ? (s.status?.connected ? 'var(--ok)' : 'var(--muted)') : 'var(--bad)'
+    $('game').textContent = 'game: ' + (s.game?.game ? (s.game.game.provider + ' pid ' + s.game.game.pid) : 'none')
+    $('brain').textContent = 'brain: ' + (s.brain?.configured ? s.brain.model : 'off')
+    show('obs', s.observation?.observation || s.observation || s.error || '(none)')
+    show('tasks', s.tasks?.tasks || s.tasks || [])
+    show('agent', s.agent || {})
+    const log = s.log || []
+    if (log.length !== lastLog) {
+      lastLog = log.length
+      $('log').textContent = log.slice(-200).map(x => new Date(x.at).toLocaleTimeString() + '  ' + x.text).join('\n')
+      $('log').scrollTop = $('log').scrollHeight
+    }
+  } catch (e) { $('client').textContent = 'debugger: disconnected'; $('client').style.color = 'var(--bad)' }
+}
+async function send () {
+  const text = $('cmd').value.trim(); if (!text) return
+  $('cmd').value = ''
+  $('out').textContent = '...'
+  try {
+    const r = await fetch('/api/command', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ text }) })
+    const j = await r.json()
+    $('out').textContent = JSON.stringify(j, null, 2)
+  } catch (e) { $('out').textContent = String(e) }
+  refresh()
+}
+$('send').onclick = send
+$('cmd').addEventListener('keydown', (e) => { if (e.key === 'Enter') send() })
+$('btnObserve').onclick = () => { $('cmd').value = '/observe'; send() }
+$('btnStopGame').onclick = () => { $('cmd').value = '/stop'; send() }
+setInterval(refresh, 1000); refresh()
+</script>
+</body>
+</html>

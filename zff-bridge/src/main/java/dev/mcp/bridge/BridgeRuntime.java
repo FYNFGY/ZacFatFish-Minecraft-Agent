@@ -26,6 +26,8 @@ public final class BridgeRuntime {
     public static volatile boolean inWorld;
     public static volatile String playerName;
     public static volatile String dimension;
+    /** Incremented on each false -> true world transition, so one-shot notices are per connection. */
+    private static volatile long worldSession;
     private static volatile InstanceRegistry registry;
     private static volatile HttpBridge http;
 
@@ -70,30 +72,43 @@ public final class BridgeRuntime {
     }
 
     public static void tick() {
-        try {
-            updateCache();
+        // Each integration is isolated. In a large modpack one optional sampler can throw
+        // (missing mod class, changed API, bad config); previously that aborted the whole tick
+        // and every job stayed QUEUED forever while get_state still worked. Jobs run first and
+        // independently of every optional sampler.
+        safe("cache", BridgeRuntime::updateCache);
+        Jobs manager = jobs;
+        if (manager != null) {
+            safe("jobs", manager::tickAll);
+        }
+        safe("movement", () -> MovementWatch.tick(Minecraft.getInstance().player));
+        safe("pause", () -> {
             // 2026-11-02 真机：窗口一失焦，单人游戏就暂停；暂停后 MainThread.submit/StopAll 都不执行，
             // 自动化会看起来"卡住"。客户端由 mod 托管时必须保持运行（玩家自己的实例不走这条路径）。
             Minecraft client = Minecraft.getInstance();
             if (client != null && client.options != null) {
                 client.options.pauseOnLostFocus = false;
             }
-            // Ph6 M1: the environment is sampled here, in the client, and never by an agent.
-            EnvSampler.tick();
-            EnvInfo.tick();
-            ModStore.tick();
-            Ghosts.tick(Minecraft.getInstance().player);
-            DamageWatch.tick();
-            EventPush.tick(Minecraft.getInstance().player);
-            AutoRespawn.tick();
-            TickScheduler.tick();
-            Jobs manager = jobs;
-            if (manager != null) {
-                manager.tickAll();
-            }
-            ViewGuard.tick(Minecraft.getInstance().player, manager);
+        });
+        // Ph6 M1: the environment is sampled here, in the client, and never by an agent.
+        safe("envSampler", EnvSampler::tick);
+        safe("envInfo", EnvInfo::tick);
+        safe("modStore", ModStore::tick);
+        safe("ghosts", () -> Ghosts.tick(Minecraft.getInstance().player));
+        safe("damage", DamageWatch::tick);
+        safe("eventPush", () -> EventPush.tick(Minecraft.getInstance().player));
+        safe("respawn", AutoRespawn::tick);
+        safe("scheduler", TickScheduler::tick);
+        // ViewGuard is intentionally not called: it forced pitch to 0 after jobs ended and
+        // fought ballistic aim / custom view. Combat jobs own the camera while running.
+        // Any future idle-leveling option must be opt-in and must not run during combat.
+    }
+
+    private static void safe(String name, Runnable action) {
+        try {
+            action.run();
         } catch (Throwable t) {
-            LOG.warn("bridge tick failed: {}", t.toString());
+            LOG.warn("bridge tick {} failed: {}", name, t.toString());
         }
     }
 
@@ -101,7 +116,11 @@ public final class BridgeRuntime {
     private static void updateCache() {
         Minecraft mc = Minecraft.getInstance();
         boolean in = mc != null && mc.player != null && mc.level != null;
+        boolean was = inWorld;
         inWorld = in;
+        if (!was && in) {
+            worldSession++;
+        }
         if (in) {
             playerName = mc.player.getName().getString();
             dimension = mc.level.dimension().location().toString();
@@ -109,6 +128,10 @@ public final class BridgeRuntime {
             playerName = null;
             dimension = null;
         }
+    }
+
+    public static long worldSession() {
+        return worldSession;
     }
 
     public static void onLoggingOut() {

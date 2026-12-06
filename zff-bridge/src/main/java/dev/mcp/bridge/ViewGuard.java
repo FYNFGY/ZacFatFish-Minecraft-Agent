@@ -13,16 +13,8 @@ public final class ViewGuard {
     }
 
     public static void tick(LocalPlayer player, Jobs jobs) {
-        if (player == null || !player.isAlive() || player.isSleeping()) return;
-        if (Minecraft.getInstance().screen != null) return;
-        if (jobs != null && !jobs.active().isEmpty()) return;
-        if (Math.abs(player.getXRot()) < 15.0f) return;
-        player.setXRot(0.0f);
-        player.setYHeadRot(player.getYRot());
-        player.setYBodyRot(player.getYRot());
-        if (player.connection != null) {
-            player.connection.send(new ServerboundMovePlayerPacket.Rot(
-                    player.getYRot(), 0.0f, player.onGround()));
-        }
+        // Disabled on purpose: this guard used to force pitch back to 0 when no job was active,
+        // which conflicts with ballistic aim and with any external/fixed view. The combat job (or
+        // the caller) owns the camera now; there is no forced view reset.
     }
 }

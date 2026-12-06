@@ -9,11 +9,12 @@ import net.minecraft.world.entity.monster.Enemy;
 import java.util.List;
 
 /**
- * Ph8 M3: opt-in self protection. On damage from a non-player hostile it cancels other jobs and
- * starts a close-range kill against the damage source. Attack/escape jobs are never interrupted.
+ * Self protection: on a nearby creeper or damage from a non-player hostile it cancels other jobs
+ * and flees/raises a shield/counterattacks. Enabled by default so unattended AI players survive;
+ * a caller can explicitly disable it with {@code self_protect enabled=false}.
  */
 public final class SelfProtect {
-    private static volatile boolean enabled;
+    private static volatile boolean enabled = true;
     private static volatile boolean shieldHeld;
     private static final long COOLDOWN_MS = 1200;
     private static volatile long lastTrigger;
@@ -37,8 +38,10 @@ public final class SelfProtect {
         if (!enabled || player == null || !player.isAlive()) return;
         // Falling has priority over creeper/shield logic.
         AutoMlg.tick(player);
-        List<Entity> list = player.level().getEntities(player, player.getBoundingBox().inflate(8),
-                e -> e instanceof Creeper && e.isAlive() && PathReachability.reachable(player, e, 15));
+        // Do not use path reachability here: a creeper behind a wall / on a ledge can still
+        // damage the player, and the old filter made self-protect completely miss it.
+        List<Entity> list = player.level().getEntities(player, player.getBoundingBox().inflate(10),
+                e -> e instanceof Creeper && e.isAlive());
         if (list.isEmpty()) {
             if (shieldHeld) {
                 shieldHeld = false;
@@ -56,24 +59,33 @@ public final class SelfProtect {
                 creeper = e;
             }
         }
+        Jobs jobs = BridgeRuntime.jobs;
+        // Shield is useful, but standing still against a creeper is still fatal if the shield
+        // is low, angled wrong, or the creeper is already close. Keep the shield up AND flee.
         if (CombatUtil.hasShield(player)) {
             boolean wasHeld = shieldHeld;
             CombatUtil.face(player, creeper);
             CombatUtil.shieldUp(player);
             shieldHeld = true;
             if (!wasHeld) {
-                EventPush.pushCombat("self-protect: creeper nearby, shield raised");
+                EventPush.pushCombat("self-protect: creeper nearby, shield raised + fleeing");
             }
+            ensureEscape(jobs);
             return;
         }
-        Jobs jobs = BridgeRuntime.jobs;
+        ensureEscape(jobs);
+    }
+
+    private static void ensureEscape(Jobs jobs) {
         if (jobs == null) return;
         for (Jobs.Job active : jobs.active()) {
             if (active.tool.equals("escape")) return;
         }
         jobs.cancelAll("creeper_no_shield");
-        jobs.create("escape", 120, new EscapeJob(5));
-        EventPush.pushCombat("self-protect: creeper nearby, no shield, fleeing");
+        // threshold 1 means: keep fleeing until no hostile (including this creeper) is within
+        // 10 blocks. EscapeJob(5) used to stop immediately when only one creeper was present.
+        jobs.create("escape", 120, new EscapeJob(1));
+        EventPush.pushCombat("self-protect: creeper nearby, fleeing");
     }
 
     /** Called from the client tick when health drops. */
@@ -93,18 +105,12 @@ public final class SelfProtect {
             }
         }
         if (source instanceof Creeper || nearCreeper(player)) {
+            lastTrigger = now;
             if (CombatUtil.hasShield(player)) {
-                lastTrigger = now;
                 CombatUtil.shieldUp(player);
-                EventPush.pushCombat("self-protect: creeper detected, shield raised");
-                return;
+                EventPush.pushCombat("self-protect: creeper detected, shield raised + fleeing");
             }
-            if (jobs != null) {
-                lastTrigger = now;
-                jobs.cancelAll("self_protect");
-                jobs.create("escape", 120, new EscapeJob(5));
-                EventPush.pushCombat("self-protect: creeper detected, fleeing");
-            }
+            ensureEscape(jobs);
             return;
         }
         if (jobs != null) {
@@ -116,8 +122,8 @@ public final class SelfProtect {
     }
 
     private static boolean nearCreeper(LocalPlayer player) {
-        List<Entity> list = player.level().getEntities(player, player.getBoundingBox().inflate(8),
-                e -> e instanceof Creeper && e.isAlive() && PathReachability.reachable(player, e, 15));
+        List<Entity> list = player.level().getEntities(player, player.getBoundingBox().inflate(10),
+                e -> e instanceof Creeper && e.isAlive());
         return !list.isEmpty();
     }
 }
