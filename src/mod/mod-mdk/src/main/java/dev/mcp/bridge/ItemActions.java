@@ -323,13 +323,17 @@ public final class ItemActions {
                 target = resolve(level, player);
             }
             if (target == null || target.isRemoved()) {
-                job.fail(Errors.ENTITY_NOT_FOUND, "tracked entity/type/name/item is no longer within " + radius + " blocks");
+                String why = entityId >= 0
+                        ? "tracked entity is no longer within " + radius + " blocks"
+                        : "no matching entity/type/name/item within " + radius + " blocks";
+                job.fail(Errors.ENTITY_NOT_FOUND, why);
                 return;
             }
             if (ticks == 0) {
                 startX = target.getX();
                 startY = target.getY();
                 startZ = target.getZ();
+                job.metric("entityId", target.getId());
                 job.metric("entityType", EntityActions.typeOf(target));
                 job.metric("entityName", target.getName().getString());
                 if (target instanceof ItemEntity drop) {

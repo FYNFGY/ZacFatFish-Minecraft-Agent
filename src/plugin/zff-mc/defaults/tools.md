@@ -7,6 +7,7 @@
 ```text
 zff_client {action:"status"}
 zff_client {action:"serve"}                 # 可选：显式启动内置 client
+zff_client {action:"connect"}               # 连接当前实例
 zff_client {action:"call",name:"get_state",args:{}}
 zff_client {action:"observe"}
 zff_client {action:"game"}
@@ -19,13 +20,15 @@ zff_client {action:"stop_client"}           # 停内置 client server（不杀�
 
 ## 每次响应先读玩家状态
 
-工具响应顶层有：
+`get_state` 等感知响应顶层有：
 
 - `player`：health/maxHp/food/saturation/x/y/z/dimension/gameMode/alive/dead
 - `stateSnapshot`：pos/hp/food/inventory/nearby/activeJob/movementStuck
 - `delta`：inventory added/removed/changed、moves、drops
 - `lastAction`：上一次动作的掉落/背包摘要
 - `alive` / `dead`
+
+动作工具如果只返回 task/job，先用 `task_status`/`job_status` 跟到终态，再 `get_state` 读状态。
 
 不要只看 `eat` 的 `foodAfter/healthAfter`；看 `player.health/food`。
 不要为了查死亡反复 `get_state`：读任意响应的 `alive/dead`，或 `zff_client {action:"wait"}`。

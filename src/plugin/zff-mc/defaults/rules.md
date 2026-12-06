@@ -12,7 +12,7 @@
 
 ## 1. AI 通过集成 client 操作
 
-- 只调用插件工具 `zff_client`；插件会连接已运行的独立 client；没有时用 zff_client {action:"serve"} 启动内置 client。
+- 只调用插件工具 `zff_client`；插件优先连接已运行的 client，没有时用 `zff_client {action:"serve"}` 启动内置 client。
 - 不要 import SDK、写 `.mjs`、直接用 node CLI 或 HTTP；这是 AI 层硬规则。
 - 先 `zff_client {action:"status"}`。未连接时先 `connect` 或 `serve`；`not_loaded` 表示还没进世界。
 - 每次响应先读 `player`/`alive`/`stateSnapshot`，再决定下一步。

@@ -302,8 +302,13 @@ export function createContext (deps) {
         return types.some((want) => t === want || t.includes(want));
       });
     }
+    // The Bridge scans a cube; enforce the distance semantics promised by the tool.
+    entities = entities.filter((e) => {
+      const d = Number(e?.distance);
+      return !Number.isFinite(d) || d <= radius;
+    });
     const sorted = entities.slice().sort((x, y) => Number(x.distance || 0) - Number(y.distance || 0));
-    const total = types.length ? sorted.length : Number(raw?.candidates ?? sorted.length);
+    const total = sorted.length;
     const truncated = raw?.truncated === true || sorted.length > limit;
     const out = sorted.slice(0, limit).map((e) => ({
       ...e,

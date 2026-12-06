@@ -45,7 +45,7 @@ zff_client {action:"stop_client"}
 }
 ```
 
-不要只看 `eat` 的 `foodAfter`/`healthAfter`。不要为了查死亡反复 `get_state`：读任意响应的 `alive/dead`，或 `wait` 事件。
+不要只看 `eat` 的 `foodAfter`/`healthAfter`。不要为了查死亡反复 `get_state`：读任意响应的 `alive/dead`，或 `wait` 事件。动作工具若只返回 task/job，跟到终态后再 `get_state` 读状态。
 
 ## 移动与拾取
 

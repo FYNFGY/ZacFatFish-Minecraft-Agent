@@ -292,7 +292,7 @@
             h('div', null, '按玩家要求，启动器已移除。正确顺序是：'),
             h('div', null, '1. 你自己用 PCL / 官方启动器打开 Minecraft，进入服务器或存档，能自由行动即可。'),
             h('div', null, '2. 回到这里，在对话里说一句「我进游戏了」（或点「开始游戏」看说明后再说）。'),
-            h('div', null, '3. AI 会用 `zff__*` 先 `get_state` 确认它真的在线，然后直接接手操作。'),
+            h('div', null, '3. AI 会用 `zff_client` 先 `get_state`/`status` 确认它真的在线，然后直接接手操作。'),
             h('div', { style: { ...styles.muted, marginTop: 6 } },
               '下面两项只是"事实"，会写进 AI 的运行时提示词（让它知道该叫谁、在哪个服）：不改也能用。'),
           ),

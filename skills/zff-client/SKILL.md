@@ -54,7 +54,7 @@ exit
 
 ## 2. 每次响应必须读完整状态
 
-所有工具响应顶层都应有：
+感知调用（`get_state`、`query_entities`、`walk_to` 等直接完成的调用）顶层应带：
 
 ```json
 {
@@ -82,6 +82,7 @@ exit
 - 不要为了确认死亡反复 `get_state`：读任意响应的 `alive/dead`，或 `wait` 事件。
 - 死亡/重生时 `alive:false, dead:true`；继续前先等待 `alive:true`。
 - `stateSnapshot`/`player` 为 null 时说明还没进世界，重试而不是猜。
+- 动作工具若只返回 task/job，先跟到终态，再 `get_state` 读状态。
 - `lastAction` 能看到上一次挖掘/动作的掉落结果；`drops.pending:true` 表示还不能判断。
 
 ## 3. 移动工具的统一规则

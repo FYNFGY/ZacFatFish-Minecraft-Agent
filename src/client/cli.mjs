@@ -237,7 +237,7 @@ Global: --workspace DIR --home DIR --state-dir DIR --json`)
     const raw = opt('--args')
     const rawFile = opt('--args-file')
     if (raw && rawFile) throw new Error('use either --args or --args-file')
-    if (rawFile) args = JSON.parse(fs.readFileSync(rawFile, 'utf8').replace(/^\\uFEFF/, ''))
+    if (rawFile) args = JSON.parse(fs.readFileSync(rawFile, 'utf8').replace(/^\uFEFF/, ''))
     else if (raw) args = JSON.parse(raw)
     try {
       const api = new ClientApi({ home })

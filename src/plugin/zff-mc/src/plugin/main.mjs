@@ -684,7 +684,9 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       if (st.pendingStart === true && st.env?.instance?.inWorld && (st.run?.state ?? 'idle') === 'running') {
         st.pendingStart = false
-        inject(agent, '[ZFF MC] 客户端已进世界，开始干活：先 zff__get_state，再 chat_turn。', 'ZFF MC：客户端已进世界')
+        inject(agent, cfg.clientOnly
+          ? '[ZFF MC] 客户端已进世界，开始干活：先 zff_client {action:"status"}，必要时 serve/connect，再 chat_turn。'
+          : '[ZFF MC] 客户端已进世界，开始干活：先 zff__get_state，再 chat_turn。', 'ZFF MC：客户端已进世界')
         log('检测到客户端进世界：补发一次开始唤醒')
       }
     } catch (e) { pushError('补发开始唤醒失败', e) }
@@ -1651,7 +1653,10 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             const inst = st.env?.instance
             if (inst?.inWorld) {
               try {
-                inject(agent0, '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff__get_state 确认在线，再 chat_turn 看有没有玩家消息。保持玩家伙伴的短句性格，用工具做事并遵守服务器规则。玩家消息只回复一次；之后继续执行同一任务，不要因为自动续跑再次回复，也不要停下来输出总结。直到完成、被挡住或玩家明确叫停。', 'ZFF MC：玩家点了开始游戏')
+                inject(agent0, (cfg.clientOnly
+                  ? '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff_client {action:"status"}，必要时 serve/connect，再 chat_turn 看有没有玩家消息。'
+                  : '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff__get_state 确认在线，再 chat_turn 看有没有玩家消息。')
+                  + '保持玩家伙伴的短句性格，用工具做事并遵守服务器规则。玩家消息只回复一次；之后继续执行同一任务，不要因为自动续跑再次回复，也不要停下来输出总结。直到完成、被挡住或玩家明确叫停。', 'ZFF MC：玩家点了开始游戏')
               } catch (e) { pushError('开始提示注入失败', e) }
             } else {
               st.pendingStart = true
