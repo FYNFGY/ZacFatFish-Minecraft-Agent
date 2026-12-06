@@ -45,13 +45,12 @@ npm start
 
 ## 仍属 CLI-only 的部分
 
-以下复合工具依赖 client 的本地文件/网络/容器辅助，当前 MCP server 尚未全部包装成 MCP 工具，但源码已在 `src/` 中：
+以下复合工具依赖 client 的本地 GUI/蓝图装载辅助，当前 MCP server 尚未全部包装成 MCP 工具，但源码已在 `src/` 中：
 
-- `schematic_download` / `schematic_search`
-- `schematicannon_load` / `schematicannon_print`
-- `create_action`
+- `schematicannon_load`
+- `schematicannon_print`
 
-MCP 版本仍保留 `schematic_list`、`schematicannon_status` 等 bridge 可直接执行的工具。
+其余 CLI 工具名已补齐到 MCP server（133 个工具）；MCP 版本保留自己的 `memory_*` 工具，所以总数比 CLI 的 132 多 1。
 
 ## 测试
 
