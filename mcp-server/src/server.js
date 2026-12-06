@@ -1992,6 +1992,123 @@ function createServer(store, memory, ctx) {
     return { ok: true, name, path: file, bytes: buf.length };
   });
 
+  reg('schematicannon_load', '把已下载蓝图装载到大炮，设置绝对锚点/朝向，并把物品移入蓝图槽；大炮会按锚点自动开始打印。', {
+    x: coord, y: coord, z: coord,
+    name: z.string().max(200),
+    anchor: z.tuple([z.number().int(), z.number().int(), z.number().int()]).optional(),
+    rotation: z.enum(['none', 'clockwise_90', '180', 'counterclockwise_90']).optional(),
+    mirror: z.enum(['none', 'left_right', 'front_back']).optional(),
+    fuel: z.number().int().min(0).max(64).optional(),
+    creativeCrate: z.boolean().optional(),
+    placeCannon: z.boolean().optional(),
+    overwrite: z.boolean().optional(),
+    timeoutSeconds: t,
+  }, async (a) => {
+    const list = await store.rpc('schematic_list', { limit: 500 }, 5);
+    const files = Array.isArray(list?.files) ? list.files : [];
+    const base = path.basename(String(a.name));
+    const hit = files.find((f) => f.name === base || f.name.toLowerCase() === base.toLowerCase());
+    if (!hit) return { ok: false, error: 'schematic_not_installed', name: base };
+    const meta = readSchematic(hit.path);
+    if (!Array.isArray(meta?.size) || meta.size.length !== 3) return { ok: false, error: 'schematic_metadata_missing', name: base };
+    const [sx, sy, sz] = meta.size;
+    const anchor = a.anchor || [a.x + 3, a.y, a.z];
+    const q = (v) => JSON.stringify(String(v));
+    const parts = [
+      `create:schematic_file=${q(hit.name)}`,
+      `create:schematic_owner=${q(a.owner || 'player')}`,
+      `create:schematic_anchor=[I;${anchor[0]},${anchor[1]},${anchor[2]}]`,
+      'create:schematic_deployed=true',
+      `create:schematic_bounds=[I;${sx},${sy},${sz}]`,
+    ];
+    if (a.rotation) parts.push(`create:schematic_rotation=${q(a.rotation)}`);
+    if (a.mirror) parts.push(`create:schematic_mirror=${q(a.mirror)}`);
+    const fuel = Math.max(0, Math.min(64, a.fuel == null ? 64 : Number(a.fuel)));
+    const give = `give @s create:schematic[${parts.join(',')}]`;
+    if (give.length > 255) return { ok: false, error: 'give_command_too_long', length: give.length };
+    await store.rpc('command', { command: 'clear @s create:schematic' }, 10).catch(() => null);
+    if (a.placeCannon) await store.rpc('command', { command: `setblock ${a.x} ${a.y} ${a.z} create:schematicannon` }, 10).catch(() => null);
+    if (a.creativeCrate) await store.rpc('command', { command: `setblock ${a.x + 1} ${a.y} ${a.z} create:creative_crate` }, 10).catch(() => null);
+    const g = await store.rpc('command', { command: give }, 15);
+    if (g?.known === false) return { ok: false, error: 'command_unknown_give' };
+    let has = false;
+    for (let i = 0; i < 12; i++) {
+      await sleep(250);
+      try {
+        const inv = await store.rpc('inventory_slots', {}, 4);
+        has = (inv?.slots || []).some((s) => s?.id === 'create:schematic' && Number(s.count) > 0);
+      } catch { /* retry */ }
+      if (has) break;
+    }
+    if (!has) return { ok: false, error: 'schematic_give_not_visible' };
+    await store.rpc('command', { command: `tp @s ${a.x} ${a.y + 2} ${a.z}` }, 10).catch(() => null);
+    await sleep(250);
+    let gui = null; let movedItem = null; let movedFuel = null;
+    try {
+      await store.rpc('container_open', { x: a.x, y: a.y, z: a.z }, 12);
+      gui = await store.rpc('container_read', { full: true }, 8);
+      const slots = Array.isArray(gui?.slots) ? gui.slots : [];
+      const idOf = (s) => s?.item?.id ?? s?.id;
+      const nOf = (s) => Number(s?.item?.count ?? s?.count ?? 0);
+      const cannon = slots.find((s) => s && !s.playerInventory && Number(s.containerSlot) === 0);
+      const sch = slots.find((s) => s && s.playerInventory && idOf(s) === 'create:schematic' && nOf(s) > 0);
+      if (!cannon || !sch) throw new Error('schematic_or_cannon_slot_not_found');
+      movedItem = await store.rpc('container_move', { fromSlot: sch.index, toSlot: cannon.index, mode: 'move', count: 1 }, 12);
+      if (fuel > 0) {
+        await store.rpc('command', { command: `give @s minecraft:gunpowder ${fuel}` }, 10).catch(() => null);
+        await sleep(500);
+        gui = await store.rpc('container_read', { full: true }, 8);
+        const slots2 = Array.isArray(gui?.slots) ? gui.slots : [];
+        const slot4 = slots2.find((s) => s && !s.playerInventory && Number(s.containerSlot) === 4);
+        const gp = slots2.find((s) => s && s.playerInventory && idOf(s) === 'minecraft:gunpowder' && nOf(s) > 0);
+        if (slot4 && gp) movedFuel = await store.rpc('container_move', { fromSlot: gp.index, toSlot: slot4.index, mode: 'move', count: Math.min(fuel, nOf(gp)) }, 12);
+      }
+      await store.rpc('container_close', {}, 5).catch(() => null);
+    } catch (e) {
+      await store.rpc('container_close', {}, 5).catch(() => null);
+      return { ok: false, error: 'load_gui_failed', message: String(e?.message || e) };
+    }
+    const status = await store.rpc('schematicannon_status', { x: a.x, y: a.y, z: a.z }, 4).catch((e) => ({ ok: false, error: String(e?.message || e) }));
+    return { ok: true, schematic: hit.name, size: meta.size, anchor, fuel, movedItem, movedFuel, status };
+  });
+
+  reg('schematicannon_print', '操作大炮开始/停止打印并回读状态；start 会点击大炮 GUI 的播放按钮。', {
+    x: coord, y: coord, z: coord,
+    action: z.enum(['start', 'status', 'stop']).optional(),
+    waitSeconds: z.number().int().min(0).max(120).optional(),
+    timeoutSeconds: t,
+  }, async (a) => {
+    const action = a.action || 'start';
+    const pos = { x: a.x, y: a.y, z: a.z };
+    const before = await store.rpc('schematicannon_status', pos, 4);
+    if (action === 'status') return { ok: true, action, status: before };
+    if (action === 'start' && String(before?.state || '') === 'RUNNING') return { ok: true, action, alreadyRunning: true, before, after: before };
+    let gui = null; let clicked = null;
+    try {
+      await store.rpc('container_open', pos, 10);
+      gui = await store.rpc('gui_describe', {}, 4);
+      const ws = Array.isArray(gui?.widgets) ? gui.widgets : [];
+      const icons = ws.filter((w) => /IconButton/i.test(String(w?.type || ''))).sort((u, v) => Number(u.x || 0) - Number(v.x || 0));
+      if (icons.length) {
+        const target = action === 'stop' ? icons[icons.length - 1] : icons[0];
+        clicked = { index: target.index, type: target.type, x: target.x, y: target.y };
+        await store.rpc('gui_click', { index: target.index }, 5);
+      }
+      await store.rpc('gui_close', {}, 3).catch(() => null);
+    } catch (e) {
+      return { ok: false, action, error: 'gui_open_failed', message: String(e?.message || e), before };
+    }
+    const waitMs = Math.max(0, Math.min(120, a.waitSeconds == null ? 3 : Number(a.waitSeconds))) * 1000;
+    const start = Date.now();
+    let after = before;
+    while (Date.now() - start <= waitMs) {
+      await sleep(1000);
+      try { after = await store.rpc('schematicannon_status', pos, 4); } catch { /* keep last */ }
+      if (action === 'start' && (after?.state === 'RUNNING' || after?.state === 'STOPPED')) break;
+    }
+    return { ok: true, action, clicked, guiScreen: gui?.class ?? null, before, after };
+  });
+
   return server;
 }
 

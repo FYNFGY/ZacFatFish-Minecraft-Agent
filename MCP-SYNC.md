@@ -43,14 +43,11 @@ npm start
 
 在任意目录的 ZFF 会话输入 `通关游戏` 也会自动切到通关模式。
 
-## 仍属 CLI-only 的部分
+## 工具面
 
-以下复合工具依赖 client 的本地 GUI/蓝图装载辅助，当前 MCP server 尚未全部包装成 MCP 工具，但源码已在 `src/` 中：
+CLI 的 132 个工具名已经全部出现在 MCP server 中；MCP server 另外保留自己的 `memory_list`/`memory_read`/`memory_write`，所以总数是 **135**（132 CLI 名 + 3 个 MCP 内存工具）。
 
-- `schematicannon_load`
-- `schematicannon_print`
-
-其余 CLI 工具名已补齐到 MCP server（133 个工具）；MCP 版本保留自己的 `memory_*` 工具，所以总数比 CLI 的 132 多 1。
+高级 Create/蓝图工具（`schematic_search`、`schematic_download`、`schematicannon_load`、`schematicannon_print`）也已注册；它们复用 `src/plugin/zff-mc/src/tool-core/lib` 的纯 Node helpers。
 
 ## 测试
 
