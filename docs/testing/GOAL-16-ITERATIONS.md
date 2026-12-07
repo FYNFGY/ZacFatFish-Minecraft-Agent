@@ -1,5 +1,48 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 5 轮
+
+### 真机：`delete_item` 成功
+
+```text
+delete_item item=minecraft:dirt run=4
+=> state=done
+   deleted=true
+   count=12
+   sourceSlot=4
+   hotbarSlot=8
+   freeSlotsBefore=17
+   freeSlotsAfter=18
+   verifiedEmpty=true
+```
+
+这轮没有复现“丢下又被捡回”；`run=4` 在当前位置跑开后能删掉 12 个泥土。
+
+### 真机：`branch_mine` 仍被地形卡住
+
+```text
+branch_mine corridorLength=4 spacing=2 branchLength=2 branches=1 force=true
+=> state=failed
+   error=blocked
+   message="drop ahead at 309,19,-36 (no floor)"
+   blocksMined=0
+```
+
+当前角色站在自己挖出的竖井/坑边，正前方没有地板；`BranchMineJob`
+拒绝了这次挖掘。这是安全保护生效，但“在自然地形完整跑完鱼骨”仍没有证据。
+
+### 容器实机暂时无法测
+
+当前背包和周围 12 格内没有 crafting_table/chest/furnace，
+`container_open` 没有目标可开；容器相关仍只有单元测试
+（`container_move` 等待 80ms、`verified:true`）。
+
+### 仍待
+
+- 找到容器/熔炉后做真实装料。
+- 在完整地面跑 `branch_mine`。
+- `dig_shaft` 快捷栏选择恢复。
+
 ## 第 4 轮
 
 ### 真机定位：`quickestSlot` 把方块当镐子
