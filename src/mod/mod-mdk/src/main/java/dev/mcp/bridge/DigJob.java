@@ -46,6 +46,7 @@ public final class DigJob implements Jobs.TickTask {
     private final java.util.Map<String, Integer> minedById = new java.util.TreeMap<>();
     private final ProgressWatch watch = new ProgressWatch("dig_shaft", 70, 1.0);
     private final boolean force;
+    private int selectedBefore = -1;
 
     public DigJob(int targetY, Mode mode, float yaw, int maxBlocks) {
         this(targetY, mode, yaw, maxBlocks, false);
@@ -78,6 +79,7 @@ public final class DigJob implements Jobs.TickTask {
         BaritoneControl.cancel();
         if (player != null) {
             player.setSprinting(false);
+            selectedBefore = player.getInventory().selected;
         }
     }
 
@@ -118,6 +120,19 @@ public final class DigJob implements Jobs.TickTask {
         }
         job.metric("blocksMined", mined);
         job.metric("steps", steps);
+        if (job.isTerminal()) restoreSelected();
+    }
+
+    private void restoreSelected() {
+        if (selectedBefore < 0) return;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) Actions.selectSlot(player, selectedBefore);
+        selectedBefore = -1;
+    }
+
+    @Override
+    public void cancel(Jobs.Job job) {
+        restoreSelected();
     }
 
     private void plan(Jobs.Job job, LocalPlayer player, ClientLevel level, BlockPos feet) {
