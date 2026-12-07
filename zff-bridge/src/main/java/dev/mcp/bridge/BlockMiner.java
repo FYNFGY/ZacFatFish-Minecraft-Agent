@@ -130,9 +130,14 @@ public final class BlockMiner {
             } catch (Throwable ignored) {
             }
             code = Errors.NO_PROGRESS;
-            detail = "no progress after " + ticks + " ticks";
+            detail = "no progress after " + ticks + " ticks at " + pos.toShortString()
+                    + " slot=" + slot + " tool=" + toolId + " face=" + face
+                    + " maxTicks=" + maxTicks;
             return Outcome.FAILED;
         }
+        // The player may move/jump while a stair is being mined; an old face can make vanilla
+        // continueDestroyBlock reset progress forever. Refresh the hit face every tick.
+        face = Actions.parseDirection(null, player, pos);
         mc.gameMode.continueDestroyBlock(pos, face);
         if (Mining.changed(level, pos, original)) {
             broke = true;
@@ -209,6 +214,15 @@ public final class BlockMiner {
                     + " (mining it would yield no drops)";
             return Outcome.FAILED;
         } else {
+            // No tool means bare hand. Select an empty hotbar slot first: holding a block item
+            // (cobblestone/diorite) uses the same slow hand speed but looks like a "tool" and
+            // made stair jobs fail with a misleading no_progress/metadata.
+            for (int i = 0; i < 9; i++) {
+                if (player.getInventory().getItem(i).isEmpty()) {
+                    Actions.selectSlot(player, i);
+                    break;
+                }
+            }
             tool = player.getMainHandItem();
             // An empty hand is no tool at all - vanilla lets you punch a log or dirt by hand (slow).
             // Only a *held* tool that is used up counts as broken.
