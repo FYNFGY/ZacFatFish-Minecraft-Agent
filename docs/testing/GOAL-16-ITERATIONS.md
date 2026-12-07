@@ -1,5 +1,55 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 15 轮
+
+### `walk_to` 真正的“空气目标 + 中间墙”通过
+
+先确认：
+
+```text
+307,40,-60 minecraft:cobblestone
+307,40,-61 minecraft:air
+```
+
+从 `(307.7,40,-58.3)` 走到 `(307,40,-61)`：
+
+```text
+walk_to x=307 z=-61 range=0 allowBreak=true
+=> state=done
+   cleared=1
+   ticks=12
+   x=307.3, y=38.97, z=-60.7
+```
+
+根因：`MovementWatch` 3 秒没位移就会判 `movement_stuck`；清墙期间玩家本来就不动，
+所以清除还没完成就被 watchdog 杀掉。
+
+修复：
+
+- `MovementWatch.pause()` / `resume()`；
+- `WalkToJob` 开始清除障碍时暂停 watchdog；
+- 清除完成/失败/取消时恢复；
+- 没有活动移动任务时自动解除暂停。
+
+### `place_block` 合法目标通过
+
+目标 `(307,40,-60)` 离开玩家碰撞箱，点击支撑块 `(306,40,-60)` 的 east 面：
+
+```text
+place_block x=307 y=40 z=-60 face=east item=minecraft:cobblestone
+=> done
+   block=minecraft:cobblestone
+   clicked=[306,40,-60]
+   face=east
+```
+
+说明之前的“未确认”确实是目标贴着玩家身体，不是 `PlaceTask` 永远坏。
+
+### 仍待
+
+- 16 轮目标还差 1 轮。
+- 最后收尾：检查三分支提交、测试、文档和构建产物。
+
 ## 第 14 轮
 
 ### `place_block` 失败原因：目标贴着玩家身体
