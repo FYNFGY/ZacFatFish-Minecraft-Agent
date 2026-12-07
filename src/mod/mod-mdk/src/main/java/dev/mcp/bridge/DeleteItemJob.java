@@ -49,7 +49,7 @@ public final class DeleteItemJob implements Jobs.TickTask {
     public DeleteItemJob(String itemId, int requestedSlot, int runDistance) {
         this.itemId = itemId == null || itemId.isBlank() ? null : itemId;
         this.requestedSlot = requestedSlot;
-        this.runDistance = MathUtil.clamp(runDistance, 0, 12);
+        this.runDistance = MathUtil.clamp(runDistance, 3, 12);
     }
 
     @Override
