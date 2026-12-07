@@ -208,8 +208,7 @@ public final class EntityActions {
             if (Double.isNaN(lastPlayerX)) {
                 lastPlayerX = player.getX(); lastPlayerY = player.getY(); lastPlayerZ = player.getZ();
             }
-            double playerMoved = Math.hypot(Math.hypot(player.getX() - lastPlayerX, player.getY() - lastPlayerY),
-                    player.getZ() - lastPlayerZ);
+            double playerMoved = Math.hypot(player.getX() - lastPlayerX, player.getZ() - lastPlayerZ);
             lastPlayerX = player.getX(); lastPlayerY = player.getY(); lastPlayerZ = player.getZ();
             noMoveTicks = playerMoved >= 0.20 ? 0 : noMoveTicks + 1;
             if (noMoveTicks > 60) {
@@ -256,6 +255,14 @@ public final class EntityActions {
             }
             Vec3 delta = nearest.position().subtract(player.position());
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+            // A drop one block under the feet is inside the floor and cannot be picked up by
+            // jumping at the same spot. Fail immediately instead of hopping until the timeout.
+            if (horizontal < 0.5 && delta.y < -0.5) {
+                CombatUtil.stopMove();
+                job.fail(Errors.NO_PROGRESS, "drop is below pickup reach at "
+                        + nearest.blockPosition().toShortString() + "; move away/dig the floor");
+                return;
+            }
             if (horizontal > 0.05) {
                 double speed = 0.22;
                 player.setDeltaMovement(delta.x / horizontal * speed, player.getDeltaMovement().y, delta.z / horizontal * speed);
@@ -355,8 +362,7 @@ public final class EntityActions {
             if (Double.isNaN(lastPlayerX)) {
                 lastPlayerX = player.getX(); lastPlayerY = player.getY(); lastPlayerZ = player.getZ();
             }
-            double playerMoved = Math.hypot(Math.hypot(player.getX() - lastPlayerX, player.getY() - lastPlayerY),
-                    player.getZ() - lastPlayerZ);
+            double playerMoved = Math.hypot(player.getX() - lastPlayerX, player.getZ() - lastPlayerZ);
             lastPlayerX = player.getX(); lastPlayerY = player.getY(); lastPlayerZ = player.getZ();
             noMoveTicks = playerMoved >= 0.20 ? 0 : noMoveTicks + 1;
             if (noMoveTicks > 60) {
@@ -478,6 +484,14 @@ public final class EntityActions {
             }
             Vec3 delta = nearest.position().subtract(player.position());
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+            // A drop one block under the feet is inside the floor and cannot be picked up by
+            // jumping at the same spot. Fail immediately instead of hopping until the timeout.
+            if (horizontal < 0.5 && delta.y < -0.5) {
+                CombatUtil.stopMove();
+                job.fail(Errors.NO_PROGRESS, "drop is below pickup reach at "
+                        + nearest.blockPosition().toShortString() + "; move away/dig the floor");
+                return;
+            }
             if (horizontal > 0.05) {
                 double speed = 0.22;
                 player.setDeltaMovement(delta.x / horizontal * speed, player.getDeltaMovement().y, delta.z / horizontal * speed);
