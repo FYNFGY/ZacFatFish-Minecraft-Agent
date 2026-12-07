@@ -81,6 +81,7 @@ public final class WalkToJob implements Jobs.TickTask {
             if (allowBreak) {
                 BlockPos obstacle = blockingSolid((ClientLevel) player.level(), player, tx, tz);
                 if (obstacle != null) {
+                    MovementWatch.pause();
                     plantMiner = new BlockMiner(obstacle, false, true);
                     job.metric("clearing", obstacle.toShortString());
                 }
@@ -193,6 +194,7 @@ public final class WalkToJob implements Jobs.TickTask {
             }
             plantMiner = null;
             plantCooldown = 6;
+            MovementWatch.resume();
             return;
         }
         if (plantCooldown > 0) {
@@ -225,6 +227,7 @@ public final class WalkToJob implements Jobs.TickTask {
                 if (obstacle != null) {
                     watch.restart();
                     stuckTicks = 0;
+                    MovementWatch.pause();
                     plantMiner = new BlockMiner(obstacle, false, true);
                     job.metric("clearing", obstacle.toShortString());
                     plantMiner.tick(player, level);
@@ -243,7 +246,8 @@ public final class WalkToJob implements Jobs.TickTask {
             BlockPos obstacle = blockingPlant(level, player, clearYaw);
             if (obstacle == null) obstacle = blockingSolid(level, player, tx, tz);
             if (obstacle != null) {
-                plantMiner = new BlockMiner(obstacle, false, true);
+                MovementWatch.pause();
+                    plantMiner = new BlockMiner(obstacle, false, true);
                 job.metric("clearing", obstacle.toShortString());
                 plantMiner.tick(player, level);
                 return;
@@ -275,6 +279,7 @@ public final class WalkToJob implements Jobs.TickTask {
                     plant = blockingSolid(level, player, tx, tz);
                 }
                 if (plant != null) {
+                    MovementWatch.pause();
                     plantMiner = new BlockMiner(plant, false, true);
                     job.metric("clearing", plant.toShortString());
                     plantMiner.tick(player, level);
@@ -312,3 +317,4 @@ public final class WalkToJob implements Jobs.TickTask {
         job.progress(Math.max(1, Math.min(99, (int) (100 - dist))));
     }
 }
+

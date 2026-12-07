@@ -29,8 +29,20 @@ public final class MovementWatch {
     private static double lastY;
     private static double lastZ;
     private static String lastReport;
+    private static boolean paused;
 
     private MovementWatch() {
+    }
+
+    /** Temporarily suspend the 3s movement watchdog while a job deliberately mines an obstacle. */
+    public static synchronized void pause() {
+        paused = true;
+        reset();
+    }
+
+    public static synchronized void resume() {
+        paused = false;
+        reset();
     }
 
     public static String lastReport() {
@@ -56,6 +68,11 @@ public final class MovementWatch {
             }
         }
         if (activeMovementTools.isEmpty()) {
+            paused = false;
+            reset();
+            return;
+        }
+        if (paused) {
             reset();
             return;
         }
