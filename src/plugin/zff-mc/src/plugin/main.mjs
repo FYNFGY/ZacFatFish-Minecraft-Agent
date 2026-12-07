@@ -589,7 +589,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       let raw
       if (cfg.clientOnly) {
         const { api } = await ensureClientApi(ws)
-        const r = await api.call('chat_history', { limit: 80 })
+        const r = await api.call('chat_history', { limit: 80, __internal: true })
         raw = r?.result ?? r
       } else {
         const rt = await ensureRuntime(ws)
@@ -1488,7 +1488,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             if (typeof readChatImpl === 'function') return await readChatImpl(limit)
             if (cfg.clientOnly) {
               const { api } = await ensureClientApi(ws)
-              const r = await api.call('chat_history', { limit })
+              const r = await api.call('chat_history', { limit, __internal: true })
               return normalizeChatMessages(r?.result ?? r)
             }
             const rt = await ensureRuntime(ws)
