@@ -44,6 +44,44 @@ path_to x=306 y=16 z=36 range=1
 - `dig_shaft mode=up` 的二格净空。
 - `branch_mine` 鱼骨。
 
+### 追加真机验证（新 jar）
+
+在 1 格宽隧道放 1 格高圆石墙：
+
+```text
+path_to x=310 y=16 z=-36 range=1
+=> state=done
+   cleared=1
+   clearing="308, 16, -36"
+   elapsedMs=1865
+```
+
+`PathJob` 自己挖掉了墙并重新规划，不再 `no_progress`。
+
+### 追加真机 bug：`dig_shaft mode=up` 第一步后卡死
+
+```text
+dig_shaft level=19 mode=up force=true
+=> state=failed
+   error=no_progress
+   message="could not climb onto the step at 310,16,-36"
+   blocksMined=1, steps=0
+```
+
+原因：step 不存在、需要先铺台阶时，旧代码只清 `step` 上方两格，
+没有清**玩家当前所在列 y+2 的天花板**，跳跃被头顶方块压住。
+
+已补：
+
+```java
+BlockPos ceiling = new BlockPos(feet.getX(), y + 2, feet.getZ());
+if (!air) pending.add(ceiling);
+```
+
+修复后同一位置第一步已经能爬上去（steps=1），但第二步再次
+`no_progress after 106 ticks`；这个剩余问题记录到第 3 轮继续查。
+
+
 ## 第 1 轮
 
 ### 已修
