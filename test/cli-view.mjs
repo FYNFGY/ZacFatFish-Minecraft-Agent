@@ -68,6 +68,15 @@ assert.equal(fresh.player.x, 9)
 assert.equal(fresh.player.y, 8)
 assert.equal(fresh.state, 'done')
 
+const nestedFresh = buildCliView({
+  ok: true, tool: 'walk_to', jobId: 'j-move2', jobState: 'done',
+  raw: { player: { x: 1, y: 2, z: 3 }, result: { state: 'done' } },
+  playerState: { player: { x: 1, y: 2, z: 3 }, result: { player: { x: 12, y: 13, z: 14, health: 20 } } },
+  freshPlayerOnly: true,
+})
+assert.equal(nestedFresh.player.x, 12)
+assert.equal(nestedFresh.player.y, 13)
+
 const error = buildCliView({ ok: false, tool: 'path_to', error: 'lava_risk', message: 'lava below' })
 assert.equal(error.ok, false)
 assert.equal(error.error, 'lava_risk')
