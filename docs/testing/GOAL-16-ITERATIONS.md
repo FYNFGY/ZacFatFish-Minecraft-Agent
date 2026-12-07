@@ -1,5 +1,71 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 6 轮
+
+### 容器实机终于跑通
+
+先 `scan_area filter=crafting_table radius=32` 找到 `(305,35,-62)`，
+再用 `path_to (305,36,-61)` 走过去：
+
+```text
+path_to x=305 y=36 z=-61 range=2
+=> done
+   startDistance=31.63
+   distanceLeft=0.75
+   pathLength=26
+   elapsedMs=9047
+```
+
+打开：
+
+```text
+container_open (305,35,-62)
+=> CraftingMenu, containerId=1, slotCount=46
+```
+
+移动：
+
+```text
+container_move fromSlot=11 toSlot=0 mode=quick
+=> verified=true
+   moved=64
+   changed slot 11 cobblestone x64 -> air
+           slot 1  air -> cobblestone x64
+```
+
+注意：`quick` 是 shift 转移，实际落到首个可用格 `slot 1`，不是请求的 `slot 0`；
+但 `verified=true`，物品确实移动了。
+
+反向移回并关闭：
+
+```text
+container_move fromSlot=1 toSlot=11
+=> verified=true, moved=64
+container_close
+=> wasOpen=true
+```
+
+### GUI 打开时走路由失败变通过
+
+重新打开 crafting table 后直接：
+
+```text
+walk yaw=0 ticks=10
+=> state=done
+   ticks=10
+   z: -60.44 -> -58.46
+```
+
+`get_state.screen.open` 从 `true` 变为 `false`，说明
+`CombatUtil.closeGui()` 在 `WalkJob.start` 生效，不再出现 GUI 打开时
+walk 全部 `no_progress`。
+
+### 仍待
+
+- `branch_mine` 需要换到完整地面重测。
+- `delete_item` 捡回场景。
+- `dig_shaft` 选择恢复。
+
 ## 第 5 轮
 
 ### 真机：`delete_item` 成功
