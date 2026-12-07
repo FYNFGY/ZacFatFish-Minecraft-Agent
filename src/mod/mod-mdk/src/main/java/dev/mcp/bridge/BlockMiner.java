@@ -44,6 +44,7 @@ public final class BlockMiner {
 
     private final boolean strict;
     private final boolean force;
+    private int fetchWaitTicks;
 
     public BlockMiner(BlockPos pos) {
         this(pos, true, false);
@@ -172,11 +173,25 @@ public final class BlockMiner {
         }
         slot = Mining.bestToolSlot(player, original);
         if (slot < 0) {
-            // the pickaxe may simply be in the bag: move it to the hotbar and look again
+            // The pickaxe may simply be in the bag. The menu SWAP is async, so the hotbar does
+            // not contain it on this tick; wait for the server sync instead of immediately
+            // falling back to hand mining (hand + stone needs >100 ticks and looked like a stall).
             if (Mining.fetchToolToHotbar(player, original, 0) >= 0) {
                 slot = Mining.bestToolSlot(player, original);
+                if (slot < 0) {
+                    fetchWaitTicks++;
+                    if (fetchWaitTicks > 20) {
+                        code = Errors.TOOL_LOW;
+                        detail = "moved a tool into the hotbar but it did not sync within 20 ticks";
+                        return Outcome.FAILED;
+                    }
+                    // Re-run begin next tick with a fresh inventory snapshot.
+                    original = null;
+                    return Outcome.WORKING;
+                }
             }
         }
+        fetchWaitTicks = 0;
         if (slot < 0 && (force || !strict)) {
             // Tunnelling (stairs / branch corridors) must keep going even through an ore we cannot
             // harvest: break it with the fastest tool and accept the lost drop. `force` also
@@ -235,6 +250,11 @@ public final class BlockMiner {
             }
         }
         maxTicks = Mining.maxTicks(level, pos, original);
+        if (slot < 0 || tool.isEmpty()) {
+            // Hand mining (allowed by force) is far slower than a pickaxe; the old 20..200 tick
+            // cap aborted stone at 105 ticks even though a hand break needs ~150.
+            maxTicks = Math.max(maxTicks, 220);
+        }
         face = Actions.parseDirection(null, player, pos);
         if (!mc.gameMode.startDestroyBlock(pos, face)) {
             code = Errors.NO_PROGRESS;
