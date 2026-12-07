@@ -78,6 +78,13 @@ public final class WalkToJob implements Jobs.TickTask {
             lastX = player.getX();
             lastZ = player.getZ();
             watch.reset(player);
+            if (allowBreak) {
+                BlockPos obstacle = blockingSolid((ClientLevel) player.level(), player, tx, tz);
+                if (obstacle != null) {
+                    plantMiner = new BlockMiner(obstacle, false, true);
+                    job.metric("clearing", obstacle.toShortString());
+                }
+            }
         }
     }
 
@@ -106,6 +113,29 @@ public final class WalkToJob implements Jobs.TickTask {
         }
         return bush || id.contains("bamboo") || id.contains("cactus") || id.contains("sugar_cane")
                 || !state.getCollisionShape(level, pos).isEmpty();
+    }
+
+    /** A solid obstruction that prevents walking; only used when allowBreak is on. */
+    private static BlockPos blockingSolid(ClientLevel level, LocalPlayer player, double tx, double tz) {
+        BlockPos feet = player.blockPosition();
+        int dirX = Integer.signum((int) Math.floor(tx) - feet.getX());
+        int dirZ = Integer.signum((int) Math.floor(tz) - feet.getZ());
+        if (dirX == 0 && dirZ == 0) {
+            return null;
+        }
+        BlockPos[] probes = {
+                feet.offset(dirX, 0, dirZ), feet.offset(dirX, 1, dirZ),
+                feet.above(),
+                feet.offset(dirX, 0, 0), feet.offset(0, 0, dirZ),
+        };
+        for (BlockPos p : probes) {
+            var state = level.getBlockState(p);
+            if (state.isAir() || !state.getFluidState().isEmpty()) continue;
+            if (state.getCollisionShape(level, p).isEmpty()) continue;
+            if (DigUtil.unbreakable(level, p)) continue;
+            return p;
+        }
+        return null;
     }
 
     /** The plant cell that blocks the walk direction (3 wide, 2 high), or null. */
@@ -190,10 +220,34 @@ public final class WalkToJob implements Jobs.TickTask {
         if (watch.tick(player, 0)) {
             watch.reportStall(job.id);
             job.metric("watchdog", watch.toJson());
+            if (allowBreak) {
+                BlockPos obstacle = blockingSolid(level, player, tx, tz);
+                if (obstacle != null) {
+                    watch.restart();
+                    stuckTicks = 0;
+                    plantMiner = new BlockMiner(obstacle, false, true);
+                    job.metric("clearing", obstacle.toShortString());
+                    plantMiner.tick(player, level);
+                    return;
+                }
+            }
             job.fail(Errors.STALLED, "walk_to moved less than " + watch.windowTicks() / 20.0
                     + "s worth of blocks in " + watch.windowTicks() + " ticks at "
                     + player.blockPosition().toShortString() + " (distance " + MathUtil.round2(dist) + ")");
             return;
+        }
+        // Do not wait for horizontalCollision: on a slightly offset wall vanilla may report no
+        // collision while the player still cannot move. Clear the actual solid blocker directly.
+        if (stuckTicks >= 4 && plantCooldown == 0 && allowBreak) {
+            float clearYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            BlockPos obstacle = blockingPlant(level, player, clearYaw);
+            if (obstacle == null) obstacle = blockingSolid(level, player, tx, tz);
+            if (obstacle != null) {
+                plantMiner = new BlockMiner(obstacle, false, true);
+                job.metric("clearing", obstacle.toShortString());
+                plantMiner.tick(player, level);
+                return;
+            }
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         player.setYRot(yaw);
@@ -217,8 +271,11 @@ public final class WalkToJob implements Jobs.TickTask {
             // prediction-tracked miner (P0-1).
             if (stuckTicks >= 4 && plantCooldown == 0 && allowBreak) {
                 BlockPos plant = blockingPlant(level, player, yaw);
+                if (plant == null) {
+                    plant = blockingSolid(level, player, tx, tz);
+                }
                 if (plant != null) {
-                    plantMiner = new BlockMiner(plant, false);
+                    plantMiner = new BlockMiner(plant, false, true);
                     job.metric("clearing", plant.toShortString());
                     plantMiner.tick(player, level);
                     return;

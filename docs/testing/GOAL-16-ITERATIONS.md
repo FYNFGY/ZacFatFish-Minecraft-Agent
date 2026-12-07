@@ -1,5 +1,43 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 12 轮
+
+### `walk_to` 实测：先确认目标本身是否可站立
+
+测试目标：
+
+```text
+walk_to x=309 z=-58
+=> failed / movement_stuck
+```
+
+随后 `block_query`：
+
+```text
+309,40,-58 minecraft:stone
+308,40,-58 minecraft:stone
+```
+
+目标格本身是石头，所以 `no_progress` 是正确结果，不是寻路 bug。
+必须先选**空气格**作为目标，再用墙隔开测试。
+
+### 代码改动
+
+`WalkToJob` 新增 `blockingSolid`，并在启动和 watchdog 触发时尝试：
+
+- 前方/前上方/头顶的实体阻挡；
+- 排除空气、流体、不可破坏方块；
+- 用 `BlockMiner(..., force=true)` 清掉后再走。
+
+这一步的真实“空气目标 + 中间墙”测试留到下一轮，避免把
+“目标在石头里”误判成算法卡死。
+
+### 仍待
+
+- 空气目标 + 中间墙的 walk_to 回归。
+- furnace 容器实机。
+- 16 轮目标还差 4 轮。
+
 ## 第 11 轮
 
 ### 真机：无镐徒手 force 挖石头
