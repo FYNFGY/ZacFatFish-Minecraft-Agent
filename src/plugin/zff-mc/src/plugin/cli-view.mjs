@@ -136,15 +136,16 @@ export function buildCliView (o = {}) {
   const roots = rootsOf(o.raw, o.playerState)
   const player = compactPlayer(firstPlayer(roots))
   const inventory = compactInventory(firstInventory(roots, firstPlayer(roots)))
+  const state = (o.jobId && (o.raw?.result?.state || o.raw?.job?.state)) || o.jobState || null
   const view = {
-    ok: o.ok === true,
+    ok: o.ok === true && !['failed', 'cancelled'].includes(String(state || '')),
     tool: String(o.tool || ''),
     player,
     inventory,
     infoTxt: infoTexts(roots),
   }
   if (o.jobId) view.jobId = String(o.jobId)
-  if (o.jobState) view.state = String(o.jobState)
+  if (state) view.state = String(state)
   if (o.error) view.error = String(o.error)
   if (o.message) view.message = String(o.message).slice(0, MESSAGE_CHARS)
   if (o.connection && typeof o.connection === 'object') {
