@@ -30,6 +30,7 @@ public final class PathJob implements Jobs.TickTask {
     private final Boolean allowBreakOverride;
     private final Boolean allowPlaceOverride;
     private final boolean force;
+    private boolean allowBreakActive;
 
     public PathJob(int x, int y, int z, int range) {
         this(x, y, z, range, null, null, false);
@@ -56,6 +57,7 @@ public final class PathJob implements Jobs.TickTask {
             throw Errors.unsupported("Baritone (mod id baritoe) is not installed");
         }
         BaritoneControl.configureForPathing();
+        allowBreakActive = allowBreakOverride != null ? allowBreakOverride : PathPolicy.breakAllowed();
         if (allowBreakOverride != null || allowPlaceOverride != null) {
             BaritoneControl.setMovementPolicy(
                     allowBreakOverride != null ? allowBreakOverride : PathPolicy.breakAllowed(),
@@ -207,9 +209,14 @@ public final class PathJob implements Jobs.TickTask {
         if (stuckTicks >= 6 && plantCooldown == 0) {
             float yaw = player.getYRot();
             BlockPos plant = blockingPlant(mc, player, yaw);
+            // Baritone is configured to not mine (its aim fights image-based control). When
+            // allowBreak is on, remove the actual solid obstruction ourselves and re-plan.
+            if (plant == null && allowBreakActive) {
+                plant = blockingSolid(mc, player);
+            }
             if (plant != null) {
                 BaritoneControl.cancel();
-                plantMiner = new BlockMiner(plant, false);
+                plantMiner = new BlockMiner(plant, false, true);
                 job.metric("clearing", plant.toShortString());
                 plantMiner.tick(player, mc.level);
                 return;
@@ -219,6 +226,34 @@ public final class PathJob implements Jobs.TickTask {
         double done = Math.max(0, startDistance - distance);
         int pct = (int) Math.round(100.0 * done / denominator);
         job.progress(MathUtil.clamp(pct, 0, 99));
+    }
+
+    /**
+     * A solid obstruction directly between the player and the goal. Used only after Baritone has
+     * been stuck for several ticks: Baritone itself is deliberately not allowed to mine because
+     * its aim fights the camera-based destroy state machine.
+     */
+    private BlockPos blockingSolid(Minecraft mc, LocalPlayer player) {
+        if (mc.level == null) return null;
+        BlockPos feet = player.blockPosition();
+        int dx = Integer.signum(x - feet.getX());
+        int dz = Integer.signum(z - feet.getZ());
+        int[][] dirs = dx == 0 && dz == 0
+                ? new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+                : new int[][]{{dx, 0}, {0, dz}, {dx, dz}};
+        for (int[] d : dirs) {
+            if (d[0] == 0 && d[1] == 0) continue;
+            BlockPos front = feet.offset(d[0], 0, d[1]);
+            BlockPos[] cells = {front, front.above(), feet.above()};
+            for (BlockPos p : cells) {
+                var state = mc.level.getBlockState(p);
+                if (state.isAir() || !state.getFluidState().isEmpty()) continue;
+                if (state.getCollisionShape(mc.level, p).isEmpty()) continue;
+                if (DigUtil.unbreakable(mc.level, p)) continue;
+                return p;
+            }
+        }
+        return null;
     }
 
     private static BlockPos blockingPlant(Minecraft mc, LocalPlayer player, float yaw) {
