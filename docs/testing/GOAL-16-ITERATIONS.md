@@ -1,0 +1,87 @@
+# 2026-12-07 · Goal 16 轮修复记录
+
+## 第 1 轮（本文件持续追加）
+
+### 已修
+
+1. **残镐/`tool_low` 死锁**
+   - `mine_block` / `batch` / `dig_shaft` / `dig_tunnel` / `branch_mine` 接受 `force`。
+   - `force:true` 允许 1 耐久镐、允许徒手/错误工具挖；否则仍返回 `tool_low` / `wrong_tool`。
+   - `BlockMiner` 的 held/selected 1-use 检查、valuable low 检查都可被 force 跳过。
+
+2. **选镐被固定回 slot 1**
+   - `Mining.bestToolSlot` 先尊重当前快捷栏选择；只有当前工具不可用时才自动找镐。
+   - `MineExecutor` 记录并恢复玩家原来的快捷栏槽。
+   - `place_block` 临时选择方块槽后恢复原选择，而不是停在 slot 1。
+
+3. **`inventory_swap.fromSlot` 语义**
+   - `fromSlot` 现在是**背包槽 0..35**：0..8 快捷栏、9..35 主背包。
+   - 36..45 仍作为旧菜单槽兼容。
+   - 返回值新增 `menuSlot`。
+
+4. **容器异步**
+   - `container_open/read/move/close`、`inventory_swap`、`hotbar`、`inventory_slots`
+     在 LoopRuntime 里强制等待真实结果，不再 25 ms 提前返回 action envelope。
+
+5. **GUI 打开时 walk/path 不走**
+   - `WalkJob`、`WalkToJob`、`PathJob`、`PathOpenJob`、`TowerJob` 启动时关闭容器/GUI。
+   - `walk/to` 的跳跃也加头顶碰撞检查。
+
+6. **`delete_item` 捡回**
+   - 到达跑开目标时也检查 hotbar 是否被重新捡起，捡回直接 `repicked`。
+
+7. **统计**
+   - ObservationCache 6 个自动感知调用 internal，不再计入 tool-usage。
+   - v1 统计自动归档，新计数从 0 开始。
+
+### 真机测试
+
+环境：1.21.1 / NeoForge / Bridge 0.2.0，玩家 `DSHDeepSeek`。
+
+**残镐 force：**
+
+```text
+force mine_block stone (307,15,-36)
+=> state done, blocksMined 1, 12 ticks
+```
+
+**不带 force：**
+
+```text
+mine_block stone (305,15,-36)
+=> state failed, error tool_low,
+   "selected tool has 1 use(s) left; automatic mining stopped"
+```
+
+**inventory_swap：**
+
+```text
+fromSlot=6, hotbarSlot=0
+=> menuSlot=42, afterHotbar=touhou_little_maid:smart_slab_init
+```
+
+第二次交换可恢复。证明 6 现在按背包槽解释，不再读到护甲槽。
+
+**容器同步（单元）：**
+
+```text
+loop runtime: container_move 等待 80ms 后返回 verified:true
+```
+
+### 仍待真机验证
+
+- `path_to` 在 1 格巷道/工作台阻挡下的实际路径质量。
+- `dig_shaft mode=up` 的 2 格净空。
+- `branch_mine` 完整鱼骨。
+- 容器/furnace 真实装料。
+
+## 统计实测
+
+旧 `tool-usage.json` 718.5 小时、29300 次；静置 3 秒仍 +14 次：
+
+```text
++ get_state, query_env_info, scan_surface, reachable_synthese,
+  inventory_slots, query_entities, chat_history, job_status
+```
+
+修复后这些 internal 调用不再计数；旧 v1 自动归档。

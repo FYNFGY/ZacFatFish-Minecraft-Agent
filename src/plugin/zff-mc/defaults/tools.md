@@ -49,6 +49,8 @@ cli {command:"chat_turn message=hello"}
 
 - 3 秒没有显著位移，Bridge 会 `no_progress` 并停止；看到后停、探测、换路线，不要硬顶。
 - 一次只提交一个移动目标，等 `done/failed/cancelled` 再提交下一个。
+- `path_to` 默认允许 Baritone 破障（`allowBreak` 默认 true）；不想破坏地形时显式 `allowBreak=false`。
+- `walk_to` 只处理短距离直线/台阶；被工作台等实体方块挡住时改用 `path_to`，不要原地跳。
 - `--force` 只用于玩家明确要求/已确认安全的场景；默认不要用。
 
 ## 岩浆/深坑保护
