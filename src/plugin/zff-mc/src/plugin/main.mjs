@@ -2053,6 +2053,9 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         id, agent, wasRunning: false, idleSince: 0, turnEnds: 0,
         idleStreak: 0, selfStreak: 0, lowPower: false,
         lastInjectAt: 0, eventsAtInject: null, lastDecision: null, seenAt: now(),
+        // Do not replay an old "你失败了" chat line when the user merely opens an
+        // existing conversation/restarts DSH. Only deaths after this point notify.
+        deathSeenAt: now(),
       }
       agents.set(id, st)
     }
