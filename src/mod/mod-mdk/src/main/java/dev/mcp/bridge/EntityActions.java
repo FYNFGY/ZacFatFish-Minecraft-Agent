@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
@@ -299,6 +300,12 @@ public final class EntityActions {
         private int stuckTicks;
         private int noMoveTicks;
         private int freeSlotsBefore;
+        private boolean pathing;
+        private boolean pathStarted;
+        private int pathTicks;
+        private int pathStaleTicks;
+        private double pathLastDist = Double.MAX_VALUE;
+        private BlockPos pathGoal;
         private double lastDist = Double.MAX_VALUE;
         private double lastPlayerX = Double.NaN;
         private double lastPlayerY = Double.NaN;
@@ -385,6 +392,79 @@ public final class EntityActions {
                 }
             }
             double distance = Math.sqrt(best);
+            job.metric("distance", MathUtil.round2(distance));
+            job.metric("pathing", pathing);
+
+            // collect_item is self-contained pathing: start by finding a real route to the drop,
+            // not by walking straight through walls/lava. Only the final <1.8 blocks use direct
+            // movement (pickup radius); Baritone owns the rest of the approach.
+            if (!pathing && distance > 1.8) {
+                if (!BaritoneControl.isLoaded()) {
+                    job.fail(Errors.NO_PATH, "collect_item needs Baritone pathfinding; no safe route can be proven");
+                    return;
+                }
+                try {
+                    BaritoneControl.configureForPathing();
+                    BaritoneControl.start(nearest.getBlockX(), nearest.getBlockY(), nearest.getBlockZ(), 1);
+                    pathing = true;
+                    pathStarted = true;
+                    pathTicks = 0;
+                    pathStaleTicks = 0;
+                    pathLastDist = distance;
+                    pathGoal = nearest.blockPosition();
+                } catch (Throwable e) {
+                    job.fail(Errors.NO_PATH, "collect_item could not start pathfinding: " + e.getMessage());
+                    return;
+                }
+            }
+
+            if (pathing) {
+                if (distance <= 1.8) {
+                    BaritoneControl.cancel();
+                    pathing = false;
+                } else {
+                    BaritoneControl.steer(nearest.getBlockX(), nearest.getBlockY(), nearest.getBlockZ());
+                    MovementSafety.Risk risk = MovementSafety.checkAhead(player,
+                            nearest.getX() - player.getX(), nearest.getZ() - player.getZ(), false);
+                    if (risk != null) {
+                        BaritoneControl.cancel();
+                        CombatUtil.stopMove();
+                        job.fail(risk.code, risk.message);
+                        return;
+                    }
+                    BaritoneControl.Status path = BaritoneControl.status();
+                    if (path.error != null) {
+                        BaritoneControl.cancel();
+                        job.fail(Errors.NO_PATH, "collect_item pathfinding failed: " + path.error);
+                        return;
+                    }
+                    if (distance < pathLastDist - 0.15) {
+                        pathStaleTicks = 0;
+                    } else {
+                        pathStaleTicks++;
+                    }
+                    pathLastDist = distance;
+                    pathTicks++;
+                    if (pathStaleTicks > 60 || (pathTicks > 30 && !path.pathing && !path.active && !path.hasPath)) {
+                        BaritoneControl.cancel();
+                        CombatUtil.stopMove();
+                        job.fail(Errors.NO_PATH, "collect_item found no safe route to " + nearest.blockPosition().toShortString()
+                                + " (path blocked after " + pathTicks + " ticks)");
+                        return;
+                    }
+                    job.progress(Math.min(80, 5 + pathTicks / 20));
+                    return;
+                }
+            }
+
+            // Final approach: safe to move directly within pickup range.
+            MovementSafety.Risk finalRisk = MovementSafety.checkAhead(player,
+                    nearest.getX() - player.getX(), nearest.getZ() - player.getZ(), false);
+            if (finalRisk != null) {
+                CombatUtil.stopMove();
+                job.fail(finalRisk.code, finalRisk.message);
+                return;
+            }
             if (distance < lastDist - 0.05) {
                 stuckTicks = 0;
             } else {
@@ -445,6 +525,10 @@ public final class EntityActions {
         }
 
         private void succeed(Jobs.Job job, String reason, LocalPlayer player, boolean inventoryFull) {
+            if (pathing) {
+                BaritoneControl.cancel();
+                pathing = false;
+            }
             collected = Math.max(0, countInventory(player) - startInventory);
             job.metric("collected", collected);
             job.metric("remainingInRange", remaining);
