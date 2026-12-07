@@ -145,6 +145,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   let terminated = false
   let started = false
   let timer = null
+  let deathTimer = null
   let routeDisposer = null
   let guardDisposer = null
   /** 诊断：最近一次决策 / 最近一次注入 */
@@ -862,6 +863,33 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
    * @param {number} t
    * @returns {Promise<object|null>} 有决策就返回决策，否则 null
    */
+
+  /**
+   * Death is a hard failure boundary. The bridge cancels all jobs immediately and writes
+   * a local system `你失败了` line; this turns that line into an injected agent notice.
+   */
+  const checkDeathNotice = async (st, t = now()) => {
+    if (!st?.agent || isChildSession(st.agent) || !isZffMode(st.agent) || st.deathChecking) return
+    st.deathChecking = true
+    try {
+      const chat = await readChat(t)
+      if (!chat.ok) return
+      const seen = Number(st.deathSeenAt || 0)
+      const hit = [...(chat.messages || [])]
+        .filter((m) => /你失败了/.test(String(m?.text ?? '')))
+        .map((m) => ({ ...m, time: Number(m?.time ?? 0) }))
+        .filter((m) => m.time > seen)
+        .sort((a, b) => a.time - b.time)
+        .pop()
+      if (!hit) return
+      st.deathSeenAt = hit.time
+      const ws = workspaceOf(st.agent)
+      try { if (ws) st.run = writeRun(ws, 'idle', 'player_died', BOOT_ID, t, sessionIdOf(st.agent)) } catch { /* best effort */ }
+      inject(st.agent, '[ZFF MC] 你失败了。你已死亡，所有正在运行的 job 已立刻停止。不要再调用移动/采集工具，先报告死亡原因和最后位置，等玩家指示。', '你失败了')
+      log(`检测到死亡：已停止续跑并注入「你失败了」（${hit.time}）`)
+    } catch (e) { pushError('死亡通知检查失败（忽略）', e) } finally { st.deathChecking = false }
+  }
+
   const tick = async (st, t = now()) => {
     // 记住工作目录：没有会话时 CLI / runtime 也要知道往哪找
     const ws0 = workspaceOf(st?.agent)
@@ -871,6 +899,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       // 每轮先看客户端（CLI 心跳发现）；阻塞时下面的续跑会被刹车挡住
       if (isZffMode(st.agent)) {
         await refreshEnv(st, t)
+        await checkDeathNotice(st, t)
         // M0：游戏进行中客户端被关掉 → 立刻切回 ▶（暂停），不留下"看起来在跑其实没客户端"的状态。
         const blockedKind = st.env?.blocked?.kind ?? null
         const LOST = new Set(['not_connected', 'multiple_instances', 'ambiguous_instance', 'instance_not_found', 'cli_error', 'cli_missing'])
@@ -1988,6 +2017,11 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       timer = setInterval(() => { void runTick() }, cfg.tickMs)
       timer.unref?.()
+      deathTimer = setInterval(() => {
+        const t = now()
+        for (const st of [...agents.values()]) void checkDeathNotice(st, t).catch(() => {})
+      }, 1500)
+      deathTimer.unref?.()
     } catch (e) { pushError('起定时器失败（自动续跑不会工作）', e) }
 
     log(`ZFF MC 已就绪（modePresets=${cfg.modePresets.join('/')}；tick=${cfg.tickMs}ms；promptDir=${promptDir}）`)
@@ -1997,6 +2031,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   const stop = () => {
     started = false
     if (timer) { try { clearInterval(timer) } catch { /* 已清 */ } timer = null }
+    if (deathTimer) { try { clearInterval(deathTimer) } catch { /* 已清 */ } deathTimer = null }
     try { api._offEvents?.() } catch { /* 尽力 */ }
     try { routeDisposer?.() } catch { /* 尽力 */ }
     try { guardDisposer?.() } catch { /* 尽力 */ }
