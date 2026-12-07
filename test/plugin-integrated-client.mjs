@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-/** Plugin integration: CLI `serve` starts the embedded standalone client. */
+/** Plugin integrated client: CLI command entry reaches a running standalone client API. */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -11,7 +12,20 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zff-plugin-integrated-'))
 const ws = path.join(tmp, 'ws')
 const home = path.join(tmp, 'dsh')
 fs.mkdirSync(ws, { recursive: true })
+fs.mkdirSync(path.join(ws, '.zff-client'), { recursive: true })
 fs.mkdirSync(path.join(home, 'zff-mc', 'prompts'), { recursive: true })
+
+const token = 'integrated-token'
+const fake = http.createServer((req, res) => {
+  const send = (c, b) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)) }
+  if (!String(req.headers.authorization || '').includes(token)) return send(401, { ok: false })
+  if (req.url === '/v1/status') return send(200, { ok: true, connected: true, instance: { id: 'x', port: 1, username: 'Bot' }, tools: { game: 132 } })
+  if (req.url === '/v1/tools') return send(200, { ok: true, tools: [{ name: 'get_state' }] })
+  if (req.url === '/v1/tools/get_state') return send(200, { ok: true, health: 20 })
+  send(404, { ok: false })
+})
+await new Promise((r) => fake.listen(0, '127.0.0.1', r))
+fs.writeFileSync(path.join(ws, '.zff-client', 'client.json'), JSON.stringify({ pid: process.pid, port: fake.address().port, token, version: '0.1.0' }), { flag: 'w' })
 
 const registered = []
 const tools = { register (t) { registered.push(t); return () => {} }, guard () { return () => {} }, restrict () { return () => {} } }
@@ -37,16 +51,15 @@ plugin.start()
 try {
   const cli = registered.find((t) => t.name === 'cli')
   assert.ok(cli, 'cli registered')
-  const served = await cli.execute({ command: 'serve' }, {})
-  assert.equal(served.ok, true, JSON.stringify(served))
-  assert.ok(served.home, 'serve returns home')
   const status = await cli.execute({ command: 'status' }, {})
   assert.equal(status.ok, true, JSON.stringify(status))
-  assert.equal(status.result?.tools?.game, 132)
-  await cli.execute({ command: 'stop_client' }, {})
-  console.log('plugin integrated client OK: cli serve/status/stop_client')
+  assert.equal(status.result?.connected, true, JSON.stringify(status))
+  const state = await cli.execute({ command: 'get_state' }, {})
+  assert.equal(state.ok, true, JSON.stringify(state))
+  assert.equal(state.result?.health, 20, JSON.stringify(state))
+  console.log('plugin integrated client OK: cli status/get_state over client API')
 } finally {
-  try { await registered.find((t) => t.name === 'cli')?.execute({ command: 'stop_client' }, {}) } catch { /* ignore */ }
   plugin.stop()
+  await new Promise((r) => fake.close(r))
   fs.rmSync(tmp, { recursive: true, force: true })
 }

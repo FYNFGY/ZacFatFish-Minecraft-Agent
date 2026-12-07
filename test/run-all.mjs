@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * Run all fast suites. Each suite is a separate process; any failure exits 1.
  */
@@ -39,9 +39,9 @@ const SUITES = [
   { name: 'client exe (main/debug same bin)', file: `${ROOT}/test/client-exe.mjs` },
   { name: 'zpck packages (manifest/version/install)', file: `${ROOT}/test/client-zpck.mjs` },
   { name: 'plugin CLI-only (cli entry/no native game tools)', file: `${ROOT}/test/plugin-client-only.mjs` },
-  { name: 'plugin integrated client (serve/status/stop)', file: `${ROOT}/test/plugin-integrated-client.mjs` },
+  { name: 'plugin integrated client (cli status/get_state)', file: `${ROOT}/test/plugin-integrated-client.mjs` },
   { name: 'plugin prompt integration (cli/no stale zff__*)', file: `${ROOT}/test/plugin-prompt-integration.mjs` },
-  { name: 'plugin completion mode (two prompts/通关游戏 auto-start)', file: `${ROOT}/test/plugin-completion-mode.mjs` },
+  { name: 'plugin completion mode (two prompts/閫氬叧娓告垙 auto-start)', file: `${ROOT}/test/plugin-completion-mode.mjs` },
   { name: 'bridge modVersions contract', file: `${ROOT}/test/bridge-mod-versions.mjs` },
   { name: 'release artifacts (client/plugin/bridge)', file: `${ROOT}/test/release-artifacts.mjs` },
   { name: 'docs contract', file: `${ROOT}/scripts/check-docs.mjs` },
@@ -73,3 +73,4 @@ if (failed.length) {
   console.log('failed: ' + failed.map((f) => f.name).join('; '))
   process.exit(1)
 }
+
