@@ -1826,7 +1826,8 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             cli: true,
             connected: gate.ok,
             healthy: gate.ok,
-            running: gate.ok,
+            // This field is the ▶/⏸ switch, not "a client is connected".
+            running: (() => { try { return runStateOf(agent).state === 'running' } catch { return false } })(),
             workspace: ws,
             cliPath: cliPath(),
             runtimeVersion: toolRuntime?.version ?? null,

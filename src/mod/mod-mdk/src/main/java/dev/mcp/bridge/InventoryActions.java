@@ -112,7 +112,7 @@ public final class InventoryActions {
         return true;
     }
 
-    /** Swap a main-inventory slot with a hotbar slot (0-8). Slots follow the inventory menu indices. */
+    /** Swap an inventory slot (0..35) with a hotbar slot (0..8). */
     public static JsonObject swap(JsonObject args) {
         int from = Json.i(args, "fromSlot", Integer.MIN_VALUE);
         int hotbar = Json.i(args, "hotbarSlot", Integer.MIN_VALUE);
@@ -130,26 +130,33 @@ public final class InventoryActions {
         if (mc.gameMode == null) {
             throw Errors.notLoaded("the game mode is not ready");
         }
-        int size = player.inventoryMenu.slots.size();
-        if (from < 0 || from >= size) {
-            throw new Errors.BridgeException(Errors.INTERNAL, "fromSlot is out of range (0.." + (size - 1) + ")");
+        // `fromSlot` is the inventory slot (0..8 hotbar, 9..35 main). Older raw
+        // inventory-menu indices 36..45 are still accepted as an escape hatch.
+        int menuFrom = from;
+        if (from >= 0 && from <= 35) {
+            menuFrom = from <= 8 ? from + 36 : from;
         }
-        ItemStack beforeFrom = player.inventoryMenu.getSlot(from).getItem().copy();
+        int size = player.inventoryMenu.slots.size();
+        if (menuFrom < 0 || menuFrom >= size) {
+            throw new Errors.BridgeException(Errors.INTERNAL, "fromSlot is out of range (inventory 0..35)");
+        }
+        ItemStack beforeFrom = player.inventoryMenu.getSlot(menuFrom).getItem().copy();
         int hotbarSlotIndex = 36 + hotbar;
         ItemStack beforeHotbar = player.inventoryMenu.getSlot(hotbarSlotIndex).getItem().copy();
         if (player.containerMenu != null && player.containerMenu != player.inventoryMenu) {
             throw Errors.unsupported("a container screen is open; call container_close first");
         }
-        if (!quickSwap(player, from, hotbar)) {
+        if (!quickSwap(player, menuFrom, hotbar)) {
             throw new Errors.BridgeException(Errors.INTERNAL, "could not send the swap click");
         }
         JsonObject o = Json.ok();
         o.addProperty("fromSlot", from);
+        o.addProperty("menuSlot", menuFrom);
         o.addProperty("hotbarSlot", hotbar);
         o.add("beforeFrom", GameState.stack(beforeFrom));
         o.add("beforeHotbar", GameState.stack(beforeHotbar));
         o.add("afterHotbar", GameState.stack(player.getInventory().getItem(hotbar)));
-        o.add("afterFrom", GameState.stack(player.inventoryMenu.getSlot(from).getItem()));
+        o.add("afterFrom", GameState.stack(player.inventoryMenu.getSlot(menuFrom).getItem()));
         return o;
     }
 

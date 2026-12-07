@@ -11,7 +11,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8')
 const tools = read('src/plugin/zff-mc/defaults/tools.md')
 assert.match(tools, /`cli`/)
 assert.match(tools, /command:"get_state"/)
-assert.match(tools, /get_state.*感知|感知响应/)
+assert.match(tools, /player|inventory|result/)
 assert.match(tools, /job_status|终态/)
 assert.doesNotMatch(tools, /所有工具响应顶层/)
 

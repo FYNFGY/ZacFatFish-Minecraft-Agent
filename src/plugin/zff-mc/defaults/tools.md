@@ -23,6 +23,14 @@ cli {command:"chat_turn message=hello"}
 - 移动工具最大 `timeoutSeconds=60`。
 - 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
 
+## `--force` 的挖掘语义
+
+`mine_block` / `batch` / `dig_shaft` / `dig_tunnel` / `branch_mine` 支持 `--force`：
+
+- 允许使用只剩 1 次耐久的镐子（否则 `tool_low`）。
+- 允许用徒手/错误工具挖任何方块（否则 `wrong_tool`）。
+- 用于你明确决定接受工具损耗/无掉落的场景；不要默认加。
+
 ## 返回字段
 
 每个 `cli` 响应包含：
@@ -32,6 +40,7 @@ cli {command:"chat_turn message=hello"}
 - `infoTxt`：Bridge 的紧急提示，最多 8 条
 - `result`：动作/扫描/合成/方块的紧凑结果
 - job 命令额外有 `jobId/state`；错误额外有 `error/message`
+- `inventory_swap.fromSlot` 是背包槽 0..35（0..8 快捷栏，9..35 主背包），不是容器菜单槽；`hotbarSlot` 是 0..8。
 
 只剥掉 `stateSnapshot`、自动 `scanSurface/reachability/entities`、`world`、`inventoryDetail`
 这些**自动环境快照**；显式调用 `block_query`/`scan_*`/`inventory_slots`/`craft` 的结果仍会保留。

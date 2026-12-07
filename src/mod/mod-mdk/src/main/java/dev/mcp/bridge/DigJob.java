@@ -45,12 +45,18 @@ public final class DigJob implements Jobs.TickTask {
     private boolean afterMinePlan;
     private final java.util.Map<String, Integer> minedById = new java.util.TreeMap<>();
     private final ProgressWatch watch = new ProgressWatch("dig_shaft", 70, 1.0);
+    private final boolean force;
 
     public DigJob(int targetY, Mode mode, float yaw, int maxBlocks) {
+        this(targetY, mode, yaw, maxBlocks, false);
+    }
+
+    public DigJob(int targetY, Mode mode, float yaw, int maxBlocks, boolean force) {
         this.targetY = targetY;
         this.mode = mode;
         this.yaw = yaw;
         this.maxBlocks = maxBlocks;
+        this.force = force;
     }
 
     @Override
@@ -253,7 +259,7 @@ public final class DigJob implements Jobs.TickTask {
             return;
         }
         if (miner == null) {
-            miner = new BlockMiner(pending.get(blockIndex), false);
+            miner = new BlockMiner(pending.get(blockIndex), false, force);
         }
         BlockMiner.Outcome outcome = miner.tick(player, level);
         switch (outcome) {

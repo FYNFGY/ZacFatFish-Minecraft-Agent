@@ -34,6 +34,7 @@ public final class WalkJob implements Jobs.TickTask {
 
     @Override
     public void start(Jobs.Job job) {
+        CombatUtil.closeGui();
         job.metric("ticks", ticks);
         Jobs manager = BridgeRuntime.jobs;
         if (manager != null) {
@@ -81,7 +82,7 @@ public final class WalkJob implements Jobs.TickTask {
             if (player.isInWater()) {
                 // Swim upward; this is what saves the player after falling into an aquifer.
                 dy = Math.max(dy, 0.32);
-            } else if (player.onGround() && done % 12 == 0) {
+            } else if (player.onGround() && done % 12 == 0 && !headBlocked) {
                 player.jumpFromGround();
                 dy = player.getDeltaMovement().y;
             }

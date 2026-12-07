@@ -117,12 +117,12 @@ ok('GET /mcp uses CLI', mcp.json?.status?.cli === true && mcp.json?.status?.sour
 ok('GET /mcp connected=true', mcp.json?.status?.connected === true, mcp.json?.status?.connected)
 ok('GET /mcp lists client', (mcp.json?.instances ?? []).length === 1 && mcp.json?.instances[0]?.username === 'ParityBot', mcp.json?.instances)
 
-const run = await call({ method: 'POST', url: '/api/zff-mc/run', body: { state: 'running' } })
+const run = await call({ method: 'POST', url: '/api/zff-mc/run', body: { state: 'running', sessionId: 'test-gate-session' } })
 ok('POST /run connected -> ok', run.json?.ok === true && run.json?.state === 'running', run.json)
 ok('POST /run did not start server', !spawnCalls.some((c) => c.args.some((a) => String(a).includes('server.js') || String(a).includes('mc-daemon'))), spawnCalls)
 
 cliMode = 'none'
-const runNone = await call({ method: 'POST', url: '/api/zff-mc/run', body: { state: 'running' } })
+const runNone = await call({ method: 'POST', url: '/api/zff-mc/run', body: { state: 'running', sessionId: 'test-gate-session' } })
 ok('POST /run no client -> ok:false', runNone.json?.ok === false, runNone.json)
 ok('POST /run no client -> not_connected', runNone.json?.error === 'not_connected', runNone.json?.error)
 ok('POST /run no client keeps idle', runNone.json?.state === 'idle', runNone.json?.state)

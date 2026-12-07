@@ -4,6 +4,7 @@ export default function register (reg, ctx) {
 reg('mine_block', '异步挖掘单个方块或 positions 列表；progress 带 blocksMined/total。立即返回 jobId。', {
     x: optCoord, y: optCoord, z: optCoord,
     positions: z.array(z.array(z.number().int()).length(3)).max(64).optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(600).optional(),
   }, async (a) => store.rpc('mine_block', a, a.timeoutSeconds || 60))
 }

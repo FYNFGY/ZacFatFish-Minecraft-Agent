@@ -28,6 +28,7 @@ public final class BatchJob implements Jobs.TickTask {
     }
 
     private final List<Op> ops;
+    private final boolean force;
     private int index;
     private int ticks;
     private boolean started;
@@ -39,6 +40,11 @@ public final class BatchJob implements Jobs.TickTask {
     private final List<String> errors = new ArrayList<>();
 
     public BatchJob(JsonArray array) {
+        this(array, false);
+    }
+
+    public BatchJob(JsonArray array, boolean force) {
+        this.force = force;
         List<Op> list = new ArrayList<>();
         int limit = Math.min(2048, array.size());
         for (int i = 0; i < limit; i++) {
@@ -147,7 +153,7 @@ public final class BatchJob implements Jobs.TickTask {
     }
 
     private void tickMine(ClientLevel level, LocalPlayer player, Op op) {
-        BlockMiner miner = miners.computeIfAbsent(index, k -> new BlockMiner(ops.get(k).pos));
+        BlockMiner miner = miners.computeIfAbsent(index, k -> new BlockMiner(ops.get(k).pos, true, force));
         BlockMiner.Outcome outcome = miner.tick(player, level);
         switch (outcome) {
             case DONE, ALREADY_DONE -> {

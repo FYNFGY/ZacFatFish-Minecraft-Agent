@@ -31,6 +31,10 @@ const fake = {
     if (name === 'job_cancel') return { ok: true, value: { ok: true, jobId: args.jobId } }
     if (name === 'thirst_query') return { ok: true, value: { level: 7 } }
     if (name === 'path_to') return { ok: true, value: { ok: true, jobId: 'j-test', state: 'running' } }
+    if (name === 'container_move') {
+      await new Promise((r) => setTimeout(r, 80))
+      return { ok: true, value: { ok: true, verified: true, moved: 1 } }
+    }
     return { ok: true, value: { ok: true } }
   },
 }
@@ -97,6 +101,12 @@ try {
   assert.equal(st.jobId, 'j-test')
   const cancelled = await loop.rootTool('task_cancel', { taskId: a.taskId })
   assert.equal(cancelled.ok, true)
+
+  const cmStart = Date.now()
+  const cm = await loop.invoke({ name: 'container_move' }, { fromSlot: 0, toSlot: 1 })
+  assert.equal(cm.state, 'done')
+  assert.ok(cm.value?.verified === true || cm.result?.verified === true, 'container_move must return the verified result')
+  assert.ok(Date.now() - cmStart >= 70, 'container_move must not return after the old 25 ms action race')
 
   const w = await loop.rootTool('wait_event', { timeoutSeconds: 0 })
   assert.equal(w.ok, true)
