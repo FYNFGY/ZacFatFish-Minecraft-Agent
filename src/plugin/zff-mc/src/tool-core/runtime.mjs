@@ -263,7 +263,7 @@ export function createToolRuntime (opts = {}) {
         return { ok: false, error: { ok: false, error: vc.error, message: vc.message, version: vc }, infoTxt: [], cleared: [], interrupt: null, ms: 0 }
       }
     }
-    usage.record(name)
+    if (!extra.internal) usage.record(name)
     const begin = interrupts.beginCall(name)
     if (begin.interrupt && (name === 'job_status' || name === 'path_status') && args && args.jobId) {
       let jobTool = null

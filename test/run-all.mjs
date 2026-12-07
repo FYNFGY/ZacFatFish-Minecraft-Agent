@@ -18,6 +18,7 @@ const SUITES = [
   { name: 'CLI command parser (tools names/force/aliases)', file: `${ROOT}/test/cli-command.mjs` },
   { name: 'CLI minimal view (player/inventory/infoTxt only)', file: `${ROOT}/test/cli-view.mjs` },
   { name: 'CLI start gate (no game action before ▶)', file: `${ROOT}/test/plugin-start-gate.mjs` },
+  { name: 'tool usage (internal observation excluded)', file: `${ROOT}/test/tool-usage.mjs` },
   { name: 'inventory preflight/collect_item/InfoTxt/query_entities', file: `${ROOT}/test/m1-inventory.mjs` },
   { name: 'Xaero optional map contract', file: `${ROOT}/test/m2-xaero.mjs` },
   { name: 'Windows launcher smoke', file: `${ROOT}/test/m0-windows-smoke.mjs` },
