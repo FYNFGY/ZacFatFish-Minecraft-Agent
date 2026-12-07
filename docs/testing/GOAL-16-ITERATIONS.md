@@ -1,5 +1,42 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 13 轮
+
+### `walk_to` 正常空地不回归
+
+目标选在空气格 `(307,40,-60)`：
+
+```text
+walk_to x=307 z=-60 range=0
+=> state=done
+   ticks=6
+   x=307.3, y=39.77, z=-59.7
+   cleared=0
+```
+
+说明新增的 pre-clear 逻辑没有破坏普通短距离行走。
+
+### 新 bug：`place_block` 合法支撑也报未确认
+
+目标 `(307,40,-59)` 上方为空气，下方 `(307,39,-59)` 是石头，背包有圆石：
+
+```text
+place_block x=307 y=40 z=-59 item=minecraft:cobblestone
+=> failed / internal
+   "placement was not confirmed by the client after 3 ticks"
+
+place_block ... face=up
+=> 同样失败
+```
+
+这是本轮发现的新问题；下一次先查是否与玩家距离/朝向/快捷栏取方块有关。
+
+### 仍待
+
+- 真正的“空气目标 + 中间墙” walk_to 场景（放置障碍本身还没成功）。
+- `place_block` 未确认。
+- 16 轮目标还差 3 轮。
+
 ## 第 12 轮
 
 ### `walk_to` 实测：先确认目标本身是否可站立
