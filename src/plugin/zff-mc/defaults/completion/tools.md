@@ -17,11 +17,13 @@ mcp__mc__jobs_list {}
 ## 每个响应的必读字段
 
 - `player`：health/maxHp/food/saturation/x/y/z/dimension/gameMode/alive/dead
-- `stateSnapshot`：pos/hp/food/inventory/nearby/activeJob/movementStuck
-- `delta`：inventory added/removed、moves、drops
-- `lastAction`、`alive/dead`
+- `inventory`：usedSlots/freeSlots/full/fullness
+- `infoTxt`
+- job 工具额外有 `jobId/state`
 
-动作工具若只返回 task/job，先跟到终态，再 `get_state`。不要只看 `foodAfter/healthAfter`。
+不再返回 `stateSnapshot`、地图/方块/实体/可达性、原始结果或槽位明细。
+
+动作工具若只返回 task/job，先跟到终态，再看下一次最小返回。不要只看 `foodAfter/healthAfter`。
 
 ## 路线动作
 

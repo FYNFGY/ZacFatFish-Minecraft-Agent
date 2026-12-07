@@ -51,6 +51,7 @@ import { LoopRuntime } from '../loop/loop-runtime.mjs'
 import { SessionMemory } from '../loop/session-memory.mjs'
 import { ROOT_TOOL_NAMES, ROOT_TOOL_SPECS } from '../root-tools/index.mjs'
 import { ClientApi } from './client-sdk.mjs'
+import { buildCliView } from './cli-view.mjs'
 import { readRun, writeRun } from '../run.mjs'
 import { buildTeam } from '../team.mjs'
 
@@ -1537,7 +1538,17 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const out = await loop.invoke(spec, args || {})
         // Binary screenshot result: host text tools have no image channel; return its JSON metadata.
         if (out.result?.__bridgeContent) out.result = loop.runtime.textOfBinary(out.result) ?? { ok: true }
-        return out
+        // Native tools share the same minimal contract as the CLI route: player state,
+        // backpack fullness, infoTxt and job summary only. Never return the map snapshot.
+        return buildCliView({
+          ok: out.ok !== false,
+          tool: spec.name,
+          jobId: out.jobId,
+          jobState: out.state,
+          error: typeof out.error === 'string' ? out.error : out.error?.code || out.error?.error,
+          message: typeof out.error === 'string' ? out.error : out.error?.message,
+          raw: out,
+        })
       },
     }
   }

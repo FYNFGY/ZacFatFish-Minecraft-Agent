@@ -36,6 +36,18 @@ zff-mc tool schema <name>
 - 工具错误先看 `error/reason/message`，不要盲目重试；未知工具名不要猜。
 - 结构/坐标/配方不硬编码；用 `recipe_lookup`、`block_query`、`query_entities` 等确认。
 
+## 最小返回
+
+原生 `mcp__mc__*` 工具现在和 CLI 一样只返回：
+
+- `player`：位置/血量/食物/air/alive/dimension
+- `inventory`：`usedSlots/freeSlots/full/fullness`
+- `infoTxt`
+- job 工具额外有 `jobId/state`
+
+不再返回 `stateSnapshot`、`scanSurface`、`reachability`、`entities`、原始结果或槽位明细。
+不要为了看地形反复调用扫描工具。
+
 ## Tools 模式
 
 - 游戏工具由插件在 DSH 进程内注册，名字是 `mcp__mc__*`；不需要 MCP server、57610 端口或独立 CLI 进程。
