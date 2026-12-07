@@ -573,6 +573,8 @@ public final class Actions {
         private int autoSwapFrom = -1;
         private int autoSwapHotbar = -1;
         private int selectedBefore = -1;
+        private boolean waitingForSwap;
+        private int swapWaitTicks;
 
         private PlaceTask(BlockPos target, String faceName, String itemId) {
             this.target = target;
@@ -594,6 +596,20 @@ public final class Actions {
             if (player == null || level == null) {
                 job.fail(Errors.DISCONNECTED, "player left the world");
                 return;
+            }
+            if (waitingForSwap) {
+                ItemStack held = player.getInventory().getItem(autoSwapHotbar);
+                boolean synced = !held.isEmpty() && (itemId == null
+                        || BuiltInRegistries.ITEM.getKey(held.getItem()).toString().equals(itemId));
+                if (!synced) {
+                    swapWaitTicks++;
+                    if (swapWaitTicks > 20) {
+                        restoreHotbar(job);
+                        job.fail(Errors.INTERNAL, "hotbar swap did not sync before placement");
+                    }
+                    return;
+                }
+                waitingForSwap = false;
             }
             BlockState targetState = level.getBlockState(target);
             if (!sent) {
@@ -663,7 +679,10 @@ public final class Actions {
                     autoSwapFrom = slot;
                     autoSwapHotbar = hotbar;
                     slot = hotbar;
+                    waitingForSwap = true;
+                    swapWaitTicks = 0;
                     job.metric("autoSwap", true);
+                    return;
                 }
                 selectedBefore = player.getInventory().selected;
                 selectSlot(player, slot);
