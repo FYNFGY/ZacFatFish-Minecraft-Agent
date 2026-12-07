@@ -255,7 +255,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     if (!cli) {
       throw new Error(`integrated client missing (looked for ${cliCandidates.join(', ')})`)
     }
-    const child = spawnImpl(process.execPath, [
+    const child = spawnImpl(cliNode(), [
       cli, 'serve', '--home', home, '--workspace', ws || cfg.workspaceDir || process.cwd(), '--port', '0',
     ], {
       windowsHide: true,
@@ -281,22 +281,43 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     throw new Error(`integrated client did not start: ${lastError?.message || 'timeout'}`)
   }
 
+  /**
+   * A client server can be alive but not attached yet. Pick a live, unoccupied Bridge
+   * instance and attach it; this is what makes "CLI plugin" one-click instead of requiring
+   * the agent to discover and connect manually.
+   */
+  const connectLiveClient = async (api) => {
+    let s = await api.status()
+    if (s?.connected) return s
+    try {
+      const list = await api.instances()
+      const live = (Array.isArray(list?.instances) ? list.instances : [])
+        .filter((x) => x && x.live && !x.occupied)
+      if (live.length === 1) {
+        await api.connect(live[0].id)
+        s = await api.status()
+      }
+    } catch { /* status is still a truthful answer */ }
+    return s
+  }
+
   const ensureClientApi = async (ws, { start = true } = {}) => {
     const home = clientHomeFor(ws)
-    const api = new ClientApi({ home })
+    let api
     try {
-      await api.status()
-      return { api, home, started: false }
+      api = new ClientApi({ home })
+      const s = await connectLiveClient(api)
+      return { api, home, started: false, status: s }
     } catch (e) {
       if (e?.code !== 'client_not_running' || !start) throw e
       await startEmbeddedClient(ws)
       // Server startup and client.json are not atomic; retry the status a few times.
-      const startedApi = new ClientApi({ home })
       let last = e
       for (let i = 0; i < 12; i++) {
         try {
-          await startedApi.status()
-          return { api: startedApi, home, started: true }
+          const startedApi = new ClientApi({ home })
+          const s = await connectLiveClient(startedApi)
+          return { api: startedApi, home, started: true, status: s }
         } catch (err) {
           last = err
           await new Promise((r) => setTimeout(r, 250))
@@ -353,7 +374,19 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     return loop
   }
   const cliPath = () => String(cfg.cli?.path || join(pluginRoot, 'src', 'cli.mjs'))
-  const cliNode = () => String(cfg.cli?.nodePath || process.execPath)
+  const cliNode = () => {
+    const explicit = cfg.cli?.nodePath || process.env.ZFF_MC_NODE || process.env.NODE
+    if (explicit) return String(explicit)
+    const exec = String(process.execPath || '')
+    if (/node(?:\.exe)?$/i.test(exec)) return exec
+    const candidates = [
+      join(process.env.ProgramFiles || 'C:\\Program Files', 'nodejs', 'node.exe'),
+      join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'nodejs', 'node.exe'),
+      'D:\\Node\\node.exe',
+    ]
+    for (const p of candidates) if (existsSync(p)) return p
+    return 'node'
+  }
 
   /**
    * Run `zff-mc <args> --workspace <ws>` and parse the last stdout line as JSON.
@@ -542,7 +575,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       if (!ws) throw new Error('no_workspace')
       let raw
       if (cfg.clientOnly) {
-        const api = new ClientApi({ home: process.env.ZFF_CLIENT_HOME || undefined })
+        const { api } = await ensureClientApi(ws)
         const r = await api.call('chat_history', { limit: 80 })
         raw = r?.result ?? r
       } else {
@@ -634,11 +667,12 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     }
     if (cfg.clientOnly) {
       try {
-        const api = new ClientApi({ home: process.env.ZFF_CLIENT_HOME || undefined })
-        const s = await api.status()
+        const c = await checkClients(ws)
         st.env = {
-          at: t, workspace: ws, server: s.instance || null, instance: s.instance || null,
-          blocked: s.connected ? null : { kind: 'not_connected', detail: 'standalone client is not connected' },
+          at: t, workspace: ws,
+          server: c.selected || null,
+          instance: c.ok ? c.selected : null,
+          blocked: c.ok ? null : { kind: c.reason || 'not_connected', detail: c.message || 'standalone client is not connected' },
           source: 'standalone', checkedAt: t,
         }
       } catch (e) {
@@ -658,6 +692,16 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     let blocked = null
     let instance = null
     try {
+      if (cfg.clientOnly) {
+        const c = await checkClients(ws)
+        if (c.ok) instance = c.selected
+        else blocked = { kind: c.reason || 'not_connected', detail: c.message || 'standalone client is not connected' }
+        st.env = {
+          at: t, workspace: ws,
+          server: { ...base, source: 'standalone', clients: Array.isArray(c.clients) ? c.clients.length : 0 },
+          instance, blocked, checkedAt: t, source: 'standalone',
+        }
+      } else {
       const rt = await ensureRuntime(ws)
       server = { ...base, runtimeVersion: rt.version, tools: rt.toolCount }
       const clients = await rt.store.describeInstances(false, { includeMeta: true })
@@ -686,6 +730,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         }
       }
       st.env = { at: t, workspace: ws, server, instance, blocked, checkedAt: t, source: 'cli-core' }
+      }
     } catch (e) {
       pushError('客户端环境检查失败（已吞）', e)
       runtimeError = String(e?.message ?? e)
@@ -1375,7 +1420,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           readChat: async (limit) => {
             if (typeof readChatImpl === 'function') return await readChatImpl(limit)
             if (cfg.clientOnly) {
-              const api = new ClientApi({ home: process.env.ZFF_CLIENT_HOME || undefined })
+              const { api } = await ensureClientApi(ws)
               const r = await api.call('chat_history', { limit })
               return normalizeChatMessages(r?.result ?? r)
             }
@@ -1392,7 +1437,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         // M0：旧后台 侧不再执行下线，插件自己尽力断开客户端（不杀进程，杀进程仍走 zff_kill_client）。
         try {
           if (cfg.clientOnly) {
-            const api = new ClientApi({ home: process.env.ZFF_CLIENT_HOME || undefined })
+            const { api } = await ensureClientApi(ws)
             await api.call('disconnect', {})
           } else {
             const rt = await ensureRuntime(ws)
