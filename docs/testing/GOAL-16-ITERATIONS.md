@@ -1,6 +1,50 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
-## 第 1 轮（本文件持续追加）
+## 第 2 轮
+
+### 真机复现：`path_to` 允许破障却不破障
+
+场景：玩家在 1 格宽隧道里，正前方 1 格高的圆石墙（`(308,16,-36)`），
+目标在墙后 `(306,16,-36)`。
+
+```text
+path_to x=306 y=16 z=36 range=1
+=> state=failed
+   error=no_progress
+   message="movement_stuck: path_to moved < 0.35 blocks for >3s
+            at 309,16,-36 ..."
+   metrics.pathing=true, active=true, hasPath=true, pathLength=4, pathIndex=1
+```
+
+同时 `block_query` 确认：
+
+```text
+(308,16,-36) minecraft:cobblestone, collision full cube
+(308,17,-36) minecraft:air
+```
+
+即 Baritone 生成了路径，但 `PathJob` 只清理植物，不清理实体墙；
+`allowBreak=true` 只改 Baritone 设置，而 Baritone 被刻意禁止挖方块，
+于是永远卡在墙前。
+
+### 修复
+
+`PathJob` 新增 `blockingSolid`：
+
+- 只在 `stuckTicks >= 6` 且 `allowBreak` 生效时触发。
+- 按目标方向检查前、前上方、当前头顶。
+- 排除空气/流体/无碰撞/不可破坏方块。
+- 用 `BlockMiner(..., force=true)` 自己挖掉阻挡，再重启 Baritone 路径。
+
+这样 `path_to` 不再依赖 Baritone 的挖掘，也不会在墙前空转。
+
+### 仍待
+
+- 用新 jar 在同一隧道重跑 `path_to` 验证。
+- `dig_shaft mode=up` 的二格净空。
+- `branch_mine` 鱼骨。
+
+## 第 1 轮
 
 ### 已修
 
@@ -67,13 +111,6 @@ fromSlot=6, hotbarSlot=0
 ```text
 loop runtime: container_move 等待 80ms 后返回 verified:true
 ```
-
-### 仍待真机验证
-
-- `path_to` 在 1 格巷道/工作台阻挡下的实际路径质量。
-- `dig_shaft mode=up` 的 2 格净空。
-- `branch_mine` 完整鱼骨。
-- 容器/furnace 真实装料。
 
 ## 统计实测
 
