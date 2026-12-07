@@ -49,6 +49,18 @@ status instances serve stop_client connect disconnect tools game tasks
 {"ok":false,"error":"not_started","message":"玩家还没有点「开始游戏」（▶）。先点开始，再操作游戏。"}
 ```
 
+## 会话绑定
+
+`zff-run.json` 里的 sessionId 必须来自**当前页面**。旧逻辑在 `session` 缺失/未命中时
+会 `pickAgent(null)`，可能选中另一个会话（standard），于是 ▶ 写进了别的 session。
+
+修复：
+
+- `/api/zff-mc/run` 现在要求显式 session；没有就返回 `no_session`，不再猜最近 agent。
+- 设置页自带 sessionId 但插件尚未看到该 agent 时，创建带 `zffMode` 的 session-bound 代理；
+  不会退回 standard。
+- 页面刷新后重新点 ▶，run 状态才会落到本窗口。
+
 ## 生效
 
 重启 DSH 后加载新插件。之后必须点「开始游戏」才能调用游戏命令。

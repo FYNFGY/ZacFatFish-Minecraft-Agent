@@ -667,7 +667,11 @@
       const refresh = React.useCallback(async () => {
         try {
           const sid = sidRef.current
-          const q = sid ? `?session=${encodeURIComponent(sid)}` : ''
+          if (!sid) {
+            setRun({ state: 'idle', game: null, error: 'no_session' })
+            return
+          }
+          const q = `?session=${encodeURIComponent(sid)}`
           const j = await jsonFetch(`${API}/run${q}`)
           if (j?.ok) {
             if (j.sessionId) sidRef.current = j.sessionId
@@ -683,6 +687,10 @@
 
       const toggle = async () => {
         const next = run?.state === 'running' ? 'idle' : 'running'
+        if (!sidRef.current) {
+          setNote({ kind: 'err', text: '页面没有 sessionId：请刷新页面后再点开始' })
+          return
+        }
         setBusy(true); setNote(null)
         try {
           const j = await jsonFetch(`${API}/run`, { method: 'POST', body: JSON.stringify({ state: next, sessionId: sidRef.current ?? null }) })

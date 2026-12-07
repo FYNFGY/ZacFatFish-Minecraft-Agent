@@ -543,6 +543,10 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
    * @returns {string|null}
    */
   const presetIdOf = (agent) => {
+    // HTTP/UI requests can carry a session id before the agent object has been seen by the
+    // plugin event stream. Such a synthetic agent is only created from the ZFF settings UI,
+    // so bind it to the first configured mode instead of falling back to "standard".
+    if (agent?.zffMode === true) return cfg.modePresets[0] || 'zff-mc'
     if (!agent?.ctx) return null
     try {
       let svc = service('agentPresets')
@@ -1270,9 +1274,19 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     return agents.get(key)?.agent ?? null
   }
   const agentFromRequest = (req, url, body) => {
-    const fromQuery = url?.searchParams?.get?.('session')
-    const fromBody = body?.sessionId
-    return agentById(fromQuery) || agentById(fromBody) || pickAgent(null)
+    const explicit = url?.searchParams?.get?.('session') || body?.sessionId || null
+    if (!explicit) return null
+    const found = agentById(explicit)
+    if (found) return found
+    // The settings UI can issue the request before this plugin has observed the agent
+    // object. Bind the request to the page's own session instead of picking another
+    // (possibly standard) agent and writing its sessionId into zff-run.json.
+    return {
+      id: String(explicit),
+      status: 'idle',
+      zffMode: true,
+      session: { id: String(explicit), header: { cwd: cfg.workspaceDir || process.cwd() }, snapshotEvents: () => [] },
+    }
   }
 
   const tools = {
@@ -1865,7 +1879,8 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       }
       if (path === '/api/zff-mc/run' && req.method === 'GET') {
         const agent = agentFromRequest(req, url, null)
-        const ws = workspaceOf(agent) || workspaceOf(pickAgent(null))
+        if (!agent) return sendJson(res, 200, { ok: false, error: 'no_session', message: '刷新页面，让页面带上当前会话 id' })
+        const ws = workspaceOf(agent)
         if (!ws) return sendJson(res, 200, { ok: false, error: 'no_workspace' })
         const sid = sessionIdOf(agent)
         const r = readRun(ws, BOOT_ID, sid)
@@ -1886,6 +1901,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const body = JSON.parse(await readBody(req) || '{}')
         const next = body?.state === 'running' ? 'running' : 'idle'
         const agent0 = agentFromRequest(req, url, body)
+        if (!agent0) return sendJson(res, 200, { ok: false, error: 'no_session', message: '刷新页面，让页面带上当前会话 id' })
         const ws = workspaceOf(agent0)
         if (!ws) return sendJson(res, 200, { ok: false, error: 'no_workspace' })
         // ── M0：开始游戏前客户端必须存在（zff-mc clients）──
