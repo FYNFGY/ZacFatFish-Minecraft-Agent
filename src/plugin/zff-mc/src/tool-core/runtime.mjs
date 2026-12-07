@@ -252,6 +252,11 @@ export function createToolRuntime (opts = {}) {
    */
   async function invoke (name, args = {}, extra = {}) {
     const t0 = Date.now()
+    const internal = extra.internal === true || args?.__internal === true
+    if (args && args.__internal !== undefined) {
+      args = { ...args }
+      delete args.__internal
+    }
     const entry = registry.get(name)
     if (!entry) {
       return { ok: false, error: { ok: false, error: 'unknown_tool', message: `unknown tool: ${name}` }, infoTxt: [], cleared: [], interrupt: null, ms: 0 }
@@ -263,7 +268,7 @@ export function createToolRuntime (opts = {}) {
         return { ok: false, error: { ok: false, error: vc.error, message: vc.message, version: vc }, infoTxt: [], cleared: [], interrupt: null, ms: 0 }
       }
     }
-    if (!extra.internal) usage.record(name)
+    if (!internal) usage.record(name)
     const begin = interrupts.beginCall(name)
     if (begin.interrupt && (name === 'job_status' || name === 'path_status') && args && args.jobId) {
       let jobTool = null
