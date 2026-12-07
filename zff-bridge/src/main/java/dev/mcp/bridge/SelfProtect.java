@@ -81,11 +81,22 @@ public final class SelfProtect {
         for (Jobs.Job active : jobs.active()) {
             if (active.tool.equals("escape")) return;
         }
-        jobs.cancelAll("creeper_no_shield");
+        // Do not cancel every job: craft/smelt/inventory jobs are stationary and must survive
+        // a creeper scare (they are not driving the escape controls).
+        cancelJobsExcept(jobs, "craft", "smelt", "inventory");
         // threshold 1 means: keep fleeing until no hostile (including this creeper) is within
         // 10 blocks. EscapeJob(5) used to stop immediately when only one creeper was present.
         jobs.create("escape", 120, new EscapeJob(1));
         EventPush.pushCombat("self-protect: creeper nearby, fleeing");
+    }
+
+    /** Cancel everything that could fight the escape/counterattack, preserving production jobs. */
+    private static void cancelJobsExcept(Jobs jobs, String... protectedTools) {
+        java.util.Set<String> keep = java.util.Set.of(protectedTools);
+        for (Jobs.Job active : jobs.active()) {
+            if (keep.contains(active.tool)) continue;
+            jobs.cancel(active.id);
+        }
     }
 
     /** Called from the client tick when health drops. */
@@ -115,7 +126,7 @@ public final class SelfProtect {
         }
         if (jobs != null) {
             lastTrigger = now;
-            jobs.cancelAll("self_protect");
+            cancelJobsExcept(jobs, "craft", "smelt", "inventory");
             jobs.create("kill_target_close", 120, new KillTargetCloseJob("", 16.0, source.getId()));
             EventPush.pushCombat("self-protect: counterattacking " + source.getName().getString());
         }
