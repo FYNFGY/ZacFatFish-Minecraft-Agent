@@ -10,6 +10,8 @@ public final class Errors {
     public static final String INTERNAL = "internal";
     // Round-3 reasons: always tell the caller *why* an action failed.
     public static final String OUT_OF_REACH = "out_of_reach";
+    /** The target is the block the player is standing on; move aside or use dig_shaft. */
+    public static final String INVALID_TARGET = "invalid_target";
     public static final String TOOL_BROKEN = "tool_broken";
     /** The held/available tool cannot produce drops for this block (e.g. stone pickaxe on diamond ore). */
     public static final String WRONG_TOOL = "wrong_tool";

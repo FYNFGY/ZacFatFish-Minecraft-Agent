@@ -35,6 +35,13 @@ for (const forbidden of ['stateSnapshot', 'scanSurface', 'reachability', 'entiti
   assert.ok(!text.includes(forbidden), `forbidden field leaked: ${forbidden}`)
 }
 
+const failedJob = buildCliView({
+  ok: true, tool: 'mine_block', jobId: 'j-failed', jobState: 'done',
+  raw: { jobId: 'j-failed', result: { state: 'failed', error: 'no_progress' } },
+})
+assert.equal(failedJob.ok, false)
+assert.equal(failedJob.state, 'failed')
+
 const error = buildCliView({ ok: false, tool: 'path_to', error: 'lava_risk', message: 'lava below' })
 assert.equal(error.ok, false)
 assert.equal(error.error, 'lava_risk')

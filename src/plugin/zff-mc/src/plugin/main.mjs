@@ -1355,17 +1355,18 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           const playerState = invocation.tool === 'get_state' ? result : await readState()
           return buildCliView({ ok: true, tool: invocation.tool, raw: result, playerState })
         }
+        const jobStateOf = (v) => v?.result?.state || v?.job?.state || v?.state
         const deadline = Date.now() + Math.max(1, Number(args?.timeoutSeconds) || 180) * 1000
         let last = result
         while (Date.now() < deadline) {
           await new Promise((r) => setTimeout(r, 300))
           try {
             last = await api.call('job_status', { jobId })
-            const state = last?.state || last?.job?.state || last?.result?.state
+            const state = jobStateOf(last)
             if (['done', 'failed', 'cancelled'].includes(state)) break
           } catch { /* keep polling */ }
         }
-        const jobState = last?.state || last?.job?.state || last?.result?.state || 'unknown'
+        const jobState = jobStateOf(last) || 'unknown'
         const playerState = await readState()
         return buildCliView({
           ok: jobState !== 'failed' && jobState !== 'cancelled',
