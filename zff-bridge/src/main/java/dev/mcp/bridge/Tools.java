@@ -587,7 +587,7 @@ private static Object walkTo(JsonObject args) {
         }
         int range = MathUtil.clamp(Json.i(args, "range", 0), 0, 64);
         int timeout = timeoutSeconds(requestedTimeout, 300);
-        Boolean allowBreak = args.has("allowBreak") ? Json.b(args, "allowBreak", false) : null;
+        Boolean allowBreak = args.has("allowBreak") ? Json.b(args, "allowBreak", false) : Boolean.TRUE;
         Boolean allowPlace = args.has("allowPlace") ? Json.b(args, "allowPlace", false) : null;
         boolean force = Json.b(args, "force", false);
         MovementSafety.requireSafe(Minecraft.getInstance().player, x, y, z, force);

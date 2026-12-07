@@ -75,6 +75,7 @@ public final class PathOpenJob implements Jobs.TickTask {
 
     @Override
     public void start(Jobs.Job job) {
+        CombatUtil.closeGui();
         job.metric("target", Json.intArray(x, y, z));
         job.metric("range", range);
         job.metric("doorsOpened", 0);
