@@ -74,18 +74,23 @@ const rootsOf = (raw, playerState) => {
     if (!v || typeof v !== 'object' || roots.includes(v)) return
     roots.push(v)
   }
-  push(playerState)
-  push(raw)
-  for (const v of [raw, playerState]) {
-    push(v?.result)
-    push(v?.value)
-    push(v?.job)
-    push(v?.state)
-    push(v?.snapshot)
-    push(v?.stateSnapshot)
+  const pushTree = (v) => {
+    if (!v || typeof v !== 'object') return
+    // The loop envelope's top-level player/state is often the observation snapshot taken
+    // BEFORE the call. The actual tool result is nested under result/value and is fresh.
     push(v?.result?.result)
     push(v?.result?.value)
+    push(v?.result)
+    push(v?.value)
+    push(v?.job?.result)
+    push(v?.job)
+    push(v?.state)
+    push(v)
+    push(v?.snapshot)
+    push(v?.stateSnapshot)
   }
+  pushTree(playerState)
+  pushTree(raw)
   return roots
 }
 
