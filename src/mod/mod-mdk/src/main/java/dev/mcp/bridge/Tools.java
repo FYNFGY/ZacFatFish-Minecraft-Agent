@@ -480,7 +480,7 @@ private static Object walkTo(JsonObject args) {
         float yaw = (float) Json.d(args, "yaw", Double.NaN);
         int maxBlocks = MathUtil.clamp(Json.i(args, "maxBlocks", 4000), 8, 20_000);
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 900), 1, 1200);
-        return BridgeRuntime.jobs.create("dig_shaft", timeout, new DigJob(level, m, yaw, maxBlocks));
+        return BridgeRuntime.jobs.create("dig_shaft", timeout, new DigJob(level, m, yaw, maxBlocks, Json.b(args, "force", false)));
     }
 
     /** Ph4 P2-1: straight solid-rock tunnel A -> B, 1 wide and 2 high, with torches and a walk back. */
@@ -498,7 +498,7 @@ private static Object walkTo(JsonObject args) {
         boolean returnTrip = Json.b(args, "returnTrip", true);
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 1800), 1, 3600);
         return BridgeRuntime.jobs.create("dig_tunnel", timeout,
-                new TunnelJob(from, to, maxBlocks, torches, returnTrip));
+                new TunnelJob(from, to, maxBlocks, torches, returnTrip, Json.b(args, "force", false)));
     }
 
     private static BlockPos posArg(JsonObject args, String key) {
@@ -518,7 +518,7 @@ private static Object walkTo(JsonObject args) {
         int maxBlocks = JsonUtilClamp(Json.i(args, "maxBlocks", 4000), 8, 20_000);
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 900), 1, 1200);
         return BridgeRuntime.jobs.create("branch_mine", timeout,
-                new BranchMineJob(corridorLength, spacing, branchLength, branches, yaw, left, maxBlocks));
+                new BranchMineJob(corridorLength, spacing, branchLength, branches, yaw, left, maxBlocks, Json.b(args, "force", false)));
     }
 
     private static int JsonUtilClamp(int value, int min, int max) {

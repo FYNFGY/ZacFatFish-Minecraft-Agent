@@ -12,6 +12,7 @@ import java.util.List;
 /** Mines a list of blocks with per-block verification and a hard stop on the first failure. */
 public final class MineExecutor implements Jobs.TickTask {
     private final List<BlockPos> targets;
+    private final boolean force;
     private final JsonArray results = new JsonArray();
     private final java.util.Map<String, Integer> minedById = new java.util.TreeMap<>();
     private int index;
@@ -22,7 +23,12 @@ public final class MineExecutor implements Jobs.TickTask {
     private double lastApproachDist = Double.MAX_VALUE;
 
     public MineExecutor(List<BlockPos> targets) {
+        this(targets, false);
+    }
+
+    public MineExecutor(List<BlockPos> targets, boolean force) {
         this.targets = targets;
+        this.force = force;
     }
 
     @Override
@@ -72,7 +78,7 @@ public final class MineExecutor implements Jobs.TickTask {
             }
             approachTicks = 0;
             lastApproachDist = Double.MAX_VALUE;
-            current = new BlockMiner(target);
+            current = new BlockMiner(target, true, force);
         }
         BlockMiner.Outcome outcome = current.tick(player, level);
         switch (outcome) {

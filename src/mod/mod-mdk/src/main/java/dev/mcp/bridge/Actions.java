@@ -37,8 +37,9 @@ public final class Actions {
             throw new Errors.BridgeException(Errors.INTERNAL, "no target positions");
         }
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 60), 1, 600);
+        boolean force = Json.b(args, "force", false);
         Minecraft mc = Minecraft.getInstance();
-        Jobs.Job job = BridgeRuntime.jobs.create("mine_block", timeout, new MineExecutor(targets));
+        Jobs.Job job = BridgeRuntime.jobs.create("mine_block", timeout, new MineExecutor(targets, force));
         return job;
     }
 
@@ -61,7 +62,7 @@ public final class Actions {
             throw new Errors.BridgeException(Errors.INTERNAL, "ops are required");
         }
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 300), 1, 600);
-        return BridgeRuntime.jobs.create("batch", timeout, new BatchJob(ops));
+        return BridgeRuntime.jobs.create("batch", timeout, new BatchJob(ops, Json.b(args, "force", false)));
     }
 
     /** Runs on the client thread. */
@@ -571,6 +572,7 @@ public final class Actions {
         // ISSUE-4: 从主背包临时换进快捷栏的槽位（-1 表示没换）。
         private int autoSwapFrom = -1;
         private int autoSwapHotbar = -1;
+        private int selectedBefore = -1;
 
         private PlaceTask(BlockPos target, String faceName, String itemId) {
             this.target = target;
@@ -663,6 +665,7 @@ public final class Actions {
                     slot = hotbar;
                     job.metric("autoSwap", true);
                 }
+                selectedBefore = player.getInventory().selected;
                 selectSlot(player, slot);
                 clicked = support;
                 direction = hitFace;
@@ -711,13 +714,19 @@ public final class Actions {
          * 返回 true 表示做过还原（且点击已发出）。
          */
         private boolean restoreHotbar(Jobs.Job job) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            int restoreSelection = selectedBefore;
+            selectedBefore = -1;
             if (autoSwapFrom < 0 || autoSwapHotbar < 0) {
+                if (player != null && restoreSelection >= 0) selectSlot(player, restoreSelection);
                 return false;
             }
-            LocalPlayer player = Minecraft.getInstance().player;
             boolean restored = player != null && InventoryActions.quickSwap(player, autoSwapFrom, autoSwapHotbar);
             autoSwapFrom = -1;
             autoSwapHotbar = -1;
+            // place_block temporarily selected the hotbar slot that held the block. Restore the
+            // player's deliberate selection (e.g. slot 6 pickaxe) instead of leaving them on slot 1.
+            if (player != null && restoreSelection >= 0) selectSlot(player, restoreSelection);
             job.metric("restored", restored);
             return restored;
         }
