@@ -1293,6 +1293,22 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const unquote = (s) => s.replace(/^['"]|['"]$/g, '')
         const verb = String(tokens[0] || '').toLowerCase()
         const ws = workspaceOf(exec?.agent) || cfg.workspaceDir || process.cwd()
+        // `cli` is the only game entry in this plugin, so the old guard's
+        // `if (n === 'cli') return true` bypassed requireRunSwitch. Gate it here:
+        // before the player presses ▶, only client-control/status commands are allowed.
+        const CLI_IDLE_ALLOWED = new Set([
+          'status', 'instances', 'serve', 'stop_client', 'connect', 'disconnect', 'tools', 'game', 'tasks',
+        ])
+        if (cfg.requireRunSwitch !== false && verb && !CLI_IDLE_ALLOWED.has(verb)) {
+          let runState = 'idle'
+          try { runState = runStateOf(exec?.agent).state } catch { /* treat as idle */ }
+          if (runState !== 'running') {
+            return buildCliView({
+              ok: false, tool: verb, error: 'not_started',
+              message: '玩家还没有点「开始游戏」（▶）。先点开始，再操作游戏。',
+            })
+          }
+        }
         if (verb === 'stop_client') {
           if (embeddedClient?.child) {
             try { embeddedClient.child.kill?.() } catch { /* ignore */ }

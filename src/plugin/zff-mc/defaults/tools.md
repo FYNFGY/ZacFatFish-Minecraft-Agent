@@ -16,6 +16,8 @@ cli {command:"chat_turn message=hello"}
 
 - `command` 必填；默认等 job 终态。返回结构固定为：
   `{ok,tool,player,inventory,infoTxt,jobId?,state?,error?,message?}`。
+- 玩家没点「开始游戏」时，游戏命令返回 `not_started`；只有 `status`/`instances`/
+  `serve`/`connect`/`disconnect`/`stop_client`/`tools`/`game`/`tasks` 等控制命令可用。
 - 不再返回地图、方块、实体、可达性、背包槽位或原始 tool 结果。
 - 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
 - 移动工具最大 `timeoutSeconds=60`。
