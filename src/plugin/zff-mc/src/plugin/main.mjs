@@ -1198,6 +1198,22 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const unquote = (s) => s.replace(/^['"]|['"]$/g, '')
         const verb = String(tokens[0] || '').toLowerCase()
         const ws = workspaceOf(exec?.agent) || cfg.workspaceDir || process.cwd()
+        if (verb === 'stop_client') {
+          if (embeddedClient?.child) {
+            try { embeddedClient.child.kill?.() } catch { /* ignore */ }
+            embeddedClient = null
+          }
+          return { ok: true, command, tool: verb, stopped: true }
+        }
+        if (verb === 'serve') {
+          try {
+            const started = await ensureClientApi(ws)
+            const status = await started.api.status()
+            return { ok: true, command, tool: verb, home: started.home, started: started.started, result: status }
+          } catch (e) {
+            return { ok: false, command, tool: verb, error: e?.code || 'cli_error', message: String(e?.message || e) }
+          }
+        }
         const { api } = await ensureClientApi(ws)
         // A few client-control verbs are not game tools; keep them so `>>> status` works.
         if (['status', 'instances', 'connect', 'disconnect', 'tools', 'observe', 'tasks', 'game'].includes(verb)) {

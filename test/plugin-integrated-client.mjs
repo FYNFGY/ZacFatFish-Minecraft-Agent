@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Plugin integration: zff_client starts the embedded standalone client and exposes its tools. */
+/** Plugin integration: CLI `serve` starts the embedded standalone client. */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -35,19 +35,18 @@ const plugin = createZffPlugin({
 })
 plugin.start()
 try {
-  const zffClient = registered.find((t) => t.name === 'zff_client')
-  assert.ok(zffClient, 'zff_client registered')
-  const served = await zffClient.execute({ action: 'serve' }, {})
+  const cli = registered.find((t) => t.name === 'cli')
+  assert.ok(cli, 'cli registered')
+  const served = await cli.execute({ command: 'serve' }, {})
   assert.equal(served.ok, true, JSON.stringify(served))
   assert.ok(served.home, 'serve returns home')
-  const status = await zffClient.execute({ action: 'status' }, {})
+  const status = await cli.execute({ command: 'status' }, {})
   assert.equal(status.ok, true, JSON.stringify(status))
-  assert.equal(status.tools?.game, 132)
-  assert.ok(status.client?.home, 'client home reported')
-  await zffClient.execute({ action: 'stop_client' }, {})
-  console.log('plugin integrated client OK: serve/status/stop_client')
+  assert.equal(status.result?.tools?.game, 132)
+  await cli.execute({ command: 'stop_client' }, {})
+  console.log('plugin integrated client OK: cli serve/status/stop_client')
 } finally {
-  try { await registered.find((t) => t.name === 'zff_client')?.execute({ action: 'stop_client' }, {}) } catch { /* ignore */ }
+  try { await registered.find((t) => t.name === 'cli')?.execute({ command: 'stop_client' }, {}) } catch { /* ignore */ }
   plugin.stop()
   fs.rmSync(tmp, { recursive: true, force: true })
 }
