@@ -39,16 +39,23 @@ public final class WalkToJob implements Jobs.TickTask {
     private int plantCooldown;
     private int cleared;
 
+    private final boolean force;
+
     public WalkToJob(double tx, double tz, double range, int maxTicks) {
-        this(tx, tz, range, maxTicks, true);
+        this(tx, tz, range, maxTicks, true, false);
     }
 
     public WalkToJob(double tx, double tz, double range, int maxTicks, boolean allowBreak) {
+        this(tx, tz, range, maxTicks, allowBreak, false);
+    }
+
+    public WalkToJob(double tx, double tz, double range, int maxTicks, boolean allowBreak, boolean force) {
         this.tx = tx;
         this.tz = tz;
         this.range = Math.max(0.5, range);
         this.maxTicks = MathUtil.clamp(maxTicks, 10, 1200);
         this.allowBreak = allowBreak;
+        this.force = force;
     }
 
     private boolean done;
@@ -131,6 +138,14 @@ public final class WalkToJob implements Jobs.TickTask {
         if (player == null || level == null) {
             job.fail(Errors.DISCONNECTED, "player left the world");
             return;
+        }
+        if (!force) {
+            MovementSafety.Risk risk = MovementSafety.checkAhead(player, tx - player.getX(), tz - player.getZ(), false);
+            if (risk != null) {
+                player.setDeltaMovement(0.0, player.getDeltaMovement().y, 0.0);
+                job.fail(risk.code, risk.message);
+                return;
+            }
         }
         // Finish a clearing break before moving on: the vanilla destroy progress is reset when the
         // aim moves away, so the plant must be broken in a short dedicated phase.

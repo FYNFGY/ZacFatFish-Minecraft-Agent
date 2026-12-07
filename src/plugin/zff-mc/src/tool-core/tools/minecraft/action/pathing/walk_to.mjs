@@ -7,5 +7,6 @@ reg('walk_to', '短距离直线行走：朝 (x,z) 移动、自动跳 1 格台阶
     maxTicks: z.number().int().min(10).max(1200).optional(),
     allowBreak: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(60).optional(),
+    force: z.boolean().optional(),
   }, async (a) => store.rpc('walk_to', a, a.timeoutSeconds || 60))
 }

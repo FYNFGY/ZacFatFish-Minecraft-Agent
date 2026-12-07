@@ -7,5 +7,6 @@ reg('path_to', '异步 Baritone 寻路到 (x,y,z)；range>0 时使用 GoalNear�
     allowBreak: z.boolean().optional(),
     allowPlace: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(60).optional(),
+    force: z.boolean().optional(),
   }, async (a) => store.rpc('path_to', a, a.timeoutSeconds || 60))
 }

@@ -919,11 +919,13 @@ function createServer(store, memory, ctx) {
     range: z.number().min(0.5).max(16).optional(),
     maxTicks: z.number().int().min(10).max(1200).optional(),
     allowBreak: z.boolean().optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(600).optional(),
   }, async (a) => store.rpc('walk_to', a, a.timeoutSeconds || 60));
   reg('tower', '跳起并在脚下放方块，连续搭高 blocks 格；执行前先检查 h+2 格竖直列。', {
     blocks: z.number().int().min(1).max(64).optional(),
     item: z.string().optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: t,
   }, async (a) => {
     const h = a.blocks == null ? 1 : a.blocks;
@@ -1024,6 +1026,7 @@ function createServer(store, memory, ctx) {
     jump: z.boolean().optional(),
     sprint: z.boolean().optional(),
     up: z.boolean().optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: t,
   }, async (a) => store.rpc('walk', a, 3));
 
@@ -1136,6 +1139,7 @@ function createServer(store, memory, ctx) {
     range: z.number().int().min(0).max(64).optional(),
     allowBreak: z.boolean().optional(),
     allowPlace: z.boolean().optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(600).optional(),
   }, async (a) => store.rpc('path_to', a, a.timeoutSeconds || 300));
 
@@ -1147,6 +1151,7 @@ function createServer(store, memory, ctx) {
   reg('path_open', '带开门寻路的 path_to：走到目标点的同时自动打开挡住路线的门/栅栏门/活板门（村庄农田场景）。', {
     x: coord, y: coord, z: coord,
     range: z.number().int().min(0).max(64).optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(600).optional(),
   }, async (a) => store.rpc('path_open', a, a.timeoutSeconds || 300));
 
@@ -1336,6 +1341,7 @@ function createServer(store, memory, ctx) {
   reg('boat_sail', '上船并驶向 (x,z)，到达 range 内自动下船。', {
     x: z.number(), z: z.number(),
     range: z.number().min(1).max(16).optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(600).optional(),
   }, async (a) => store.rpc('boat_sail', a, a.timeoutSeconds || 240));
 
@@ -1827,6 +1833,7 @@ function createServer(store, memory, ctx) {
     jump: z.boolean().optional(),
     sprint: z.boolean().optional(),
     up: z.boolean().optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: t,
   }, async (a) => store.rpc('walk_dir', a, 3));
 
@@ -1834,6 +1841,7 @@ function createServer(store, memory, ctx) {
     x: coord, y: coord, z: coord,
     range: z.number().int().min(0).max(64).optional(),
     openContainers: z.boolean().optional(),
+    force: z.boolean().optional(),
     timeoutSeconds: t,
   }, async (a) => store.rpc('path_open_ex', a, 3));
 

@@ -9,5 +9,6 @@ reg('walk_dir', '语义化移动（ISSUE-7）：direction=north/south/east/west�
     sprint: z.boolean().optional(),
     up: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(60).optional(),
+    force: z.boolean().optional(),
   }, async (a) => store.rpc('walk_dir', a, 3))
 }

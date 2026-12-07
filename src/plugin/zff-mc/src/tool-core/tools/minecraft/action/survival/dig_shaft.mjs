@@ -7,5 +7,6 @@ reg('dig_shaft', '安全向下挖：mode=stair（默认 45° 阶梯）或 shaft�
     yaw: z.number().optional(),
     maxBlocks: z.number().int().min(8).max(20000).optional(),
     timeoutSeconds: z.number().int().min(1).max(1200).optional(),
+    force: z.boolean().optional(),
   }, async (a) => store.rpc('dig_shaft', a, a.timeoutSeconds || 900))
 }

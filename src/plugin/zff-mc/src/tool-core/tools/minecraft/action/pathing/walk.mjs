@@ -8,5 +8,6 @@ reg('walk', '按世界朝向走一小段（真实客户端移动），可 jump �
     sprint: z.boolean().optional(),
     up: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(60).optional(),
+    force: z.boolean().optional(),
   }, async (a) => store.rpc('walk', a, 3))
 }

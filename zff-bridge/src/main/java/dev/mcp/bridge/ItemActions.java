@@ -240,7 +240,12 @@ public final class ItemActions {
         double z = Json.d(args, "z", Double.NaN);
         double range = Json.d(args, "range", 2.0);
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 240), 1, 600);
-        return BridgeRuntime.jobs.create("boat_sail", timeout, new SailTask(x, z, range));
+        boolean force = Json.b(args, "force", false);
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            MovementSafety.requireSafe(player, x, player.blockPosition().getY(), z, force);
+        }
+        return BridgeRuntime.jobs.create("boat_sail", timeout, new SailTask(x, z, range, force));
     }
 
     private static final class TrackTask implements Jobs.TickTask {
@@ -398,11 +403,17 @@ public final class ItemActions {
         private int state;
         private int ticks;
         private int stateTicks;
+        private final boolean force;
 
         private SailTask(double targetX, double targetZ, double range) {
+            this(targetX, targetZ, range, false);
+        }
+
+        private SailTask(double targetX, double targetZ, double range, boolean force) {
             this.targetX = targetX;
             this.targetZ = targetZ;
             this.range = range;
+            this.force = force;
         }
 
         @Override
@@ -418,6 +429,13 @@ public final class ItemActions {
             if (player == null || level == null) {
                 job.fail(Errors.DISCONNECTED, "player left the world");
                 return;
+            }
+            if (!force) {
+                MovementSafety.Risk risk = MovementSafety.checkAhead(player, targetX - player.getX(), targetZ - player.getZ(), false);
+                if (risk != null) {
+                    job.fail(risk.code, risk.message);
+                    return;
+                }
             }
             ticks++;
             if (ticks > 6000) {

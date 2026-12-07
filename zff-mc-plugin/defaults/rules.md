@@ -96,3 +96,8 @@
 4. 做完用什么工具验证结果？
 
 四项答不全就先补给或缩小目标；不要用一个长 job 赌运气。
+## 移动安全（岩浆/深坑）
+
+- `path_to`/`path_open`/`walk`/`walk_to`/`tower`/`boat_sail` 等移动前，Bridge 会检查目的地和下一格。
+- 目标/路径有岩浆返回 `lava_risk`；下方 >4 格无落脚点返回 `deep_drop_risk`，并打断移动。
+- 只有玩家明确要求时才加 `force:true` / `--force`；不要默认忽略。
