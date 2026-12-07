@@ -21,6 +21,7 @@ public final class MineExecutor implements Jobs.TickTask {
     private BlockMiner current;
     private int approachTicks;
     private double lastApproachDist = Double.MAX_VALUE;
+    private int selectedBefore = -1;
 
     public MineExecutor(List<BlockPos> targets) {
         this(targets, false);
@@ -44,6 +45,8 @@ public final class MineExecutor implements Jobs.TickTask {
             manager.cancelTool("walk_to");
         }
         BaritoneControl.cancel();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) selectedBefore = mc.player.getInventory().selected;
     }
 
     @Override
@@ -100,6 +103,7 @@ public final class MineExecutor implements Jobs.TickTask {
                 results.add(Mining.result(current.pos(), "failed", current.code(), current.ticks()));
                 job.metric("failed", failed);
                 job.metric("results", results);
+                restoreSelected();
                 job.fail(current.code(), current.detail());
             }
             case WORKING -> {
@@ -155,7 +159,21 @@ public final class MineExecutor implements Jobs.TickTask {
         return targets.isEmpty() ? 100 : (int) Math.round(100.0 * index / targets.size());
     }
 
+    private void restoreSelected() {
+        if (selectedBefore < 0) return;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) Actions.selectSlot(player, selectedBefore);
+        selectedBefore = -1;
+    }
+
+    @Override
+    public void cancel(Jobs.Job job) {
+        restoreSelected();
+        BaritoneControl.cancel();
+    }
+
     private void finish(Jobs.Job job) {
+        restoreSelected();
         JsonObject r = new JsonObject();
         r.addProperty("blocksMined", mined);
         r.addProperty("total", targets.size());
