@@ -1,5 +1,42 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 16 轮（收尾）
+
+### 最终验证
+
+- 快速套件：`39/39 suites passed`。
+- `release/ZFF Bridge.jar` 与 PCL 实际安装 jar 的 SHA256 完全一致：
+
+```text
+04E65BC3349333244DC58F53DB0A4C300F2971B4CEB78FE3B5A93BEACD79EFF7
+```
+
+- `main` / `cli` / `tools` / `mcp` 四个分支均已提交并推送，工作树干净。
+
+### 16 轮结果汇总
+
+已修复并至少一次真机验证：
+
+1. 残镐 / `tool_low` / `--force`：1 耐久镐、徒手石头均可 force 完成。
+2. 快捷栏选择：`mine_block`、`place_block`、`dig_shaft` 结束恢复原槽。
+3. `inventory_swap`：主背包槽 6 / 10 映射到正确菜单槽。
+4. 容器：crafting table `container_open/move/close`，`verified=true`。
+5. GUI 打开时 `walk`：自动关 GUI 并完成。
+6. `path_to` 卡墙：自动清障，`cleared=1`、`done`。
+7. `walk_to` 卡墙：暂停 watchdog 后清障，`cleared=1`、`done`。
+8. `dig_shaft mode=up`：斜面 120 秒完成，块数/步数正常。
+9. `branch_mine`：完整地面主巷 + 1 支巷完成。
+10. `delete_item`：`run=0` 最少跑 3 格，掉落确认删除。
+11. 工具统计：观察/任务轮询 internal 调用不再计数。
+12. `place_block`：合法目标（离开玩家碰撞箱）通过。
+
+### 仍属已知边界（不阻塞本目标）
+
+- `dig_shaft up` 在斜面可能很慢，45 秒超时会被误判；需给足 timeout。
+- `place_block` 不能把方块放到与玩家碰撞箱重叠的位置。
+- furnace 实机未找到容器，只有 crafting table 实机。
+- 具体地形/怪物仍可能让任务失败，属于环境边界。
+
 ## 第 15 轮
 
 ### `walk_to` 真正的“空气目标 + 中间墙”通过
