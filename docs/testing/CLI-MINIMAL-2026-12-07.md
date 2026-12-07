@@ -16,7 +16,7 @@ surfaceScan / areaScan
 
 ## 新返回结构
 
-`cli` 现在固定只返回：
+`cli` 现在返回：
 
 ```json
 {
@@ -25,20 +25,21 @@ surfaceScan / areaScan
   "jobId": "j-...",
   "state": "done",
   "player": { "x": 338, "y": 73.5, "z": -23.1, "health": 20, "food": 20 },
-  "inventory": { "usedSlots": 4, "freeSlots": 32, "totalSlots": 36, "full": false, "fullness": 0.11 },
-  "infoTxt": ["..."]
+  "inventory": { "usedSlots": 4, "freeSlots": 32, "totalSlots": 36, "full": false, "fullness": 0.11, "items": [{"id":"minecraft:oak_wood","count":7}] },
+  "infoTxt": ["..."],
+  "result": { "blocksMined": 1, "target": [356,73,-63] }
 }
 ```
 
 规则：
 
-- **不再返回** `stateSnapshot`、`scanSurface`、`reachability`、`entities`、
-  `surfaceScan`、`areaScan`、`inventoryDetail`、`world` 或原始 `result`。
-- 动作 job 只保留 `jobId/state`；失败保留 `error/message`。
-- 每次动作后重新读一次 `get_state` 并只投影 `player`，避免 `collect_item/loot_chest`
-  的旧快照滞后一步。
-- `wait=false` 仍只返回 job 摘要，不返回原始 result。
-- 背包只给占用程度：`usedSlots/freeSlots/full/fullness`，不返回槽位/物品明细。
+- 剥掉**自动环境快照**：`stateSnapshot`、自动 `scanSurface/reachability/entities`、
+  `surfaceScan/areaScan`、`inventoryDetail`、`world`。
+- **保留动作自己的紧凑 `result`**：方块、物品、扫描、合成、job metrics/error。
+- 动作 job 保留 `jobId/state/error/message`；失败原因不再被静默。
+- 每次动作后重新读一次 `get_state` 并只投影 `player`/`inventory`，避免旧快照滞后。
+- `wait=false` 仍返回 job 摘要和紧凑 result。
+- 背包返回占用程度 + 物品 id/count 摘要（最多 36 项）。
 - `infoTxt` 最多 8 条，每条最多 160 字符。
 
 实现：
@@ -59,7 +60,7 @@ surfaceScan / areaScan
 
 ```text
 node test/cli-view.mjs
-CLI view OK: player/inventory/infoTxt only, <2 KB
+CLI view OK: player/inventory/items/infoTxt/result, large snapshots stripped
 ```
 
 测试构造了 5000 方块 surface、225 格 reachability、100 实体、36 槽 inventoryDetail，

@@ -1292,7 +1292,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   const tools = {
     cli: makeTool({
       name: 'cli',
-      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。返回**只有** player / inventory 满度 / infoTxt / job 状态；不返回地图、方块、实体、可达性或原始 tool 结果。默认等待 job 终态。',
+      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。返回 player / inventory（含物品 id）/ infoTxt / job 状态 / 动作的紧凑 result；剥掉 stateSnapshot、scanSurface、reachability、entities 等自动大字段。默认等待 job 终态。',
       parameters: {
         command: { type: 'string', required: true },
         wait: { type: 'boolean', required: false },
@@ -1383,7 +1383,10 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const jobId = result?.jobId || result?.result?.value?.jobId || result?.result?.jobId
         if (!wait || !jobId) {
           const playerState = invocation.tool === 'get_state' ? result : await readState()
-          return buildCliView({ ok: true, tool: invocation.tool, raw: result, playerState })
+          return buildCliView({
+            ok: true, tool: invocation.tool, raw: result, playerState,
+            freshPlayerOnly: invocation.tool !== 'get_state',
+          })
         }
         const jobStateOf = (v) => v?.result?.state || v?.job?.state || v?.state
         const deadline = Date.now() + Math.max(1, Number(args?.timeoutSeconds) || 180) * 1000
@@ -1401,6 +1404,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         return buildCliView({
           ok: jobState !== 'failed' && jobState !== 'cancelled',
           tool: invocation.tool, jobId, jobState, raw: last, playerState,
+          freshPlayerOnly: true,
         })
       },
     }),

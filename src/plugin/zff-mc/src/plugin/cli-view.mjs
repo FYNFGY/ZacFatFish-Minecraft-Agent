@@ -16,10 +16,56 @@ const PLAYER_FIELDS = [
 const INFO_MAX = 8
 const INFO_CHARS = 160
 const MESSAGE_CHARS = 300
+const RESULT_CHARS = 600
+const RESULT_ITEMS = 120
+const RESULT_SKIP = new Set([
+  'stateSnapshot', 'scanSurface', 'surfaceScan', 'areaScan', 'reachability',
+  'layerFoot', 'world', 'inventoryDetail', 'player', 'infoTxt', 'cleared',
+  'interrupt', 'bridge', 'screen',
+])
 
 const number = (v) => {
   const n = Number(v)
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null
+}
+
+const compactValue = (v, depth = 0) => {
+  if (v === null || v === undefined) return v
+  if (typeof v === 'number' || typeof v === 'boolean') return v
+  if (typeof v === 'string') return v.length > RESULT_CHARS ? v.slice(0, RESULT_CHARS) + '…' : v
+  if (depth > 4) return undefined
+  if (Array.isArray(v)) {
+    return v.slice(0, RESULT_ITEMS).map((x) => compactValue(x, depth + 1))
+  }
+  if (typeof v === 'object') {
+    const out = {}
+    for (const [k, val] of Object.entries(v)) {
+      if (RESULT_SKIP.has(k)) continue
+      const c = compactValue(val, depth + 1)
+      if (c !== undefined) out[k] = c
+    }
+    return out
+  }
+  return undefined
+}
+
+const compactResult = (raw) => {
+  if (!raw || typeof raw !== 'object') return null
+  const candidates = [
+    raw?.result, raw?.result?.result, raw?.result?.value,
+    raw?.value, raw?.job?.result, raw,
+  ]
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== 'object') continue
+    const cleaned = compactValue(candidate)
+    if (!cleaned || typeof cleaned !== 'object') continue
+    const useful = Object.keys(cleaned).filter((k) => !['ok', 'jobId', 'tool', 'state'].includes(k))
+    if (!useful.length) continue
+    // Avoid returning the same player/world object as a duplicate result.
+    if (cleaned.player && useful.length === 1) continue
+    return cleaned
+  }
+  return null
 }
 
 const rootsOf = (raw, playerState) => {
@@ -81,12 +127,18 @@ const compactInventory = (inv) => {
   if (used === null) used = 0
   if (free === null) free = Math.max(0, total - used)
   const full = inv.inventoryFull === true || (total > 0 && used >= total)
+  const source = Array.isArray(inv.items) ? inv.items : (Array.isArray(inv.slots) ? inv.slots : [])
+  const items = source
+    .filter((s) => s && s.id && s.id !== 'minecraft:air' && Number(s.count) > 0)
+    .slice(0, 36)
+    .map((s) => ({ id: String(s.id), count: Number(s.count) }))
   return {
     usedSlots: used,
     freeSlots: free,
     totalSlots: total,
     full,
     fullness: total > 0 ? Math.round((used / total) * 100) / 100 : 0,
+    items,
   }
 }
 
@@ -128,14 +180,18 @@ const compactInstance = (i) => {
  * @param {string|null} [o.jobState]
  * @param {string|null} [o.error]
  * @param {string|null} [o.message]
- * @param {object|null} [o.raw] raw tool/job result; never returned
+ * @param {object|null} [o.raw] raw tool/job result; never returned directly
  * @param {object|null} [o.playerState] extra get_state result
  * @param {object|null} [o.connection] status/instances metadata
+ * @param {boolean} [o.freshPlayerOnly] use only playerState, never the action's old player
  */
 export function buildCliView (o = {}) {
   const roots = rootsOf(o.raw, o.playerState)
-  const player = compactPlayer(firstPlayer(roots))
-  const inventory = compactInventory(firstInventory(roots, firstPlayer(roots)))
+  const playerRoots = o.freshPlayerOnly ? rootsOf(null, o.playerState) : roots
+  const rawPlayer = firstPlayer(playerRoots)
+  const player = compactPlayer(rawPlayer)
+  const inventory = compactInventory(firstInventory(playerRoots, rawPlayer))
+  const result = compactResult(o.raw)
   const state = (o.jobId && (o.raw?.result?.state || o.raw?.job?.state)) || o.jobState || null
   const view = {
     ok: o.ok === true && !['failed', 'cancelled'].includes(String(state || '')),
@@ -146,6 +202,7 @@ export function buildCliView (o = {}) {
   }
   if (o.jobId) view.jobId = String(o.jobId)
   if (state) view.state = String(state)
+  if (result) view.result = result
   if (o.error) view.error = String(o.error)
   if (o.message) view.message = String(o.message).slice(0, MESSAGE_CHARS)
   if (o.connection && typeof o.connection === 'object') {

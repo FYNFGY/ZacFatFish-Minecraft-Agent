@@ -31,16 +31,42 @@ assert.equal(view.inventory.fullness, 0.11)
 assert.deepEqual(view.infoTxt, ['low health', 'inventory full'])
 assert.equal(view.jobId, 'j-1-abc')
 assert.equal(view.state, 'done')
-for (const forbidden of ['stateSnapshot', 'scanSurface', 'reachability', 'entities', 'inventoryDetail', 'result']) {
+for (const forbidden of ['stateSnapshot', 'scanSurface', 'reachability', 'inventoryDetail']) {
   assert.ok(!text.includes(forbidden), `forbidden field leaked: ${forbidden}`)
 }
+assert.equal(view.result ?? null, null)
 
 const failedJob = buildCliView({
   ok: true, tool: 'mine_block', jobId: 'j-failed', jobState: 'done',
-  raw: { jobId: 'j-failed', result: { state: 'failed', error: 'no_progress' } },
+  raw: { jobId: 'j-failed', result: { state: 'failed', error: 'no_progress', message: 'no progress after 36 ticks', metrics: { blocksMined: 0 } } },
 })
 assert.equal(failedJob.ok, false)
 assert.equal(failedJob.state, 'failed')
+assert.equal(failedJob.result.error, 'no_progress')
+assert.equal(failedJob.result.metrics.blocksMined, 0)
+
+const crafted = buildCliView({
+  ok: false, tool: 'craft', jobId: 'j-craft', jobState: 'failed',
+  raw: {
+    result: {
+      state: 'failed', error: 'unsupported', message: 'this recipe needs a crafting table',
+      metrics: { recipe: 0, made: 0 }, result: { recipe: 'diamond_pickaxe', made: 0 },
+    },
+  },
+})
+assert.equal(crafted.result.error, 'unsupported')
+assert.equal(crafted.result.metrics.made, 0)
+assert.match(crafted.result.message, /crafting table/)
+
+const fresh = buildCliView({
+  ok: true, tool: 'walk_to', jobId: 'j-move', jobState: 'done',
+  raw: { player: { x: 1, y: 2, z: 3 }, result: { state: 'done' } },
+  playerState: { player: { x: 9, y: 8, z: 7, health: 20 } },
+  freshPlayerOnly: true,
+})
+assert.equal(fresh.player.x, 9)
+assert.equal(fresh.player.y, 8)
+assert.equal(fresh.state, 'done')
 
 const error = buildCliView({ ok: false, tool: 'path_to', error: 'lava_risk', message: 'lava below' })
 assert.equal(error.ok, false)
@@ -49,4 +75,4 @@ assert.equal(error.player, null)
 assert.equal(error.inventory, null)
 assert.ok(JSON.stringify(error).length < 512)
 
-console.log('CLI view OK: player/inventory/infoTxt only, <2 KB')
+console.log('CLI view OK: player/inventory/items/infoTxt/result, large snapshots stripped')

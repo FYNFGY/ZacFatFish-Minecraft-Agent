@@ -14,26 +14,27 @@ cli {command:"path_to 12 64 -3 --force"}          # 明确忽略岩浆/深坑提
 cli {command:"chat_turn message=hello"}
 ```
 
-- `command` 必填；默认等 job 终态。返回结构固定为：
-  `{ok,tool,player,inventory,infoTxt,jobId?,state?,error?,message?}`。
+- `command` 必填；默认等 job 终态。返回结构：
+  `{ok,tool,player,inventory,infoTxt,jobId?,state?,error?,message?,result?}`。
 - 玩家没点「开始游戏」时，游戏命令返回 `not_started`；只有 `status`/`instances`/
   `serve`/`connect`/`disconnect`/`stop_client`/`tools`/`game`/`tasks` 等控制命令可用。
-- 不再返回地图、方块、实体、可达性、背包槽位或原始 tool 结果。
+- 动作自身的 `result` 会保留（方块、物品、扫描、合成、job metrics）；只有自动环境快照被裁掉。
 - 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
 - 移动工具最大 `timeoutSeconds=60`。
 - 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
 
 ## 返回字段
 
-每个 `cli` 响应只有：
+每个 `cli` 响应包含：
 
 - `player`：health/food/air/坐标/维度/alive 等最小状态
-- `inventory`：`usedSlots/freeSlots/totalSlots/full/fullness`
+- `inventory`：`usedSlots/freeSlots/full/fullness/items`（物品 id + count）
 - `infoTxt`：Bridge 的紧急提示，最多 8 条
+- `result`：动作/扫描/合成/方块的紧凑结果
 - job 命令额外有 `jobId/state`；错误额外有 `error/message`
 
-`stateSnapshot`、`scanSurface`、`reachability`、`entities`、`surfaceScan`、`areaScan`、
-`inventoryDetail` 等大字段一律不返回。不要为了看地形反复调用 `scan_*`；用玩家坐标和记忆推进。
+只剥掉 `stateSnapshot`、自动 `scanSurface/reachability/entities`、`world`、`inventoryDetail`
+这些**自动环境快照**；显式调用 `block_query`/`scan_*`/`inventory_slots`/`craft` 的结果仍会保留。
 
 ## 移动/拾取
 
