@@ -503,6 +503,149 @@ async function cmdTool (argv) {
   throw new CliError('unknown_command', 'usage: zff-mc tool <list|schema|call>', EXIT.ARGS)
 }
 
+function toolJobId (value) {
+  if (!value || typeof value !== 'object') return null
+  return value.jobId || value.job?.jobId || value.value?.jobId || null
+}
+
+async function toolValue (rt, name, args) {
+  const r = await rt.invoke(name, args, {})
+  if (!r.ok) {
+    throw new CliError(r.error?.error || 'tool_failed', r.error?.message || `${name} failed`, EXIT.TOOL, {
+      tool: name,
+      detail: r.error || null,
+    })
+  }
+  return r.value
+}
+
+async function waitToolJob (rt, jobId, timeoutMs) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    const v = await toolValue(rt, 'job_status', { jobId })
+    if (v && ['done', 'failed', 'cancelled'].includes(v.state)) return v
+    await sleep(750)
+  }
+  throw new CliError('timeout', `job ${jobId} did not finish within ${Math.round(timeoutMs / 1000)}s`, EXIT.TIMEOUT, { jobId })
+}
+
+/**
+ * zff-mc surface-route [--execute] [--radius 64] [--timeout 180]
+ *
+ * Finds a reachable grass/air surface, then optionally walks there. Dry-run by
+ * default. The same sequence is exposed in .zff/scripts/surface-route.transaction.js
+ * for run_script.
+ */
+async function cmdSurfaceRoute (argv) {
+  const t0 = Date.now()
+  const common = parseCommon(argv)
+  const execute = hasFlag(argv, '--execute')
+  const radius = Math.max(1, Math.min(64, Number(takeOption(argv, '--radius', { defaultValue: 64 })) || 64))
+  const pathTimeoutSec = Math.max(10, Math.min(600, Number(takeOption(argv, '--timeout', { defaultValue: 180 })) || 180))
+  const { client, instance } = await resolveClient(common, argv)
+  const rt = makeRuntime(common, client)
+  await rt.init()
+
+  const sequence = []
+  const state = await toolValue(rt, 'get_state', {})
+  const p = state?.player
+  if (!p) throw new CliError('not_loaded', 'player state unavailable', EXIT.CONNECTION)
+  sequence.push({ step: 'get_state', player: { x: p.x, y: p.y, z: p.z } })
+
+  const feet = [p.blockX, p.blockY, p.blockZ]
+  const near = await toolValue(rt, 'block_query', {
+    positions: [[feet[0], feet[1], feet[2]], [feet[0], feet[1] + 1, feet[2]]],
+  })
+  const sky = Math.max(0, ...((near?.blocks) || []).map((b) => Number(b.skyLight) || 0))
+  if (sky > 0 && p.onGround) {
+    out({
+      ok: true, result: 'already_surface', sequence,
+      meta: metaOf(instance, t0, { workspace: common.workspace, tool: 'surface-route' }),
+    })
+    return EXIT.OK
+  }
+
+  const scan = await toolValue(rt, 'scan_area', {
+    center: feet, radius, shape: 'cube', filter: 'grass_block',
+    includeAir: false, maxBlocks: 200,
+  })
+  const grass = (scan?.blocks || [])
+    .map((b) => ({ pos: Array.isArray(b.pos) ? b.pos : b.value, id: b.id }))
+    .filter((b) => b.pos && b.pos.length >= 3 && b.id === 'minecraft:grass_block')
+  sequence.push({ step: 'scan_surface', radius, candidates: grass.length })
+
+  const valid = []
+  for (let i = 0; i < grass.length; i += 32) {
+    const batch = grass.slice(i, i + 32)
+    const q = await toolValue(rt, 'block_query', {
+      positions: batch.map((g) => [g.pos[0], g.pos[1] + 1, g.pos[2]]),
+    })
+    const byKey = new Map(((q?.blocks) || []).map((b) => {
+      const bp = Array.isArray(b.pos) ? b.pos : b.value
+      return [bp ? bp.join(',') : '', b]
+    }))
+    for (const g of batch) {
+      const [x, y, z] = g.pos
+      const above = byKey.get([x, y + 1, z].join(','))
+      if (!above || above.id !== 'minecraft:air') continue
+      if ((Number(above.skyLight) || 0) <= 0) continue
+      valid.push({ x, y, z, standY: y + 1, skyLight: above.skyLight })
+    }
+  }
+  valid.sort((a, b) => {
+    const da = (a.x - p.x) ** 2 + (a.standY - p.y) ** 2 + (a.z - p.z) ** 2
+    const db = (b.x - p.x) ** 2 + (b.standY - p.y) ** 2 + (b.z - p.z) ** 2
+    return da - db
+  })
+  if (!valid.length) {
+    out({
+      ok: false, error: 'no_open_air_surface',
+      message: `no grass block with open sky and air above within ${radius} blocks`,
+      sequence,
+      meta: metaOf(instance, t0, { workspace: common.workspace, tool: 'surface-route' }),
+    })
+    return EXIT.TOOL
+  }
+  const target = valid[0]
+  sequence.push({ step: 'select_target', target, alternatives: valid.slice(0, 5) })
+  if (!execute) {
+    out({
+      ok: true, dryRun: true, target, sequence,
+      meta: metaOf(instance, t0, { workspace: common.workspace, tool: 'surface-route' }),
+    })
+    return EXIT.OK
+  }
+
+  const base = {
+    x: target.x, y: target.standY, z: target.z,
+    range: 1, allowBreak: true, allowPlace: true, timeoutSeconds: pathTimeoutSec,
+  }
+  let jobId = toolJobId(await toolValue(rt, 'path_to', base))
+  if (!jobId) throw new CliError('tool_failed', 'path_to returned no job', EXIT.TOOL)
+  sequence.push({ step: 'path_to', jobId, force: false })
+  let result = await waitToolJob(rt, jobId, pathTimeoutSec * 1000 + 10_000)
+  sequence.push({ step: 'path_to_result', state: result.state, error: result.error || null, metrics: result.metrics || null })
+
+  if (result.state !== 'done') {
+    jobId = toolJobId(await toolValue(rt, 'path_to', {
+      ...base, force: true, timeoutSeconds: Math.min(pathTimeoutSec, 120),
+    }))
+    if (!jobId) throw new CliError('tool_failed', 'force path_to returned no job', EXIT.TOOL)
+    sequence.push({ step: 'path_to_retry_force', jobId, force: true })
+    result = await waitToolJob(rt, jobId, pathTimeoutSec * 1000 + 10_000)
+    sequence.push({ step: 'path_to_retry_result', state: result.state, error: result.error || null, metrics: result.metrics || null })
+  }
+  const end = await toolValue(rt, 'get_state', {})
+  sequence.push({ step: 'verify', player: end?.player || null })
+  out({
+    ok: result.state === 'done',
+    ...(result.state === 'done' ? {} : { error: result.error || 'surface_route_failed', message: result.message || null }),
+    sequence,
+    meta: metaOf(instance, t0, { workspace: common.workspace, tool: 'surface-route' }),
+  })
+  return result.state === 'done' ? EXIT.OK : EXIT.TOOL
+}
+
 async function cmdWatch (argv) {
   const interval = Math.max(0.2, Number(takeOption(argv, '--interval', { defaultValue: 1 })) || 1)
   const common = parseCommon(argv)
@@ -528,6 +671,7 @@ function usage () {
     '  tool list [--json] [--full] [--manifest]',
     '  tool schema <name> [--json]',
     "  tool call <name> --args '<json>' | --args-file <path> [--timeout 30] [--instance ID]",
+    '  surface-route [--execute] [--radius 64] [--timeout 180]',
     '  manual [--digest] [--section <name>] [--json]',
     '  version [--json]',
     '  watch --tool <name> [--args <json>] [--interval 1]',
@@ -548,6 +692,9 @@ async function main () {
     case 'map-status': return await cmdMapStatus(argv)
       case 'clients': return await cmdClients(argv)
       case 'tool': return await cmdTool(argv)
+      case 'surface-route':
+      case 'surface_route':
+      case 'surface': return await cmdSurfaceRoute(argv)
       case 'manual': return await cmdManual(argv)
       case 'version': return await cmdVersion(argv)
       case 'watch': return await cmdWatch(argv)

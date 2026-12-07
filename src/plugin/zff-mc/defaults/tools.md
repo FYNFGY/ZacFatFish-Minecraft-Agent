@@ -1,55 +1,79 @@
-# 工具使用规则（默认 Part A）
+# CLI 工具使用规则
 
-> 本文件只保留**边界与入口**；具体工具参数/错误处理/schema 不在 Part A 重复。
-> 唯一工具手册：根目录 `AI PLAYER MANUEL.md`（插件内同文件）。
+> 插件只暴露一个游戏入口：`cli`。参数是一条 Python 风格命令字符串，命令名沿用 tools 命名。
+> `>>>` 只是交互提示符；工具调用写成 `cli {command:"..."}`，不要调用 `zff_client`、原生游戏工具或 MCP 游戏工具。
 
-## 唯一入口
-
-1. 会话开始：加载一次手册（L1），记录版本/hash。
-2. 续跑/唤醒：只注入版本 + 短摘要（L2），不要重读全文。
-3. 需要细节：按章节查询（L3）：
+## 入口
 
 ```text
-zff-mc manual --digest
-zff-mc manual --section inventory|cli|create|schematic|xaero|errors
-zff-mc tool schema <name>
+cli {command:"get_state"}
+cli {command:"collect_item minecraft:oak_log radius=8"}
+cli {command:"mine_block x=12 y=64 z=-3"}
+cli {command:"path_to 12 64 -3 --timeout 30"}
+cli {command:"path_to 12 64 -3 --force"}          # 明确忽略岩浆/深坑提醒
+cli {command:"chat_turn message=hello"}
 ```
 
-## 安全边界（始终高于手册细节）
+- `command` 必填；默认等 job 终态。返回结构：
+  `{ok,tool,player,inventory,infoTxt,jobId?,state?,error?,message?,result?}`。
+- 玩家没点「开始游戏」时，游戏命令返回 `not_started`；只有 `status`/`instances`/
+  `serve`/`connect`/`disconnect`/`stop_client`/`tools`/`game`/`tasks` 等控制命令可用。
+- 动作自身的 `result` 会保留（方块、物品、扫描、合成、job metrics）；只有自动环境快照被裁掉。
+- 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
+- 移动工具最大 `timeoutSeconds=60`。
+- 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
+- 回地表/找地表：`cli {command:"surface-route"}` 默认只扫描并返回计划；确认后加 `--execute` 才移动。它复用内置事务脚本的算法（找开阔草地 → path_to → 必要时 force 重试）。
 
-- 没有命令权限：不调用 `/give` `/tp` `/gamemode` 等，不请求他人代执行。
-- 不操作其他玩家的客户端实例；不替玩家按键。
-- 破坏性动作（拆建筑、倒水/岩浆、清箱子）先询问。
-- 不拿玩家箱子里的东西，除非玩家明确说“随便用”。
-- 窒息/坠落/卡住先保命，再汇报。
-- 截图/图像判断交给 SR 或按手册指定流程，不自己臆测。
+## `--force` 的挖掘语义
 
-## 满包/预检
+`mine_block` / `batch` / `dig_shaft` / `dig_tunnel` / `branch_mine` 支持 `--force`：
 
-- 长动作前先读背包/容量；满包或目标不存在时立即停，不要走到目标才失败。
-- `collect_item` 只捡指定 id；`craft`/`fish`/`loot_chest`/`trade_select`/`container_move`
-  在入口做容量预检；失败不消耗/不移动。
+- 允许使用只剩 1 次耐久的镐子（否则 `tool_low`）。
+- 允许用徒手/错误工具挖任何方块（否则 `wrong_tool`）。
+- 用于你明确决定接受工具损耗/无掉落的场景；不要默认加。
 
-## 失败与恢复
+## 返回字段
 
-- job 必须轮询到 `done/failed/cancelled`；失败换方案（走近/换路/换工具）最多三次。
-- 工具错误先看 `error/reason/message`，不要盲目重试；未知工具名不要猜。
-- 结构/坐标/配方不硬编码；用 `recipe_lookup`、`block_query`、`query_entities` 等确认。
+每个 `cli` 响应包含：
 
-## 最小返回
+- `player`：health/food/air/坐标/维度/alive 等最小状态
+- `inventory`：`usedSlots/freeSlots/full/fullness/items`（物品 id + count）
+- `infoTxt`：Bridge 的紧急提示，最多 8 条
+- `result`：动作/扫描/合成/方块的紧凑结果
+- job 命令额外有 `jobId/state`；错误额外有 `error/message`
+- `inventory_swap.fromSlot` 是背包槽 0..35（0..8 快捷栏，9..35 主背包），不是容器菜单槽；`hotbarSlot` 是 0..8。
 
-原生 `mcp__mc__*` 工具现在和 CLI 一样只返回：
+只剥掉 `stateSnapshot`、自动 `scanSurface/reachability/entities`、`world`、`inventoryDetail`
+这些**自动环境快照**；显式调用 `block_query`/`scan_*`/`inventory_slots`/`craft` 的结果仍会保留。
 
-- `player`：位置/血量/食物/air/alive/dimension
-- `inventory`：`usedSlots/freeSlots/full/fullness`
-- `infoTxt`
-- job 工具额外有 `jobId/state`
+## 移动/拾取
 
-不再返回 `stateSnapshot`、`scanSurface`、`reachability`、`entities`、原始结果或槽位明细。
-不要为了看地形反复调用扫描工具。
+- 3 秒没有显著位移，Bridge 会 `no_progress` 并停止；看到后停、探测、换路线，不要硬顶。
+- 一次只提交一个移动目标，等 `done/failed/cancelled` 再提交下一个。
+- `path_to` 默认允许 Baritone 破障（`allowBreak` 默认 true）；不想破坏地形时显式 `allowBreak=false`。
+- `walk_to` 只处理短距离直线/台阶；被工作台等实体方块挡住时改用 `path_to`，不要原地跳。
+- `--force` 只用于玩家明确要求/已确认安全的场景；默认不要用。
 
-## Tools 模式
+## 岩浆/深坑保护
 
-- 游戏工具由插件在 DSH 进程内注册，名字是 `mcp__mc__*`；不需要 MCP server、57610 端口或独立 CLI 进程。
-- 工具调用直接走进程内 tool-core → Bridge；看到 `mcp__mc__` 前缀不要再去找 MCP 配置。
-- CLI 仍可用 `zff-mc tool call ...` 做调试，但不是 Agent 的调用路径。
+所有移动命令（`path_to`、`path_open`、`walk`、`walk_to`、`tower`、`boat_sail` 等）在 Bridge 层检查目的地/下一格：
+
+- 岩浆：返回 `lava_risk`，不创建/立即打断 job。
+- 深坑（>4 格落差）：返回 `deep_drop_risk`。
+- 玩家明确要求忽略时，命令加 `--force`；结果会带对应标记。
+
+## 下矿/远征前置
+
+下矿前看 `player`、`inventory.fullness` 和 `infoTxt`：
+
+- 主镐耐久无法从 CLI 读取时，不接长挖矿；只做短任务，直到 `infoTxt` 或玩家确认安全。
+- 食物看 `player.food/saturation`；背包看 `inventory.fullness`，接近 1 先回地面。
+- 出现低耐久/低食物/背包满提示就立刻回地面，不原样重试。
+
+## 失败与边界
+
+- 先看 `error/code/message`，不要原参数连续重试。
+- 破坏性动作先问玩家；玩家说停就停。
+- 未知命令先 `cli {command:"tools"}`，不要猜。
+- `wait` 是唯一允许阻塞的客户端调用，最长 30 秒。
+- 插件只操作自己的游戏角色，不操作人类玩家客户端。
