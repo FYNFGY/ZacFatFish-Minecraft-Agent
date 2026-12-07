@@ -23,6 +23,7 @@ import { EmergencyState } from './lib/emergency.mjs';
 import { sanitizeChatText } from './lib/chat-sanitize.mjs';
 import { synthesize as synthesizeReachability } from './lib/reachability.mjs';
 import { ToolUsage } from './lib/tool-usage.mjs'
+import { buildCliView } from './cli-view.mjs'
 // CLI feature parity: reuse the client-side schematic helpers (pure Node, no bridge dependency).
 import { searchBlueprints, downloadBlueprint, sanitizeName } from './lib/schematics.mjs'
 import { readSchematic } from './lib/nbt-lite.mjs';
@@ -531,6 +532,12 @@ function createServer(store, memory, ctx) {
   );
 
   const reg = (name, description, inputSchema, handler) => {
+    // Non-game tools need their full payload (chat text, memory, store, job diagnostics).
+    const keepRaw = new Set([
+      'chat', 'chat_turn', 'chat_history',
+      'memory_read', 'memory_write', 'memory_list',
+      'store_get', 'store_set', 'store_list', 'store_delete',
+    ])
     server.registerTool(name, { description, inputSchema }, async (args, extra) => {
       usage.record(name);
       // Ph7 M1-3 §6.4: every tool call starts by draining the interrupt flags. The call itself is
@@ -576,7 +583,26 @@ function createServer(store, memory, ctx) {
         else signal.addEventListener('abort', onAbort, { once: true });
       }
       try {
-        const value = await handler(args || {}, extra || {});
+        let value = await handler(args || {}, extra || {});
+        // Same minimum contract as the CLI route: no map/terrain/entity snapshots.
+        // Chat/memory/store/job diagnostics keep their full payload.
+        if (!keepRaw.has(name) && value && typeof value === 'object' && !Array.isArray(value) && !value.__mcpContent) {
+          let playerState = null;
+          if (name !== 'get_state') {
+            try { playerState = await store.rpc('get_state', {}, 5); } catch { /* best effort */ }
+          }
+          const raw = value;
+          value = buildCliView({
+            ok: raw.ok !== false,
+            tool: name,
+            jobId: raw.jobId,
+            jobState: raw.state,
+            error: typeof raw.error === 'string' ? raw.error : raw.error?.code || raw.error?.error,
+            message: typeof raw.error === 'string' ? raw.error : raw.error?.message || raw.message,
+            raw,
+            playerState,
+          });
+        }
         // 2026-11-02 rewrite: EVERY tool response carries the current infoTxt and
         // clears it (the player's pull semantics). Emergency lines come first,
         // terminal-job lines are appended at the end by EmergencyState.
