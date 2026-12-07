@@ -38,6 +38,7 @@ public final class TowerJob implements Jobs.TickTask {
 
     @Override
     public void start(Jobs.Job job) {
+        CombatUtil.closeGui();
         job.metric("total", blocks);
         job.metric("placed", 0);
         Minecraft mc = Minecraft.getInstance();
