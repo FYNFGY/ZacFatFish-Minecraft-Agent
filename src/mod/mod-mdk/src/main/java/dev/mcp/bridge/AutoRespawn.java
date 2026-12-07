@@ -37,12 +37,31 @@ public final class AutoRespawn {
                         death.addProperty("dimension", mc.level.dimension().location().toString());
                     }
                 }
+                // Death is a hard failure boundary: no movement/combat job may survive it.
+                // Cancel before the death screen's auto-respawn so no task keeps steering.
+                int cancelled = 0;
+                try {
+                    if (BridgeRuntime.jobs != null) {
+                        cancelled = BridgeRuntime.jobs.cancelAll("player_died");
+                    }
+                } catch (Throwable ignored) {
+                    // keep the death notification even if job cleanup fails
+                }
+                try {
+                    BaritoneControl.cancel();
+                } catch (Throwable ignored) {
+                }
+                CombatUtil.stopMove();
+                death.addProperty("failed", true);
+                death.addProperty("message", "你失败了");
+                death.addProperty("cancelledJobs", cancelled);
                 JsonObject damage = DamageWatch.lastEvent();
                 if (damage != null) {
                     death.add("lastDamage", damage.deepCopy());
                 }
                 lastDeath = death;
                 EventJournal.push("death", death);
+                ChatLog.add("system", "server", "你失败了", false);
             }
             // The death screen can appear one tick before DamageWatch sees the fatal health drop;
             // attach the event as soon as it exists so lastDeath always explains the death.
