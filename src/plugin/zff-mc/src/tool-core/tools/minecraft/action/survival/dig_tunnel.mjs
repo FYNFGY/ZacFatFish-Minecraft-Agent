@@ -8,5 +8,6 @@ reg('dig_tunnel', '实心岩石隧道 A->B（P2-1）：沿直线挖 1 宽 2 高�
     torches: z.boolean().optional(),
     returnTrip: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(3600).optional(),
+    force: z.boolean().optional(),
   }, async (a) => store.rpc('dig_tunnel', a, a.timeoutSeconds || 1800))
 }

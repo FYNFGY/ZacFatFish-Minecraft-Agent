@@ -54,17 +54,23 @@ public final class PathOpenJob implements Jobs.TickTask {
     private boolean aligning;
     private int alignTicks;
     private BlockPos alignDoor;
+    private final boolean force;
 
     public PathOpenJob(int x, int y, int z, int range) {
-        this(x, y, z, range, false);
+        this(x, y, z, range, false, false);
     }
 
     public PathOpenJob(int x, int y, int z, int range, boolean openContainers) {
+        this(x, y, z, range, openContainers, false);
+    }
+
+    public PathOpenJob(int x, int y, int z, int range, boolean openContainers, boolean force) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.range = MathUtil.clamp(range, 0, 64);
         this.openContainers = openContainers;
+        this.force = force;
     }
 
     @Override
@@ -96,6 +102,14 @@ public final class PathOpenJob implements Jobs.TickTask {
         if (player == null || level == null) {
             job.fail(Errors.DISCONNECTED, "player left the world");
             return;
+        }
+        if (!force) {
+            MovementSafety.Risk risk = MovementSafety.checkAhead(player, x - player.getX(), z - player.getZ(), false);
+            if (risk != null) {
+                BaritoneControl.cancel();
+                job.fail(risk.code, risk.message);
+                return;
+            }
         }
         ticks++;
         if (ticks > 6000) {
