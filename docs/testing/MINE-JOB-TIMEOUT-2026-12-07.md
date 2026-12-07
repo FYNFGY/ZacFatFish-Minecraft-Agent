@@ -92,3 +92,31 @@ CLI view test: passed
 - 重启 DSH 加载新的 CLI job 状态投影
 
 当前已取消遗留的 `collect_drops`，没有 active job。
+
+## 后续：跳跃仍出现的原因
+
+后续日志出现：
+
+```text
+java.lang.NoClassDefFoundError: dev/mcp/bridge/TowerJob
+```
+
+这是**游戏运行中直接替换 ZFF Bridge.jar** 导致的类加载器不一致：旧类还在 JVM 里，
+新类文件已换掉，Bridge 的新修复没有真正生效。所以此前的反跳跃补丁没有加载。
+
+另外确认了 `collect_drops` 的跳跃路径：
+
+```java
+if (player.horizontalCollision && player.onGround()) player.jumpFromGround();
+```
+
+掉落物在低矮空间/头顶被方块挡住时，这个分支仍会跳；旧 `noMoveTicks` 又把跳跃的
+垂直位移算作移动，导致永远不会在 3 秒时失败。
+
+新增：
+
+- 采集任务在头顶有碰撞方块时**不再跳**
+- 掉落物在脚下/格子内仍立即 `no_progress`
+- 垂直跳跃不再计入有效移动
+
+必须**先完全退出游戏进程，再启动**，不能只换 jar 热加载。

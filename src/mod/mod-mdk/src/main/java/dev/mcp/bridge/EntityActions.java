@@ -267,10 +267,10 @@ public final class EntityActions {
                 double speed = 0.22;
                 player.setDeltaMovement(delta.x / horizontal * speed, player.getDeltaMovement().y, delta.z / horizontal * speed);
                 // Throttle jumps: at most once every 10 ticks, and only while actually making progress.
-                if (player.horizontalCollision && player.onGround() && stuckTicks % 10 == 0) {
+                if (player.horizontalCollision && player.onGround() && stuckTicks % 10 == 0 && !headBlocked(player, level)) {
                     player.jumpFromGround();
                 }
-            } else if (player.onGround() && Math.abs(delta.y) < 1.6 && stuckTicks % 10 == 0) {
+            } else if (player.onGround() && Math.abs(delta.y) < 1.6 && stuckTicks % 10 == 0 && !headBlocked(player, level)) {
                 // The item is straight above the player: hop to reach it.
                 player.jumpFromGround();
             }
@@ -290,6 +290,13 @@ public final class EntityActions {
 
     static String typeOf(Entity e) {
         return BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().toLowerCase(Locale.ROOT);
+    }
+
+    /** A solid ceiling right above the jump arc: jumping is pointless and only looks like lag. */
+    private static boolean headBlocked(LocalPlayer player, ClientLevel level) {
+        BlockPos above = player.blockPosition().above(2);
+        var state = level.getBlockState(above);
+        return !state.isAir() && !state.getCollisionShape(level, above).isEmpty();
     }
 
     /** M1: pick up only one item id, with capacity checks and a partial-result path. */
@@ -495,10 +502,10 @@ public final class EntityActions {
             if (horizontal > 0.05) {
                 double speed = 0.22;
                 player.setDeltaMovement(delta.x / horizontal * speed, player.getDeltaMovement().y, delta.z / horizontal * speed);
-                if (player.horizontalCollision && player.onGround() && stuckTicks % 10 == 0) {
+                if (player.horizontalCollision && player.onGround() && stuckTicks % 10 == 0 && !headBlocked(player, level)) {
                     player.jumpFromGround();
                 }
-            } else if (player.onGround() && Math.abs(delta.y) < 1.6 && stuckTicks % 10 == 0) {
+            } else if (player.onGround() && Math.abs(delta.y) < 1.6 && stuckTicks % 10 == 0 && !headBlocked(player, level)) {
                 player.jumpFromGround();
             }
         }
