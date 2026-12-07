@@ -1,5 +1,49 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 7 轮
+
+### `branch_mine` 在完整地面跑通
+
+之前的失败是角色站在自己挖出的竖井边，正前方没有地板：
+`drop ahead at 309,19,-36 (no floor)`，属于安全保护，不是鱼骨算法本身。
+
+换到地表 y=35 后：
+
+```text
+branch_mine corridorLength=5 spacing=2 branchLength=3 branches=1 force=true
+=> state=done
+   blocksMined=4
+   branchesDone=1
+   steps=3
+```
+
+说明 `branch_mine` 能完成主巷 + 1 条支巷。
+
+### 新 bug：`delete_item run=0` 原地丢，会被自动捡回
+
+旧代码允许 `run=0`，丢完立刻 `finish`，但玩家还站在掉落物上，
+下一 tick 就可能捡回，结果仍报 `deleted=true`。
+
+修复：`DeleteItemJob` 的跑开距离最少 3 格（`clamp(run, 3, 12)`），
+`run=0/1/2` 也会实际跑 3 格再校验。
+
+真机：
+
+```text
+delete_item item=minecraft:oak_sapling run=0
+=> state=done
+   deleted=true
+   count=3
+   verifiedEmpty=true
+   freeSlots 18 -> 19
+```
+
+### 仍待
+
+- `dig_shaft` 结束后的快捷栏选择恢复。
+- `delete_item` 极端地形下的跑开失败。
+- 16 轮目标还差 9 轮。
+
 ## 第 6 轮
 
 ### 容器实机终于跑通
