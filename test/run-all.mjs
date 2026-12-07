@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /**
  * Run all fast suites. Each suite is a separate process; any failure exits 1.
  */
@@ -16,6 +16,7 @@ const SUITES = [
   { name: 'skill layout (zff-client only, not deployed)', file: `${ROOT}/test/skills-layout.mjs` },
   { name: 'CLI smoke (instances/JSON/exit codes)', file: `${ROOT}/test/m0-cli-smoke.mjs` },
   { name: 'CLI command parser (tools names/force/aliases)', file: `${ROOT}/test/cli-command.mjs` },
+  { name: 'CLI minimal view (player/inventory/infoTxt only)', file: `${ROOT}/test/cli-view.mjs` },
   { name: 'inventory preflight/collect_item/InfoTxt/query_entities', file: `${ROOT}/test/m1-inventory.mjs` },
   { name: 'Xaero optional map contract', file: `${ROOT}/test/m2-xaero.mjs` },
   { name: 'Windows launcher smoke', file: `${ROOT}/test/m0-windows-smoke.mjs` },

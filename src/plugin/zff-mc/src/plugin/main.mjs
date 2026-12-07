@@ -52,6 +52,7 @@ import { LoopRuntime } from '../loop/loop-runtime.mjs'
 import { SessionMemory } from '../loop/session-memory.mjs'
 import { ROOT_TOOL_NAMES, ROOT_TOOL_SPECS } from '../root-tools/index.mjs'
 import { ClientApi } from './client-sdk.mjs'
+import { buildCliView } from './cli-view.mjs'
 import { readRun, writeRun } from '../run.mjs'
 import { buildTeam } from '../team.mjs'
 
@@ -1269,14 +1270,14 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   const tools = {
     cli: makeTool({
       name: 'cli',
-      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。命令名沿用 tools 命名；默认等待 job 终态。',
+      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。返回**只有** player / inventory 满度 / infoTxt / job 状态；不返回地图、方块、实体、可达性或原始 tool 结果。默认等待 job 终态。',
       parameters: {
         command: { type: 'string', required: true },
         wait: { type: 'boolean', required: false },
         timeoutSeconds: { type: 'number', required: false },
       },
       timeoutMs: 300000,
-      render: (args, v) => JSON.stringify(v, null, 2),
+      render: (args, v) => JSON.stringify(v),
       execute: async (args, exec) => {
         let command = String(args?.command ?? '').trim()
         if (command.startsWith('>>>')) command = command.slice(3).trim()
@@ -1289,32 +1290,48 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             try { embeddedClient.child.kill?.() } catch { /* ignore */ }
             embeddedClient = null
           }
-          return { ok: true, command, tool: verb, stopped: true }
+          return buildCliView({ ok: true, tool: verb })
         }
         if (verb === 'serve') {
           try {
             const started = await ensureClientApi(ws)
             const status = await started.api.status()
-            return { ok: true, command, tool: verb, home: started.home, started: started.started, result: status }
+            return buildCliView({ ok: true, tool: verb, connection: status })
           } catch (e) {
-            return { ok: false, command, tool: verb, error: e?.code || 'cli_error', message: String(e?.message || e) }
+            return buildCliView({ ok: false, tool: verb, error: e?.code || 'cli_error', message: String(e?.message || e) })
           }
         }
         const { api } = await ensureClientApi(ws)
+        const readState = async () => {
+          try { return await api.call('get_state', { compact: true }) } catch { return null }
+        }
         // A few client-control verbs are not game tools; keep them so `>>> status` works.
         if (['status', 'instances', 'connect', 'disconnect', 'tools', 'observe', 'tasks', 'game'].includes(verb)) {
           try {
+            if (verb === 'instances') {
+              const list = await api.instances()
+              return buildCliView({
+                ok: true, tool: verb,
+                instances: Array.isArray(list?.instances) ? list.instances.filter((i) => i && i.live) : [],
+                infoTxt: list?.infoTxt,
+              })
+            }
             const result = verb === 'connect'
               ? await api.connect(unquote(tokens[1] || ''))
               : verb === 'disconnect' ? await api.disconnect()
                 : verb === 'tools' ? await api.tools()
-                  : verb === 'observe' ? await api.observe()
+                  : verb === 'observe' ? await readState()
                     : verb === 'tasks' ? await api.tasks()
                       : verb === 'game' ? await api.game()
                         : await api.status()
-            return { ok: true, command, tool: verb, result }
+            // `observe` is a full perception payload; never return it. Replace with state.
+            const playerState = verb === 'tools' || verb === 'game' ? null : await readState()
+            return buildCliView({
+              ok: true, tool: verb, raw: verb === 'observe' ? null : result,
+              playerState, connection: result,
+            })
           } catch (e) {
-            return { ok: false, command, tool: verb, error: e?.code || 'cli_error', message: String(e?.message || e) }
+            return buildCliView({ ok: false, tool: verb, error: e?.code || 'cli_error', message: String(e?.message || e) })
           }
         }
         const invocation = parseToolInvocation(tokens.map(unquote))
@@ -1322,11 +1339,14 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         try {
           result = await api.call(invocation.tool, invocation.args)
         } catch (e) {
-          return { ok: false, command, tool: invocation.tool, args: invocation.args, error: e?.code || 'cli_error', message: String(e?.message || e) }
+          return buildCliView({ ok: false, tool: invocation.tool, error: e?.code || 'cli_error', message: String(e?.message || e) })
         }
         const wait = args?.wait !== false
         const jobId = result?.jobId || result?.result?.value?.jobId || result?.result?.jobId
-        if (!wait || !jobId) return { ok: true, command, tool: invocation.tool, args: invocation.args, result }
+        if (!wait || !jobId) {
+          const playerState = invocation.tool === 'get_state' ? result : await readState()
+          return buildCliView({ ok: true, tool: invocation.tool, raw: result, playerState })
+        }
         const deadline = Date.now() + Math.max(1, Number(args?.timeoutSeconds) || 180) * 1000
         let last = result
         while (Date.now() < deadline) {
@@ -1337,8 +1357,12 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             if (['done', 'failed', 'cancelled'].includes(state)) break
           } catch { /* keep polling */ }
         }
-        const state = last?.state || last?.job?.state || last?.result?.state || 'unknown'
-        return { ok: state !== 'failed' && state !== 'cancelled', command, tool: invocation.tool, args: invocation.args, jobId, state, result: last }
+        const jobState = last?.state || last?.job?.state || last?.result?.state || 'unknown'
+        const playerState = await readState()
+        return buildCliView({
+          ok: jobState !== 'failed' && jobState !== 'cancelled',
+          tool: invocation.tool, jobId, jobState, raw: last, playerState,
+        })
       },
     }),
     zff_client: makeTool({

@@ -14,22 +14,24 @@ cli {command:"path_to 12 64 -3 --force"}          # 明确忽略岩浆/深坑提
 cli {command:"chat_turn message=hello"}
 ```
 
-- `command` 必填；默认等 job 终态，返回 `{jobId,state,result}`。
+- `command` 必填；默认等 job 终态。返回结构固定为：
+  `{ok,tool,player,inventory,infoTxt,jobId?,state?,error?,message?}`。
+- 不再返回地图、方块、实体、可达性、背包槽位或原始 tool 结果。
 - 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
 - 移动工具最大 `timeoutSeconds=60`。
 - 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
 
-## 每次响应先读玩家状态
+## 返回字段
 
-`get_state` 等感知响应顶层有：
+每个 `cli` 响应只有：
 
-- `player`：health/maxHp/food/saturation/x/y/z/dimension/gameMode/alive/dead
-- `stateSnapshot`：pos/hp/food/inventory/nearby/activeJob/movementStuck
-- `delta`：inventory added/removed/changed、moves、drops
-- `lastAction`、`alive` / `dead`
+- `player`：health/food/air/坐标/维度/alive 等最小状态
+- `inventory`：`usedSlots/freeSlots/totalSlots/full/fullness`
+- `infoTxt`：Bridge 的紧急提示，最多 8 条
+- job 命令额外有 `jobId/state`；错误额外有 `error/message`
 
-动作如果只返回 job，`cli` 默认会等到终态；不要只提交 job 就继续下一步。
-`pending:true` 的掉落不能当无掉落。
+`stateSnapshot`、`scanSurface`、`reachability`、`entities`、`surfaceScan`、`areaScan`、
+`inventoryDetail` 等大字段一律不返回。不要为了看地形反复调用 `scan_*`；用玩家坐标和记忆推进。
 
 ## 移动/拾取
 
@@ -47,12 +49,11 @@ cli {command:"chat_turn message=hello"}
 
 ## 下矿/远征前置
 
-下矿前必须读 `inventory_slots`/`item_info`：
+下矿前看 `player`、`inventory.fullness` 和 `infoTxt`：
 
-- 主镐 `remaining/maxDamage >= 50%`，并带备用镐；没有备用镐不接长挖矿。
-- 食物 ≥12、food ≥16、6 个空槽、方块/火把/水桶。
-- 耐久 <25% 或剩余 <50 次、食物 <8、背包 ≤3 格：立即回地面。
-- 同一耐久/食物失败两次，停矿补给；不要原样重试。
+- 主镐耐久无法从 CLI 读取时，不接长挖矿；只做短任务，直到 `infoTxt` 或玩家确认安全。
+- 食物看 `player.food/saturation`；背包看 `inventory.fullness`，接近 1 先回地面。
+- 出现低耐久/低食物/背包满提示就立刻回地面，不原样重试。
 
 ## 失败与边界
 
