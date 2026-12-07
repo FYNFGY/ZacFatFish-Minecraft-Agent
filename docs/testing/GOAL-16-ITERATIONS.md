@@ -1,5 +1,33 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 11 轮
+
+### 真机：无镐徒手 force 挖石头
+
+此时背包/快捷栏已经没有镐。目标 `(308,40,-59)` 是石头：
+
+```text
+mine_block positions=[[308,40,-59]] force=true
+=> state=done
+   blocksMined=1
+   ticks=156
+```
+
+徒手石头需要约 150 tick，证明上一轮把空手 `maxTicks` 提到 220 生效；
+不会在 105 tick 被错误判成 `no_progress`。
+
+### 仍未改：脚下目标
+
+`mine_block` 目标等于 `feet.below()` 时仍返回 `invalid_target`
+（即使 force=true）；这是为了不站在支撑块上让 vanilla 破坏进度归零。
+需要挖脚下时仍应使用 `dig_shaft`。
+
+### 仍待
+
+- 16 轮目标还差 5 轮。
+- furnace 容器实机。
+- 斜面上 dig_shaft 性能/超时提示。
+
 ## 第 10 轮
 
 ### `inventory_swap` 主背包槽真机
