@@ -29,6 +29,8 @@ public final class Errors {
      */
     public static final String NO_SERVER_HALF = "no_server_half";
     public static final String BLOCKED = "blocked";
+    /** Baritone could not find a safe route to the target (collect_item / pathing). */
+    public static final String NO_PATH = "no_path";
     public static final String BUDGET_EXCEEDED = "budget_exceeded";
     public static final String STRAIGHT_DOWN_FORBIDDEN = "straight_down_forbidden";
     public static final String ENTITY_NOT_FOUND = "entity_not_found";
