@@ -1,5 +1,45 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 4 轮
+
+### 真机定位：`quickestSlot` 把方块当镐子
+
+失败详情现在带目标/工具：
+
+```text
+no progress after 106 ticks at 310, 19, -36
+slot=1 tool=minecraft:diorite face=east maxTicks=105
+```
+
+玩家快捷栏 slot 1 是 4 个闪长岩方块。`force` 下找不到正确镐时，
+`quickestSlot` 只看 `getDestroySpeed`，方块默认速度 1.0，于是把闪长岩
+当成“最快工具”选中；方块挖石头约需 150 tick，超过 105 tick 上限，
+最终 `no_progress`。
+
+### 修复
+
+- `Mining.quickestSlot` 跳过 `speed <= 1.0` 的方块物品；没有工具就徒手。
+- `Mining.bestToolSlot` 的“尊重当前选择”也要求 `speed > 1.0`，不再把方块当工具。
+- `fetchToolToHotbar` 同样跳过方块物品。
+
+### 真机复测
+
+```text
+dig_shaft level=19 mode=up force=true
+=> state=done
+   blocksMined=9
+   steps=2
+```
+
+从 `steps=0` → `steps=1`\) → 现在 **done / steps=2**。
+这才是 `dig_shaft mode=up` 真正修复的证据。
+
+### 仍待
+
+- 容器/furnace 实机。
+- `branch_mine`。
+- `delete_item` 捡回。
+
 ## 第 3 轮
 
 ### 新发现：背包取镐是异步的
