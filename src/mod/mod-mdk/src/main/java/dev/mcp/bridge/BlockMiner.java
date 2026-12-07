@@ -130,9 +130,14 @@ public final class BlockMiner {
             } catch (Throwable ignored) {
             }
             code = Errors.NO_PROGRESS;
-            detail = "no progress after " + ticks + " ticks";
+            detail = "no progress after " + ticks + " ticks at " + pos.toShortString()
+                    + " slot=" + slot + " tool=" + toolId + " face=" + face
+                    + " maxTicks=" + maxTicks;
             return Outcome.FAILED;
         }
+        // The player may move/jump while a stair is being mined; an old face can make vanilla
+        // continueDestroyBlock reset progress forever. Refresh the hit face every tick.
+        face = Actions.parseDirection(null, player, pos);
         mc.gameMode.continueDestroyBlock(pos, face);
         if (Mining.changed(level, pos, original)) {
             broke = true;
