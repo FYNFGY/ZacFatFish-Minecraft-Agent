@@ -214,6 +214,15 @@ public final class BlockMiner {
                     + " (mining it would yield no drops)";
             return Outcome.FAILED;
         } else {
+            // No tool means bare hand. Select an empty hotbar slot first: holding a block item
+            // (cobblestone/diorite) uses the same slow hand speed but looks like a "tool" and
+            // made stair jobs fail with a misleading no_progress/metadata.
+            for (int i = 0; i < 9; i++) {
+                if (player.getInventory().getItem(i).isEmpty()) {
+                    Actions.selectSlot(player, i);
+                    break;
+                }
+            }
             tool = player.getMainHandItem();
             // An empty hand is no tool at all - vanilla lets you punch a log or dirt by hand (slow).
             // Only a *held* tool that is used up counts as broken.

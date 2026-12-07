@@ -124,6 +124,7 @@ public final class PathJob implements Jobs.TickTask {
             plantMiner = null;
             plantCooldown = 8;
             stuckTicks = 0;
+            MovementWatch.resume();
             // The break cancelled Baritone; ask for the path again from the new position.
             restartPath();
             return;
@@ -216,6 +217,7 @@ public final class PathJob implements Jobs.TickTask {
             }
             if (plant != null) {
                 BaritoneControl.cancel();
+                MovementWatch.pause();
                 plantMiner = new BlockMiner(plant, false, true);
                 job.metric("clearing", plant.toShortString());
                 plantMiner.tick(player, mc.level);
@@ -272,6 +274,7 @@ public final class PathJob implements Jobs.TickTask {
 
     @Override
     public void cancel(Jobs.Job job) {
+        MovementWatch.resume();
         BaritoneControl.cancel();
         BaritoneControl.setMovementPolicy(PathPolicy.breakAllowed(), PathPolicy.placeAllowed());
     }
