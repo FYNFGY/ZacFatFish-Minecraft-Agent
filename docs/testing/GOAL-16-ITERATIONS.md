@@ -1,5 +1,41 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 10 轮
+
+### `inventory_swap` 主背包槽真机
+
+当前快捷栏 0 为空，主背包 invSlot=10 有 60 个圆石：
+
+```text
+inventory_swap fromSlot=10 hotbarSlot=0
+=> menuSlot=10
+   afterHotbar=minecraft:cobblestone x60
+   afterFrom=air
+```
+
+再交换一次恢复：
+
+```text
+inventory_swap fromSlot=10 hotbarSlot=0
+=> afterHotbar=air
+   afterFrom=minecraft:cobblestone x60
+```
+
+证明 `fromSlot` 9..35 走主背包菜单槽映射，而不是只支持快捷栏。
+
+### 其他确认
+
+- `dig_shaft` y38 → y40，120 秒 timeout：`done`，`selectedSlot` 8 恢复。
+- `branch_mine` 地表完整地面：`done`，4 blocks，1 branch。
+- `container_move` crafting table：`verified=true, moved=64`。
+- GUI 打开时 `walk`：自动关闭 GUI，`done`。
+
+### 仍待
+
+- 16 轮目标还差 6 轮。
+- 更复杂的容器（furnace）实机。
+- `mine_block` 脚下目标的 `invalid_target` 是否应被 force 覆盖。
+
 ## 第 9 轮
 
 ### `dig_shaft up` 在斜面完成
