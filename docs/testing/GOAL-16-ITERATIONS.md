@@ -1,5 +1,31 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 9 轮
+
+### `dig_shaft up` 在斜面完成
+
+上一轮 45 秒超时不是逻辑死锁：同一位置把 timeout 提高到 120 秒后：
+
+```text
+dig_shaft level=40 mode=up force=true timeoutSeconds=120
+=> state=done
+   blocksMined=6
+   steps=1
+   player.y = 40
+   selectedSlot = 8（开始时的 8 已恢复）
+```
+
+期间 `stuck=2, stuckMode=dig`，但最终仍完成。说明 `mode=up`
+在斜面/混合地形是“慢但可完成”，45 秒只是超时太短。
+
+记录：给 `dig_shaft` 留足 timeout；不要在 45 秒就判定算法卡死。
+
+### 本轮结论
+
+- `dig_shaft up` 开始地形 y38 → 目标 y40：done。
+- 快捷栏恢复：开始 8，结束 8。
+- 之后仍没有新的代码改动；回归证据补入文档。
+
 ## 第 8 轮
 
 ### `dig_shaft` 结束后恢复快捷栏
