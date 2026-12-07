@@ -203,6 +203,12 @@ public final class DigJob implements Jobs.TickTask {
                 if (!level.getBlockState(head2).isAir()) {
                     pending.add(head2);
                 }
+                // The jump starts in the player's current column. Its ceiling must be clear too,
+                // otherwise the jump is capped and the player can never reach the new step.
+                BlockPos ceiling = new BlockPos(feet.getX(), y + 2, feet.getZ());
+                if (!level.getBlockState(ceiling).isAir() && !pending.contains(ceiling)) {
+                    pending.add(ceiling);
+                }
                 if (!pending.isEmpty()) {
                     blockIndex = 0;
                     miner = null;
