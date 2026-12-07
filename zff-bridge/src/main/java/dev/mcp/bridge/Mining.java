@@ -257,6 +257,18 @@ public final class Mining {
     /** Best hotbar slot for this block, preferring a correct tool; -1 when nothing suitable. */
     public static int bestToolSlot(LocalPlayer player, BlockState state) {
         boolean needsCorrectTool = state.requiresCorrectToolForDrops();
+        // Respect the hotbar slot the player deliberately selected if it can actually mine this
+        // block. The old scorer always preferred the fastest pickaxe, so selecting a fresh pick
+        // at slot 6 was silently reverted to a near-broken slot 1 before every break.
+        int selected = player.getInventory().selected;
+        ItemStack selectedStack = player.getInventory().getItem(selected);
+        if (!tooWorn(selectedStack)) {
+            int selRemaining = remaining(selectedStack);
+            boolean selCorrect = selectedStack.isCorrectToolForDrops(state);
+            if ((!needsCorrectTool || selCorrect) && (selRemaining < 0 || selRemaining > 1)) {
+                return selected;
+            }
+        }
         int best = -1;
         float bestScore = -1;
         for (int i = 0; i < 9; i++) {

@@ -323,6 +323,21 @@ public final class CombatUtil {
         mc.options.keyJump.setDown(player.onGround() && player.horizontalCollision);
     }
 
+    /**
+     * Movement/aim actions must run on the world screen. If a container/inventory screen is
+     * open, vanilla does not tick movement keys, so walk/path jobs look like no_progress.
+     */
+    public static void closeGui() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.containerMenu != null
+                && mc.player.containerMenu != mc.player.inventoryMenu) {
+            try { mc.player.closeContainer(); } catch (Throwable ignored) { }
+        }
+        if (mc.screen != null) {
+            try { mc.setScreen(null); } catch (Throwable ignored) { }
+        }
+    }
+
     public static void stopMove() {
         Minecraft mc = Minecraft.getInstance();
         mc.options.keyUp.setDown(false);

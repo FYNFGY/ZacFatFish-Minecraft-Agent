@@ -51,6 +51,7 @@ public final class PathJob implements Jobs.TickTask {
 
     @Override
     public void start(Jobs.Job job) {
+        CombatUtil.closeGui();
         if (!BaritoneControl.isLoaded()) {
             throw Errors.unsupported("Baritone (mod id baritoe) is not installed");
         }

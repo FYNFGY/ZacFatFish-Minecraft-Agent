@@ -43,13 +43,19 @@ public final class BlockMiner {
     private String toolId;
 
     private final boolean strict;
+    private final boolean force;
 
     public BlockMiner(BlockPos pos) {
-        this(pos, true);
+        this(pos, true, false);
     }
 
     public BlockMiner(BlockPos pos, boolean strict) {
+        this(pos, strict, false);
+    }
+
+    public BlockMiner(BlockPos pos, boolean strict, boolean force) {
         this.strict = strict;
+        this.force = force;
         this.pos = pos;
     }
 
@@ -147,7 +153,7 @@ public final class BlockMiner {
         // bestToolSlot can silently swap in a spare; CR must decide whether to repair/switch.
         ItemStack held = player.getMainHandItem();
         int heldRemaining = Mining.remaining(held);
-        if (heldRemaining >= 0 && heldRemaining <= 1) {
+        if (!force && heldRemaining >= 0 && heldRemaining <= 1) {
             EventPush.pushToolLow(held, heldRemaining);
             code = Errors.TOOL_LOW;
             detail = "current hand tool has " + heldRemaining + " use(s) left; automatic mining stopped";
@@ -171,16 +177,17 @@ public final class BlockMiner {
                 slot = Mining.bestToolSlot(player, original);
             }
         }
-        if (slot < 0 && !strict) {
+        if (slot < 0 && (force || !strict)) {
             // Tunnelling (stairs / branch corridors) must keep going even through an ore we cannot
-            // harvest: break it with the fastest tool and accept the lost drop.
+            // harvest: break it with the fastest tool and accept the lost drop. `force` also
+            // allows hand-mining a block that normally needs a correct tool.
             slot = Mining.quickestSlot(player, original);
         }
         ItemStack tool;
         if (slot >= 0) {
             Actions.selectSlot(player, slot);
             tool = player.getInventory().getItem(slot);
-        } else if (strict && original.requiresCorrectToolForDrops()) {
+        } else if (!force && strict && original.requiresCorrectToolForDrops()) {
             code = Errors.WRONG_TOOL;
             detail = "no pickaxe good enough for "
                     + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(original.getBlock())
@@ -200,13 +207,13 @@ public final class BlockMiner {
             toolId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(tool.getItem()).toString();
         }
         int remaining = Mining.remaining(tool);
-        if (remaining >= 0 && remaining <= 1) {
+        if (!force && remaining >= 0 && remaining <= 1) {
             EventPush.pushToolLow(tool, remaining);
             code = Errors.TOOL_LOW;
             detail = "selected tool has " + remaining + " use(s) left; automatic mining stopped";
             return Outcome.FAILED;
         }
-        if (hardness > 0 && Mining.valuable(original, level, pos) && remaining >= 0
+        if (!force && hardness > 0 && Mining.valuable(original, level, pos) && remaining >= 0
                 && remaining < Mining.TOOL_LOW_THRESHOLD && Mining.tierRank(tool) >= 2) {
             // A good tool is about to die on a valuable block: use a healthy spare when one exists.
             int healthier = Mining.healthyToolSlot(player, original, Mining.TOOL_LOW_THRESHOLD);

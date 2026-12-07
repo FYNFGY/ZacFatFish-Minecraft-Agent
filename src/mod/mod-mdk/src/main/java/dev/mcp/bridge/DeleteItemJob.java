@@ -183,6 +183,12 @@ public final class DeleteItemJob implements Jobs.TickTask {
                 double dz = runZ - player.getZ();
                 double dist = Math.hypot(dx, dz);
                 if (dist < 1.0) {
+                    if (!player.getInventory().getItem(hotbar).isEmpty()) {
+                        job.metric("state", "repicked");
+                        job.fail(Errors.REPICKED, "the dropped " + droppedId
+                                + " was picked up again before leaving pickup range; move to open space and retry");
+                        return;
+                    }
                     finish(job, player, droppedId);
                     return;
                 }

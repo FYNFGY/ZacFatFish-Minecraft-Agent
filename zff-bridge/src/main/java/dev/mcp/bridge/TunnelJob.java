@@ -46,13 +46,19 @@ public final class TunnelJob implements Jobs.TickTask {
     private int startY;
     private boolean returning;
     private final ProgressWatch watch = new ProgressWatch("dig_tunnel", 100, 1.0);
+    private final boolean force;
 
     public TunnelJob(BlockPos from, BlockPos to, int maxBlocks, boolean torches, boolean returnTrip) {
+        this(from, to, maxBlocks, torches, returnTrip, false);
+    }
+
+    public TunnelJob(BlockPos from, BlockPos to, int maxBlocks, boolean torches, boolean returnTrip, boolean force) {
         this.from = from;
         this.to = to;
         this.maxBlocks = MathUtil.clamp(maxBlocks, 8, 20_000);
         this.placeTorches = torches;
         this.returnTrip = returnTrip;
+        this.force = force;
     }
 
     @Override
@@ -209,7 +215,7 @@ public final class TunnelJob implements Jobs.TickTask {
                         pendingIndex++;
                         return;
                     }
-                    miner = new BlockMiner(p, true);
+                    miner = new BlockMiner(p, true, force);
                 }
                 BlockMiner.Outcome outcome = miner.tick(player, level);
                 switch (outcome) {

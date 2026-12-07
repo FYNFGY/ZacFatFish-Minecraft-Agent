@@ -53,9 +53,15 @@ public final class BranchMineJob implements Jobs.TickTask {
     private double startX;
     private double startZ;
     private int startY;
+    private final boolean force;
 
     public BranchMineJob(int corridorLength, int spacing, int branchLength, int branches, float yaw,
                          boolean leftSide, int maxBlocks) {
+        this(corridorLength, spacing, branchLength, branches, yaw, leftSide, maxBlocks, false);
+    }
+
+    public BranchMineJob(int corridorLength, int spacing, int branchLength, int branches, float yaw,
+                         boolean leftSide, int maxBlocks, boolean force) {
         this.corridorLength = MathUtil.clamp(corridorLength, 4, 256);
         this.spacing = MathUtil.clamp(spacing, 2, 8);
         this.branchLength = MathUtil.clamp(branchLength, 2, 128);
@@ -63,6 +69,7 @@ public final class BranchMineJob implements Jobs.TickTask {
         this.yaw = yaw;
         this.leftSide = leftSide;
         this.maxBlocks = MathUtil.clamp(maxBlocks, 8, 20_000);
+        this.force = force;
     }
 
     @Override
@@ -212,7 +219,7 @@ public final class BranchMineJob implements Jobs.TickTask {
             return;
         }
         if (miner == null) {
-            miner = new BlockMiner(pending.get(blockIndex), false);
+            miner = new BlockMiner(pending.get(blockIndex), false, force);
         }
         BlockMiner.Outcome outcome = miner.tick(player, level);
         switch (outcome) {

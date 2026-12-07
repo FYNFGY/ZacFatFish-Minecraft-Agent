@@ -66,6 +66,7 @@ public final class WalkToJob implements Jobs.TickTask {
 
     @Override
     public void start(Jobs.Job job) {
+        CombatUtil.closeGui();
         job.metric("target", Json.doubleArray(tx, tz));
         Jobs manager = BridgeRuntime.jobs;
         if (manager != null) {
