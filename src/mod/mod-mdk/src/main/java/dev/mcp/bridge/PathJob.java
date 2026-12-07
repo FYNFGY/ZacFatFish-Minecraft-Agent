@@ -29,18 +29,24 @@ public final class PathJob implements Jobs.TickTask {
     private final ProgressWatch watch = new ProgressWatch("path_to");
     private final Boolean allowBreakOverride;
     private final Boolean allowPlaceOverride;
+    private final boolean force;
 
     public PathJob(int x, int y, int z, int range) {
-        this(x, y, z, range, null, null);
+        this(x, y, z, range, null, null, false);
     }
 
     public PathJob(int x, int y, int z, int range, Boolean allowBreak, Boolean allowPlace) {
+        this(x, y, z, range, allowBreak, allowPlace, false);
+    }
+
+    public PathJob(int x, int y, int z, int range, Boolean allowBreak, Boolean allowPlace, boolean force) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.range = range;
         this.allowBreakOverride = allowBreak;
         this.allowPlaceOverride = allowPlace;
+        this.force = force;
     }
 
     @Override
@@ -92,6 +98,14 @@ public final class PathJob implements Jobs.TickTask {
             stuckTicks = 0;
             watch.reset(player);
             return;
+        }
+        if (!force) {
+            MovementSafety.Risk risk = MovementSafety.checkAhead(player, x - player.getX(), z - player.getZ(), false);
+            if (risk != null) {
+                BaritoneControl.cancel();
+                job.fail(risk.code, risk.message);
+                return;
+            }
         }
         if (plantMiner != null) {
             BlockMiner.Outcome outcome = plantMiner.tick(player, mc.level);

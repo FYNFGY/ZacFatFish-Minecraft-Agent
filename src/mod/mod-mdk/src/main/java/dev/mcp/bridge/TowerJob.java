@@ -24,10 +24,16 @@ public final class TowerJob implements Jobs.TickTask {
     private int phase;
     private int ticks;
     private BlockPos support;
+    private final boolean force;
 
     public TowerJob(int blocks, String item) {
+        this(blocks, item, false);
+    }
+
+    public TowerJob(int blocks, String item, boolean force) {
         this.blocks = MathUtil.clamp(blocks, 1, 64);
         this.item = item;
+        this.force = force;
     }
 
     @Override
@@ -137,6 +143,14 @@ public final class TowerJob implements Jobs.TickTask {
             result.addProperty("y", MathUtil.round2(player.getY()));
             job.succeed(result);
             return;
+        }
+        if (!force) {
+            MovementSafety.Risk risk = MovementSafety.checkColumn(mc.level, player.blockPosition());
+            if (risk != null) {
+                player.setDeltaMovement(0.0, player.getDeltaMovement().y, 0.0);
+                job.fail(risk.code, risk.message);
+                return;
+            }
         }
         // Water interrupt: mining the ceiling can open a water pocket and wash the player away; the
         // building logic must stop at once instead of fighting the current.

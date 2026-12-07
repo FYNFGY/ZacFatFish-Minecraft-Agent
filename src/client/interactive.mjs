@@ -9,6 +9,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 
 import { ClientApi, discover } from './sdk.mjs'
+import { parseToolInvocation } from './cli-command.mjs'
 import { ZffClient } from './core/client.mjs'
 import { startServer } from './core/server.mjs'
 
@@ -160,6 +161,9 @@ function helpText () {
   disconnect
   tools
   call <tool> [--args JSON | --args-file FILE] [--no-wait] [--timeout SEC]
+  <tool> [key=value ...] [--force] [--no-wait] [--timeout SEC]
+          direct tool command, e.g. >>> collect_item minecraft:oak_log radius=8
+          names follow the tools naming scheme; --force bypasses lava/deep-drop guard
   observe
   tasks
   task <taskId>
@@ -264,10 +268,21 @@ export async function runInteractive ({ home, workspace, stateDir, json = false,
       if (opts.mode === 'offline' && !opts.username && !opts.account) delete opts.username
       return out(await api.launchGame(opts))
     }
-    throw new Error(`unknown_command: ${command}`)
+    // Python-like fallback: an unknown command is a tool command, not a CLI error.
+    // Command names follow the tools naming scheme; positional args are mapped for
+    // the common tool shapes, and --force is forwarded to the Bridge safety guard.
+    {
+      const base = hasFlag(tokens, '--args-file') ? readArgs(tokens) : {}
+      const invocation = parseToolInvocation([tokens[0], ...tokens.slice(1)], base)
+      const first = await api.call(invocation.tool, invocation.args)
+      return out(await waitFor(api, first, {
+        wait: !hasFlag(tokens, '--no-wait'),
+        timeoutMs: getNumber(tokens, '--timeout', 180) * 1000,
+      }))
+    }
   }
 
-  const prompt = !json && process.stdin.isTTY ? 'zff> ' : ''
+  const prompt = !json && process.stdin.isTTY ? '>>> ' : ''
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: Boolean(process.stdin.isTTY && !json), prompt })
   let chain = Promise.resolve()
   const enqueue = (line) => {

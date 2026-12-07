@@ -6,5 +6,6 @@ reg('path_open_ex', 'path_open 的显式版（ISSUE-5）：默认只开门/栅�
     range: z.number().int().min(0).max(64).optional(),
     openContainers: z.boolean().optional(),
     timeoutSeconds: z.number().int().min(1).max(60).optional(),
+    force: z.boolean().optional(),
   }, async (a) => store.rpc('path_open_ex', a, 3))
 }

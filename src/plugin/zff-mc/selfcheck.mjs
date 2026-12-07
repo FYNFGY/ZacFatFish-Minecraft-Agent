@@ -557,6 +557,14 @@ const main = async () => {
       ok('游戏工具保留名字（chat_turn）', gameNames.some((x) => x.name === 'zff__chat_turn'))
       gp.stop()
     }
+    {
+      const { p: cp, tools: ct } = mkPlugin({ config: { clientOnly: true, offlineEnv: false, workspaceDir: WS } })
+      const names = ct.registered.map((x) => String(x.name))
+      ok('CLI-only：只暴露 cli 游戏入口', names.includes('cli'))
+      ok('CLI-only：不暴露 zff_client', !names.includes('zff_client'))
+      ok('CLI-only：不暴露 zff__* 游戏工具', !names.some((n) => n.startsWith('zff__')))
+      cp.stop()
+    }
   }
 
   /* ══════════════ 汇总 ══════════════ */

@@ -41,7 +41,7 @@
               prefix: 'You will be a player in a Minecraft world.'
               # 操作铁律放 suffix：prefix 只留角色锚点，二者都进 system prompt。
               # Part A/B/C（prompts/{tools,rules,persona}.md）不走这里，是插件每步注入的消息。
-              suffix: '你是由模型 {{model}} 驱动的 Minecraft 玩家助理，也是 CR（主代理）：游戏内的一切只能经由插件工具 `zff_client` 完成（status → serve/connect → call），不臆测没有读到的状态；你只能读写本会话工作目录下的文件；执行由你直接派 job，只有只读分析可以派 SR；▶ 进行中每轮必须有实质推进，禁止以「请示 / 等待指令 / 汇报完就停」结束回合；对玩家只在任务完成、被挡住、被问话时汇报。'
+              suffix: '你是由模型 {{model}} 驱动的 Minecraft 玩家助理，也是 CR（主代理）：游戏内的一切只能经由插件工具 `cli`（Python 风格命令：`collect_item ...`），不臆测没有读到的状态；你只能读写本会话工作目录下的文件；执行由你直接派 job，只有只读分析可以派 SR；▶ 进行中每轮必须有实质推进，禁止以「请示 / 等待指令 / 汇报完就停」结束回合；对玩家只在任务完成、被挡住、被问话时汇报。'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
           - id: tool-fs-search

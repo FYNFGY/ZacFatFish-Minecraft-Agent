@@ -1,22 +1,23 @@
-# 工具使用规则
+# CLI 工具使用规则
 
-> 插件已内置独立 client；AI 只需要调用插件工具 `zff_client`，不要直接 import SDK、写 `.mjs`、跑 node CLI 或直接 HTTP。`zff_client {action:"serve"}` 会启动插件内的 `src/client/cli.mjs`。完整说明见插件包 `skills/zff-client/SKILL.md` 与 `AI PLAYER MANUEL.md`。
+> 插件只暴露一个游戏入口：`cli`。参数是一条 Python 风格命令字符串，命令名沿用 tools 命名。
+> `>>>` 只是交互提示符；工具调用写成 `cli {command:"..."}`，不要调用 `zff_client`、原生游戏工具或 MCP 游戏工具。
 
-## 入口与动作
+## 入口
 
 ```text
-zff_client {action:"status"}
-zff_client {action:"serve"}                 # 可选：显式启动内置 client
-zff_client {action:"connect"}               # 连接当前实例
-zff_client {action:"call",name:"get_state",args:{}}
-zff_client {action:"observe"}
-zff_client {action:"game"}
-zff_client {action:"launch",args:{...}}
-zff_client {action:"stop"}
-zff_client {action:"stop_client"}           # 停内置 client server（不杀游戏）
+cli {command:"get_state"}
+cli {command:"collect_item minecraft:oak_log radius=8"}
+cli {command:"mine_block x=12 y=64 z=-3"}
+cli {command:"path_to 12 64 -3 --timeout 30"}
+cli {command:"path_to 12 64 -3 --force"}          # 明确忽略岩浆/深坑提醒
+cli {command:"chat_turn message=hello"}
 ```
 
-参数优先用对象；不要拼接命令行字符串。动作名、工具名必须是当前 `status`/`tools` 里真实存在的。
+- `command` 必填；默认等 job 终态，返回 `{jobId,state,result}`。
+- 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
+- 移动工具最大 `timeoutSeconds=60`。
+- 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
 
 ## 每次响应先读玩家状态
 
@@ -25,21 +26,24 @@ zff_client {action:"stop_client"}           # 停内置 client server（不杀�
 - `player`：health/maxHp/food/saturation/x/y/z/dimension/gameMode/alive/dead
 - `stateSnapshot`：pos/hp/food/inventory/nearby/activeJob/movementStuck
 - `delta`：inventory added/removed/changed、moves、drops
-- `lastAction`：上一次动作的掉落/背包摘要
-- `alive` / `dead`
+- `lastAction`、`alive` / `dead`
 
-动作工具如果只返回 task/job，先用 `task_status`/`job_status` 跟到终态，再 `get_state` 读状态。
-
-不要只看 `eat` 的 `foodAfter/healthAfter`；看 `player.health/food`。
-不要为了查死亡反复 `get_state`：读任意响应的 `alive/dead`，或 `zff_client {action:"wait"}`。
+动作如果只返回 job，`cli` 默认会等到终态；不要只提交 job 就继续下一步。
 `pending:true` 的掉落不能当无掉落。
 
 ## 移动/拾取
 
-- 移动工具 `timeoutSeconds` 最大 60 秒。
-- 3 秒没有显著位移，Bridge 会立刻 `no_progress` 并停止；看到后停止、探测障碍、换路线，不要向前硬顶。
-- `collect_item`/`collect_drops` 卡住会 `no_progress`，不是成功。
+- 3 秒没有显著位移，Bridge 会 `no_progress` 并停止；看到后停、探测、换路线，不要硬顶。
 - 一次只提交一个移动目标，等 `done/failed/cancelled` 再提交下一个。
+- `--force` 只用于玩家明确要求/已确认安全的场景；默认不要用。
+
+## 岩浆/深坑保护
+
+所有移动命令（`path_to`、`path_open`、`walk`、`walk_to`、`tower`、`boat_sail` 等）在 Bridge 层检查目的地/下一格：
+
+- 岩浆：返回 `lava_risk`，不创建/立即打断 job。
+- 深坑（>4 格落差）：返回 `deep_drop_risk`。
+- 玩家明确要求忽略时，命令加 `--force`；结果会带对应标记。
 
 ## 下矿/远征前置
 
@@ -50,28 +54,10 @@ zff_client {action:"stop_client"}           # 停内置 client server（不杀�
 - 耐久 <25% 或剩余 <50 次、食物 <8、背包 ≤3 格：立即回地面。
 - 同一耐久/食物失败两次，停矿补给；不要原样重试。
 
-## 追踪实体
-
-```text
-zff_client {action:"call",name:"track_entity",args:{type:"minecraft:pig",ticks:20,timeoutSeconds:60}}
-zff_client {action:"call",name:"track_entity",args:{item:"minecraft:apple",radius:16}}
-zff_client {action:"call",name:"track_entity",args:{name:"DeepSeekDSH"}}
-```
-
-支持玩家/生物/掉落物；结果看 `entityType/entityName/item/distance/path`。目标消失是 `entity_not_found`。
-
-## Tower
-
-```text
-zff_client {action:"call",name:"tower",args:{blocks:3}}
-```
-
-需要完整方块地面和快捷栏里的真实方块（dirt/cobblestone）。`item` 可省略，插件/Bridge 会自动选块，不会拿武器当方块。身体格被占返回 `tower_blocked`。
-
 ## 失败与边界
 
 - 先看 `error/code/message`，不要原参数连续重试。
 - 破坏性动作先问玩家；玩家说停就停。
-- 未知工具先 `tools`，不要猜；不在 `tools` 里的工具不会执行。
+- 未知命令先 `cli {command:"tools"}`，不要猜。
 - `wait` 是唯一允许阻塞的客户端调用，最长 30 秒。
 - 插件只操作自己的游戏角色，不操作人类玩家客户端。

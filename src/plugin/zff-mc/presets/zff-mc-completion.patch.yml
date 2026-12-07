@@ -41,7 +41,7 @@
               prefix: 'You are a Minecraft completion runner. Your job is to beat the game, not to chat.'
               # 操作铁律放 suffix：prefix 只留角色锚点，二者都进 system prompt。
               # Part A/B/C（prompts/{tools,rules,persona}.md）不走这里，是插件每步注入的消息。
-              suffix: '你是由模型 {{model}} 驱动的 Minecraft 通关执行者，也是 CR（主代理）：当前任务是把这个世界打通关（Ender Dragon → 出口返回），不是陪玩。游戏内的一切只能经由插件工具 `zff_client` 完成（status → serve/connect → call）；不臆测没有读到的状态；只读写本会话工作目录；执行由你直接派 job；每轮必须有实质推进，按阶段路线走，禁止以「请示 / 等待指令 / 汇报完就停」结束回合；只在阶段完成、真的被挡住或玩家问话时汇报。'
+              suffix: '你是由模型 {{model}} 驱动的 Minecraft 通关执行者，也是 CR（主代理）：当前任务是把这个世界打通关（Ender Dragon → 出口返回），不是陪玩。游戏内的一切只能经由插件工具 `cli`（Python 风格命令：`collect_item ...`）；不臆测没有读到的状态；只读写本会话工作目录；执行由你直接派 job；每轮必须有实质推进，按阶段路线走，禁止以「请示 / 等待指令 / 汇报完就停」结束回合；只在阶段完成、真的被挡住或玩家问话时汇报。'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
           - id: tool-fs-search

@@ -289,7 +289,13 @@ case "walk_to" -> walkTo(args);
         int blocks = MathUtil.clamp(Json.i(args, "blocks", 1), 1, 64);
         String item = Json.str(args, "item", null);
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 60), 1, 60);
-        return BridgeRuntime.jobs.create("tower", timeout, new TowerJob(blocks, item));
+        boolean force = Json.b(args, "force", false);
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            BlockPos target = player.blockPosition().above(blocks);
+            MovementSafety.requireSafe(player, target.getX() + 0.5, target.getY(), target.getZ() + 0.5, force);
+        }
+        return BridgeRuntime.jobs.create("tower", timeout, new TowerJob(blocks, item, force));
     }
 
     /** Ph8 M2.1: one cast only; timeout is the bite wait, job deadline adds a small margin. */
@@ -424,7 +430,11 @@ private static Object walkTo(JsonObject args) {
         int maxTicks = MathUtil.clamp(Json.i(args, "maxTicks", 300), 10, 1200);
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 60), 1, 600);
         boolean allowBreak = Json.b(args, "allowBreak", true);
-        return BridgeRuntime.jobs.create("walk_to", timeout, new WalkToJob(x, z, range, maxTicks, allowBreak));
+        boolean force = Json.b(args, "force", false);
+        LocalPlayer player = Minecraft.getInstance().player;
+        int y = player == null ? 64 : player.blockPosition().getY();
+        MovementSafety.requireSafe(player, x, y, z, force);
+        return BridgeRuntime.jobs.create("walk_to", timeout, new WalkToJob(x, z, range, maxTicks, allowBreak, force));
     }
 
     private static Object walk(JsonObject args) {
@@ -434,7 +444,13 @@ private static Object walkTo(JsonObject args) {
         boolean sprint = Json.b(args, "sprint", false);
         boolean up = Json.b(args, "up", false);
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 60), 1, 600);
-        return BridgeRuntime.jobs.create("walk", timeout, new WalkJob(yaw, ticks, jump, sprint, up));
+        boolean force = Json.b(args, "force", false);
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && !Float.isNaN(yaw)) {
+            double radians = Math.toRadians(yaw);
+            MovementSafety.requireAhead(player, -Math.sin(radians), Math.cos(radians), force);
+        }
+        return BridgeRuntime.jobs.create("walk", timeout, new WalkJob(yaw, ticks, jump, sprint, up, force));
     }
 
     private static Object digShaft(JsonObject args) {
@@ -573,7 +589,9 @@ private static Object walkTo(JsonObject args) {
         int timeout = timeoutSeconds(requestedTimeout, 300);
         Boolean allowBreak = args.has("allowBreak") ? Json.b(args, "allowBreak", false) : null;
         Boolean allowPlace = args.has("allowPlace") ? Json.b(args, "allowPlace", false) : null;
-        return BridgeRuntime.jobs.create("path_to", timeout, new PathJob(x, y, z, range, allowBreak, allowPlace));
+        boolean force = Json.b(args, "force", false);
+        MovementSafety.requireSafe(Minecraft.getInstance().player, x, y, z, force);
+        return BridgeRuntime.jobs.create("path_to", timeout, new PathJob(x, y, z, range, allowBreak, allowPlace, force));
     }
 
     private static Object pathOpen(JsonObject args, int requestedTimeout) {
@@ -588,7 +606,9 @@ private static Object walkTo(JsonObject args) {
         }
         int range = MathUtil.clamp(Json.i(args, "range", 0), 0, 64);
         int timeout = timeoutSeconds(requestedTimeout, 300);
-        return BridgeRuntime.jobs.create("path_open", timeout, new PathOpenJob(x, y, z, range));
+        boolean force = Json.b(args, "force", false);
+        MovementSafety.requireSafe(Minecraft.getInstance().player, x, y, z, force);
+        return BridgeRuntime.jobs.create("path_open", timeout, new PathOpenJob(x, y, z, range, false, force));
     }
 
     private static JsonObject pathStatus(JsonObject args) {        Jobs.Job job = requireJob(args);

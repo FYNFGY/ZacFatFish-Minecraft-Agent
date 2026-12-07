@@ -9,10 +9,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8')
 
 const tools = read('src/plugin/zff-mc/defaults/tools.md')
-assert.match(tools, /zff_client/)
-assert.match(tools, /action:"connect"/)
+assert.match(tools, /`cli`/)
+assert.match(tools, /command:"get_state"/)
 assert.match(tools, /get_state.*感知|感知响应/)
-assert.match(tools, /task_status/)
+assert.match(tools, /job_status|终态/)
 assert.doesNotMatch(tools, /所有工具响应顶层/)
 
 const rules = read('src/plugin/zff-mc/defaults/rules.md')
@@ -24,7 +24,7 @@ assert.doesNotMatch(rules, /已运行的独立 client/)
 
 const preset = read('src/plugin/zff-mc/presets/zff-mc.patch.yml')
 const suffix = preset.split('\n').find((line) => line.includes('suffix:')) || ''
-assert.match(suffix, /zff_client/)
+assert.match(suffix, /`cli`/)
 assert.doesNotMatch(suffix, /zff__\*/)
 
 const clientJs = read('src/plugin/zff-mc/client.js')

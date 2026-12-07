@@ -17,6 +17,10 @@ public final class Errors {
     public static final String UNBREAKABLE = "unbreakable";
     public static final String PROTECTED = "protected";
     public static final String WATER_RISK = "water_risk";
+    /** Movement would enter lava or cross a lava column. */
+    public static final String LAVA_RISK = "lava_risk";
+    /** Movement would step off a deep drop (> {@link MovementSafety#MAX_FALL_BLOCKS} blocks). */
+    public static final String DEEP_DROP_RISK = "deep_drop_risk";
     public static final String SERVER_REJECTED = "server_rejected";
     /**
      * 2026-11-01：服务端没有装本 mod（或协议不匹配）时，服务端通道不存在。

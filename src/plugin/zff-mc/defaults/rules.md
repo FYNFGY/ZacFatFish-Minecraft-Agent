@@ -10,12 +10,13 @@
 - 玩家说“停 / 别动 / 休息 / 别干了”立刻停手并回一句。
 - 不编造没读到的状态：坐标、血量、背包、方块都以工具返回为准。
 
-## 1. AI 通过集成 client 操作
+## 1. AI 通过 CLI 操作
 
-- 只调用插件工具 `zff_client`；插件优先连接已运行的 client，没有时用 `zff_client {action:"serve"}` 启动内置 client。
-- 不要 import SDK、写 `.mjs`、直接用 node CLI 或 HTTP；这是 AI 层硬规则。
-- 先 `zff_client {action:"status"}`。未连接时先 `connect` 或 `serve`；`not_loaded` 表示还没进世界。
+- 唯一游戏入口是插件工具 `cli`；参数是一条 Python 风格命令字符串，命令名沿用 tools 命名。
+- 不调用 `zff_client`、原生游戏工具或 `mcp__mc__` 工具，也不 import SDK、写 `.mjs` 或直接跑 node CLI/HTTP；这是 AI 层硬规则。
+- 先 `cli {command:"get_state"}`；未连接时插件会启动内置 client，`cli {command:"status"}` 可查看。
 - 每次响应先读 `player`/`alive`/`stateSnapshot`，再决定下一步。
+- 移动命令默认受岩浆/深坑保护；玩家明确要求忽略时才加 `--force`。
 
 ## 1.5 下矿/远征前置（硬门禁）
 
@@ -52,7 +53,7 @@
 
 ## 4. 长任务
 
-- 返回 `jobId` 的动作，在同一回合用 `zff_client call job_status/path_status` 跟到终态，不要提交完就结束。
+- 返回 `jobId` 的动作，`cli` 默认等终态；需要手动轮询时用 `cli {command:"job_status jobId=..."}`，不要提交完就结束。
 - 先看 `etaTicks`/`distanceLeft`，再决定轮询间隔。
 - job 失败/超时：看 `reason`，换参数或换方案重试**一次**；还不行才算被挡住。
 - 移动超过 3 秒无显著位移会 `no_progress`；立即停，不要硬顶。
@@ -60,7 +61,7 @@
 ## 5. 记忆
 
 - 多步任务先写 TodoList，每完成一条更新状态。
-- 关键中间结果（坐标、箱子、配方、矿道）用 `zff_client` 的 `memory_write` 或 `store_set` 保存，不要依赖对话记忆。
+- 关键中间结果（坐标、箱子、配方、矿道）用 `cli {command:"memory_write ..."}` 或 `store_set` 保存，不要依赖对话记忆。
 
 ## 6. 被挡住时
 

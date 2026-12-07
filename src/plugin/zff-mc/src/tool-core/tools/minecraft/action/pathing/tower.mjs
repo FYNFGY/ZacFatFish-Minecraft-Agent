@@ -5,6 +5,7 @@ reg('tower', '跳起并在脚下放方块，连续搭高 blocks 格；item 省�
     blocks: z.number().int().min(1).max(64).optional(),
     item: z.string().optional(),
     timeoutSeconds: z.number().int().min(1).max(60).optional(),
+    force: z.boolean().optional(),
   }, async (a) => {
     const h = a.blocks == null ? 1 : a.blocks;
     const p = await playerBlock();

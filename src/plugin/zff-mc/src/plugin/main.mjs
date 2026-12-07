@@ -47,6 +47,7 @@ import { applySettings, mergeSettings, readSettings, sanitizeSettingsPatch, sett
 import { createToolRuntime } from '../tool-core/runtime.mjs'
 import { selectInstance } from '../tool-core/bridge-client.mjs'
 import { makeTool } from '../tool-def.mjs'
+import { parseToolInvocation } from '../client/cli-command.mjs'
 import { LoopRuntime } from '../loop/loop-runtime.mjs'
 import { SessionMemory } from '../loop/session-memory.mjs'
 import { ROOT_TOOL_NAMES, ROOT_TOOL_SPECS } from '../root-tools/index.mjs'
@@ -1082,6 +1083,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       return READONLY_GAME_TOOLS.includes(short)
     }
     if (n.startsWith('zff_')) return true
+    if (n === 'cli') return true
     if (ALLOWED_HOST_TOOLS.includes(n)) return true
     return cfg.allowOtherTools.includes(n)
   }
@@ -1179,6 +1181,64 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   }
 
   const tools = {
+    cli: makeTool({
+      name: 'cli',
+      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。命令名沿用 tools 命名；默认等待 job 终态。',
+      parameters: {
+        command: { type: 'string', required: true },
+        wait: { type: 'boolean', required: false },
+        timeoutSeconds: { type: 'number', required: false },
+      },
+      timeoutMs: 300000,
+      render: (args, v) => JSON.stringify(v, null, 2),
+      execute: async (args, exec) => {
+        let command = String(args?.command ?? '').trim()
+        if (command.startsWith('>>>')) command = command.slice(3).trim()
+        const tokens = command.match(/"[^"]*"|'[^']*'|\S+/g) || []
+        const unquote = (s) => s.replace(/^['"]|['"]$/g, '')
+        const verb = String(tokens[0] || '').toLowerCase()
+        const ws = workspaceOf(exec?.agent) || cfg.workspaceDir || process.cwd()
+        const { api } = await ensureClientApi(ws)
+        // A few client-control verbs are not game tools; keep them so `>>> status` works.
+        if (['status', 'instances', 'connect', 'disconnect', 'tools', 'observe', 'tasks', 'game'].includes(verb)) {
+          try {
+            const result = verb === 'connect'
+              ? await api.connect(unquote(tokens[1] || ''))
+              : verb === 'disconnect' ? await api.disconnect()
+                : verb === 'tools' ? await api.tools()
+                  : verb === 'observe' ? await api.observe()
+                    : verb === 'tasks' ? await api.tasks()
+                      : verb === 'game' ? await api.game()
+                        : await api.status()
+            return { ok: true, command, tool: verb, result }
+          } catch (e) {
+            return { ok: false, command, tool: verb, error: e?.code || 'cli_error', message: String(e?.message || e) }
+          }
+        }
+        const invocation = parseToolInvocation(tokens.map(unquote))
+        let result
+        try {
+          result = await api.call(invocation.tool, invocation.args)
+        } catch (e) {
+          return { ok: false, command, tool: invocation.tool, args: invocation.args, error: e?.code || 'cli_error', message: String(e?.message || e) }
+        }
+        const wait = args?.wait !== false
+        const jobId = result?.jobId || result?.result?.value?.jobId || result?.result?.jobId
+        if (!wait || !jobId) return { ok: true, command, tool: invocation.tool, args: invocation.args, result }
+        const deadline = Date.now() + Math.max(1, Number(args?.timeoutSeconds) || 180) * 1000
+        let last = result
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 300))
+          try {
+            last = await api.call('job_status', { jobId })
+            const state = last?.state || last?.job?.state || last?.result?.state
+            if (['done', 'failed', 'cancelled'].includes(state)) break
+          } catch { /* keep polling */ }
+        }
+        const state = last?.state || last?.job?.state || last?.result?.state || 'unknown'
+        return { ok: state !== 'failed' && state !== 'cancelled', command, tool: invocation.tool, args: invocation.args, jobId, state, result: last }
+      },
+    }),
     zff_client: makeTool({
       name: 'zff_client',
       description: '集成 ZFF client：status/instances/connect/tools/call/observe/game/launch/stop/stop_client/wait/task/mods/packages/install/serve。没有运行中的 client 时可用 action:"serve" 启动插件内置 client。',
@@ -1889,8 +1949,13 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       const reg = service('tools')
       if (reg && typeof reg.register === 'function') {
-        for (const tool of Object.values(tools)) reg.register(tool)
-        log(`已注册 ${Object.keys(tools).length} 个工具：${Object.keys(tools).join(', ')}`)
+        for (const tool of Object.values(tools)) {
+          // CLI 版本只把命令行入口暴露给模型；zff_client 保留给插件内部/兼容 profile，
+          // 但不再作为 DeepSeek 可直接调用的工具。
+          if (cfg.clientOnly && tool.name === 'zff_client') continue
+          reg.register(tool)
+        }
+        log(`已注册 ${Object.values(tools).filter((t) => !(cfg.clientOnly && t.name === 'zff_client')).length} 个工具：${Object.values(tools).filter((t) => !(cfg.clientOnly && t.name === 'zff_client')).map((t) => t.name).join(', ')}`)
       } else {
         log('⚠️ 拿不到 tools 服务：工具不会注册（插件其余功能照常）')
       }

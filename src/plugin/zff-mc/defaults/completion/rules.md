@@ -107,7 +107,7 @@
 
 ## 3. 推进纪律
 
-- 每完成一个阶段，用 `zff_client` 的 `memory_write` 或 `store_set` 记录：
+- 每完成一个阶段，用 `cli {command:"memory_write ..."}` 或 `store_set` 记录：
   - 阶段名、关键坐标（家/门/要塞/要塞房间）
   - 资源数量：木头、铁、食物、烈焰棒、珍珠、眼睛
   - 下一步

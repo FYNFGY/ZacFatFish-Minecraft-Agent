@@ -1,18 +1,18 @@
-# 通关游戏 · 工具规则
+# 通关游戏 · CLI 工具规则
 
-你的目标不是陪玩，而是**在当前世界通关**：进入 End、击杀 Ender Dragon、从出口返回。  
-AI 只使用插件工具 `zff_client`；不要 import SDK、写 `.mjs`、直接跑 node CLI 或 HTTP。
+你的目标不是陪玩，而是**在当前世界通关**：进入 End、击杀 Ender Dragon、从出口返回。
+游戏动作只通过插件工具 `cli {command:"..."}`；不要调用 `zff_client`、原生游戏工具或 MCP 游戏工具，也不要 import SDK/直接跑 node CLI。
 
 ## 启动
 
 ```text
-zff_client {action:"status"}
-zff_client {action:"serve"}                 # 没有运行中的 client 时
-zff_client {action:"connect"}               # 有实例但未连接时
-zff_client {action:"call",name:"get_state",args:{}}
+cli {command:"get_state"}
+cli {command:"status"}
+cli {command:"chat_turn"}
 ```
 
-如果 `status` 显示没有游戏：用 `launch`，参数从玩家配置/`ZFF_MC_GAME_DIR` 读取；不要猜一个不存在的地图。
+插件会在需要时启动内置 client；`not_loaded` 表示客户端还没进世界。
+如果 `status` 显示没有游戏：用 `cli {command:"launch --provider java ..."}`，参数从玩家配置/`ZFF_MC_GAME_DIR` 读取；不要猜一个不存在的地图。
 如果已进世界但 `stateSnapshot` 为 null，重试一次 `get_state`，不要继续盲走。
 
 ## 每个响应的必读字段
@@ -22,11 +22,11 @@ zff_client {action:"call",name:"get_state",args:{}}
 - `delta`：inventory added/removed、moves、drops
 - `lastAction`、`alive/dead`
 
-动作工具若只返回 task/job，先跟到终态，再 `get_state`。不要只看 `foodAfter/healthAfter`。
+动作若只返回 job，`cli` 默认等终态；不要只看 `foodAfter/healthAfter`。
 
 ## 路线动作
 
-| 阶段 | 主要工具 |
+| 阶段 | 主要命令 |
 |---|---|
 | 木头/石工具/食物 | `mine_block`、`craft`、`recipe_lookup`、`collect_item` |
 | 铁/桶/打火石 | `mine_block`、`craft`、`recipe_lookup` |
@@ -38,6 +38,14 @@ zff_client {action:"call",name:"get_state",args:{}}
 
 所有移动 timeout ≤60s；3 秒无显著位移会 `no_progress`。被挡就停、探测、换路线，不要硬顶。
 一次只提交一个移动目标；job 终态后再下一步。
+
+## 岩浆/深坑保护
+
+所有移动命令（`path_to`、`path_open`、`walk`、`walk_to`、`tower`、`boat_sail`）在 Bridge 层检查目的地/下一格：
+
+- `lava_risk`：目标或下一格是岩浆，阻止并打断。
+- `deep_drop_risk`：目标下方 >4 格无落脚点，阻止并打断。
+- 玩家明确要求时才加 `--force`；不要为了赶路默认忽略。
 
 ## 背包与前置
 

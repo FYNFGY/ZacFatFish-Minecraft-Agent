@@ -166,9 +166,10 @@ export function runtimeFacts (facts = {}) {
   push('连接环境', facts.envBlocked && String(facts.envBlocked) !== 'ok' ? facts.envBlocked : null)
   push('已接管的实例', facts.instance)
   if (facts.clientOnly) {
-    push('游戏工具', '插件内置独立 client；用 `zff_client` 代理：`{action:"call",name:"...",args:{...}}`')
-    push('client', '先 `zff_client {action:"status"}`；未运行时 `{action:"serve"}` 启动内置 client；不要直接跑 node CLI/SDK/HTTP')
-    push('skill', '插件包内 `skills/zff-client/SKILL.md` 与 `AI PLAYER MANUEL.md` 是唯一工具说明')
+    push('游戏工具', '唯一入口 `cli`：`{command:"collect_item minecraft:oak_log radius=8"}`；命令名沿用 tools 命名')
+    push('CLI', 'Python 风格：`>>> get_state` / `>>> mine_block x=12 y=64 z=-3` / `>>> path_to 12 64 -3 --force`；默认等待 job 终态')
+    push('禁止', '不要调用原生游戏工具（zff/mcp 前缀都不行），也不要直接 import SDK 或跑 node CLI；所有游戏动作都通过 `cli`')
+    push('skill', '插件包内 `skills/zff-client/SKILL.md` 与 `AI PLAYER MANUEL.md` 是 CLI 命令参考')
   } else {
     push('游戏工具前缀', '`zff__*`（只有这些工具能操作游戏）')
     push('事件规则', '每个工具响应都带 `infoTxt: string[]` 并清零；`zff__query_event` 只拉取。看到 `CHAT` 先 `chat_turn`，看到 `WATCHDOG` 先 `job_cancel`/换方案；`zff__wait_event` 是唯一阻塞调用，最多 30 秒')

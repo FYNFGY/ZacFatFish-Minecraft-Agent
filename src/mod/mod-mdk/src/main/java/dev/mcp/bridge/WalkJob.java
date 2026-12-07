@@ -16,14 +16,20 @@ public final class WalkJob implements Jobs.TickTask {
     private final boolean jump;
     private final boolean sprint;
     private final boolean up;
+    private final boolean force;
     private int done;
 
     public WalkJob(float yaw, int ticks, boolean jump, boolean sprint, boolean up) {
+        this(yaw, ticks, jump, sprint, up, false);
+    }
+
+    public WalkJob(float yaw, int ticks, boolean jump, boolean sprint, boolean up, boolean force) {
         this.yaw = yaw;
         this.ticks = MathUtil.clamp(ticks, 1, 400);
         this.jump = jump;
         this.sprint = sprint;
         this.up = up;
+        this.force = force;
     }
 
     @Override
@@ -48,6 +54,18 @@ public final class WalkJob implements Jobs.TickTask {
             return;
         }
         ClientLevel level = Minecraft.getInstance().level;
+        float direction = Float.isNaN(yaw) ? player.getYRot() : yaw;
+        double radians = Math.toRadians(direction);
+        double dx = -Math.sin(radians);
+        double dz = Math.cos(radians);
+        if (!force) {
+            MovementSafety.Risk risk = MovementSafety.checkAhead(player, dx, dz, false);
+            if (risk != null) {
+                player.setDeltaMovement(0.0, player.getDeltaMovement().y, 0.0);
+                job.fail(risk.code, risk.message);
+                return;
+            }
+        }
         BlockPos head = player.blockPosition().above(2);
         boolean headBlocked = level != null && !level.getBlockState(head).isAir()
                 && !level.getBlockState(head).canBeReplaced();
@@ -58,10 +76,6 @@ public final class WalkJob implements Jobs.TickTask {
             player.jumpFromGround();
         }
         if (headBlocked) job.metric("headBlocked", head.toShortString());
-        float direction = Float.isNaN(yaw) ? player.getYRot() : yaw;
-        double radians = Math.toRadians(direction);
-        double dx = -Math.sin(radians);
-        double dz = Math.cos(radians);
         double dy = player.getDeltaMovement().y;
         if (up) {
             if (player.isInWater()) {
