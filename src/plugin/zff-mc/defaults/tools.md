@@ -22,6 +22,7 @@ cli {command:"chat_turn message=hello"}
 - 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
 - 移动工具最大 `timeoutSeconds=60`。
 - 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
+- 回地表/找地表：`cli {command:"surface-route"}` 默认只扫描并返回计划；确认后加 `--execute` 才移动。它复用内置事务脚本的算法（找开阔草地 → path_to → 必要时 force 重试）。
 
 ## `--force` 的挖掘语义
 

@@ -71,6 +71,19 @@ async function oneShot (fn) {
   }
 }
 
+async function waitClientTask (client, task, timeoutMs = 300_000) {
+  const taskId = task?.taskId || task?.id || task?.result?.taskId
+  if (!taskId) return task
+  const started = Date.now()
+  let last = task
+  while (Date.now() - started < timeoutMs) {
+    last = await client.task(taskId)
+    if (['done', 'failed', 'cancelled'].includes(last?.state)) return last
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  throw new Error(`script task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s`)
+}
+
 async function main () {
   if (cmd === '--') {
     const { runInteractive } = await import('./interactive.mjs')
@@ -97,6 +110,8 @@ async function main () {
   task <id>                     task status
   wait [--seconds N]            blocking wait_event (<=30s)
   script <file|-> [--timeout N] run transaction script
+  surface-route [--execute] [--radius 64] [--timeout 180] [--no-wait]
+                                dry-run or run the built-in surface escape script
   login                         official Microsoft device-code login
   accounts                      list stored accounts
   launch [--provider hmc|java] [--profile P] [--version V] [--game-dir INSTANCE] [--base-dir ROOT] [--server ADDR] [--headed|--headless] [--official|--offline] [--username NAME]
@@ -280,6 +295,24 @@ Global: --workspace DIR --home DIR --state-dir DIR --json`)
       await c.init()
       if (!c.active) await c.connect(opt('--instance'))
       return c.waitEvent({ timeoutSeconds: seconds })
+    }))
+    return
+  }
+
+  if (cmd === 'surface-route' || cmd === 'surface_route' || cmd === 'surface') {
+    const scriptUrl = new URL('./scripts/surface-route.js', import.meta.url)
+    let source = fs.readFileSync(scriptUrl, 'utf8')
+    const radius = Math.max(1, Math.min(64, Number(opt('--radius', 64)) || 64))
+    const pathTimeout = Math.max(10, Math.min(600, Number(opt('--timeout', 180)) || 180))
+    source = source
+      .replace('const SEARCH_RADIUS = 64', `const SEARCH_RADIUS = ${radius}`)
+      .replace('const PATH_TIMEOUT_MS = 180_000', `const PATH_TIMEOUT_MS = ${pathTimeout * 1000}`)
+    if (flag('--execute')) source = source.replace('const DRY_RUN = true', 'const DRY_RUN = false')
+    print(await oneShot(async (c) => {
+      await c.init()
+      if (!c.active) await c.connect(opt('--instance'))
+      const task = await c.runScript(source, { timeoutMs: pathTimeout * 1000 + 60_000 })
+      return flag('--no-wait') ? task : await waitClientTask(c, task, pathTimeout * 1000 + 90_000)
     }))
     return
   }
