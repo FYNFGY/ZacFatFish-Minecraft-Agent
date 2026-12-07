@@ -1,5 +1,42 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 8 轮
+
+### `dig_shaft` 结束后恢复快捷栏
+
+`DigJob` 记录开始时的 `selectedSlot`，在成功/失败/取消后恢复。
+
+真机（地表 y=35，开始时 selectedSlot=8）：
+
+```text
+dig_shaft level=38 mode=up force=true
+=> 中途 steps=1、mined=5
+job_cancel
+=> state=cancelled
+get_state.selectedSlot = 8
+```
+
+选择没有被留在临时镐/方块槽；取消路径也恢复。
+
+### 同一位置仍有一个 `dig_shaft up` 地形问题
+
+取消前：
+
+```text
+state=running
+steps=1, stuck=2, stuckMode=dig
+lastProbe 307,39,-64 / 307,38,-65 / 306,38,-64 均为 stone
+```
+
+说明在“斜面/不规则地表”起步时仍可能只推进 1 步后卡住；
+这个不是快捷栏恢复问题，下一轮继续用更平整的入口验证。
+
+### 仍待
+
+- 斜面起步的第 2 步目标/视线问题。
+- `delete_item` 极端地形。
+- 16 轮目标还差 8 轮。
+
 ## 第 7 轮
 
 ### `branch_mine` 在完整地面跑通
