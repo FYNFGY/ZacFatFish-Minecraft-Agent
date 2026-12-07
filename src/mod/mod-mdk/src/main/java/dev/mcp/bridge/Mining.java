@@ -262,7 +262,7 @@ public final class Mining {
         // at slot 6 was silently reverted to a near-broken slot 1 before every break.
         int selected = player.getInventory().selected;
         ItemStack selectedStack = player.getInventory().getItem(selected);
-        if (!tooWorn(selectedStack)) {
+        if (!tooWorn(selectedStack) && selectedStack.getDestroySpeed(state) > 1.0f) {
             int selRemaining = remaining(selectedStack);
             boolean selCorrect = selectedStack.isCorrectToolForDrops(state);
             if ((!needsCorrectTool || selCorrect) && (selRemaining < 0 || selRemaining > 1)) {
@@ -283,6 +283,9 @@ public final class Mining {
                 continue;
             }
             float speed = Math.max(1.0f, stack.getDestroySpeed(state));
+            if (speed <= 1.0f) {
+                continue;
+            }
             float score = speed + (correct ? 1000.0f : 0.0f);
             // Prefer the most worn tool at equal speed: near-broken pickaxes should be spent on cheap
             // blocks instead of sitting in the bag forever.
@@ -314,6 +317,9 @@ public final class Mining {
                 continue;
             }
             float speed = Math.max(1.0f, stack.getDestroySpeed(state));
+            if (speed <= 1.0f) {
+                continue;
+            }
             float score = speed + (correct ? 1000.0f : 0.0f);
             if (score > bestScore) {
                 bestScore = score;
@@ -342,6 +348,11 @@ public final class Mining {
                 continue;
             }
             float speed = Math.max(1.0f, stack.getDestroySpeed(state));
+            // A block item has destroy speed 1; picking diorite as the "tool" for stone makes the
+            // block take ~150 ticks and trips the 105-tick stall watchdog. No tool means hand.
+            if (speed <= 1.0f) {
+                continue;
+            }
             if (speed > bestSpeed) {
                 bestSpeed = speed;
                 best = i;
