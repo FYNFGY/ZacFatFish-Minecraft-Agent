@@ -1,5 +1,37 @@
 # 2026-12-07 · Goal 16 轮修复记录
 
+## 第 3 轮
+
+### 新发现：背包取镐是异步的
+
+`BlockMiner` 发现快捷栏没有镐时，会发菜单 SWAP 把背包镐换进快捷栏，
+但同一 tick 立刻 `bestToolSlot` 重新读背包——服务端还没同步，读到的仍是空，
+于是错误地退化成徒手挖。徒手挖石头需要约 150 tick，旧上限 105 tick，
+结果就是 `no_progress after 106 ticks`。
+
+修复：
+
+- 取镐后如果快捷栏仍未出现，返回 `WORKING` 等下一 tick 重试，最多 20 tick。
+- 徒手/空手挖掘把 `maxTicks` 提高到至少 220，允许 force 徒手挖石头。
+
+### 真机复测
+
+```text
+dig_shaft level=19 mode=up force=true
+=> mined=5, steps=1
+=> 仍 failed/no_progress after 106 ticks
+```
+
+比修复前（mined=2, steps=0）多爬了一步、多挖 3 格；但第二步仍在
+`308,20` 之类的上方石块上卡住，说明还有目标选择/视线问题，未解决。
+
+### 仍待
+
+- 第三步目标选择/视线问题。
+- 容器/furnace 实机。
+- `branch_mine`。
+- `delete_item` 捡回。
+
 ## 第 2 轮
 
 ### 真机复现：`path_to` 允许破障却不破障
@@ -8,7 +40,7 @@
 目标在墙后 `(306,16,-36)`。
 
 ```text
-path_to x=306 y=16 z=36 range=1
+path_to x=306 y=16 z=-36 range=1
 => state=failed
    error=no_progress
    message="movement_stuck: path_to moved < 0.35 blocks for >3s
@@ -36,15 +68,7 @@ path_to x=306 y=16 z=36 range=1
 - 排除空气/流体/无碰撞/不可破坏方块。
 - 用 `BlockMiner(..., force=true)` 自己挖掉阻挡，再重启 Baritone 路径。
 
-这样 `path_to` 不再依赖 Baritone 的挖掘，也不会在墙前空转。
-
-### 仍待
-
-- 用新 jar 在同一隧道重跑 `path_to` 验证。
-- `dig_shaft mode=up` 的二格净空。
-- `branch_mine` 鱼骨。
-
-### 追加真机验证（新 jar）
+### 真机复测（新 jar）
 
 在 1 格宽隧道放 1 格高圆石墙：
 
@@ -80,6 +104,7 @@ if (!air) pending.add(ceiling);
 
 修复后同一位置第一步已经能爬上去（steps=1），但第二步再次
 `no_progress after 106 ticks`；这个剩余问题记录到第 3 轮继续查。
+
 
 
 ## 第 1 轮
