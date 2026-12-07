@@ -1341,7 +1341,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         }
         const { api } = await ensureClientApi(ws)
         const readState = async () => {
-          try { return await api.call('get_state', { compact: true }) } catch { return null }
+          try { return await api.call('get_state', { compact: true, __internal: true }) } catch { return null }
         }
         // A few client-control verbs are not game tools; keep them so `>>> status` works.
         if (['status', 'instances', 'connect', 'disconnect', 'tools', 'observe', 'tasks', 'game'].includes(verb)) {
@@ -1394,7 +1394,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         while (Date.now() < deadline) {
           await new Promise((r) => setTimeout(r, 300))
           try {
-            last = await api.call('job_status', { jobId })
+            last = await api.call('job_status', { jobId, __internal: true })
             const state = jobStateOf(last)
             if (['done', 'failed', 'cancelled'].includes(state)) break
           } catch { /* keep polling */ }
