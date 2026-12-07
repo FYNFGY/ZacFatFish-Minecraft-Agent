@@ -455,7 +455,7 @@ const main = async () => {
     {
       // M0: zff_usage now reads the shared runtime/tool-usage.json written by the tool core.
       writeRt('tool-usage.json', {
-        version: 1,
+        version: 2,
         startedAt: Date.now() - 1000,
         total: 7,
         counts: { get_state: 5, tool_usage: 2 },

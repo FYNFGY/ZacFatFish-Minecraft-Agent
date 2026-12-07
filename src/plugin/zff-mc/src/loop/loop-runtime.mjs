@@ -130,7 +130,7 @@ export class LoopRuntime {
     this.observation = new ObservationCache({ runtime, workspace: this.workspace })
     this.taskPool = new TaskPool({
       now,
-      onCancelJob: async (jobId) => valueOf(await runtime.invoke('job_cancel', { jobId }, {})),
+      onCancelJob: async (jobId) => valueOf(await runtime.invoke('job_cancel', { jobId }, { internal: true })),
     })
     this.memory = new SessionMemory({ workspace: this.workspace, sessionId: this.sessionId })
     this.scriptRunner = new ScriptRunner({ runtime, observation: this.observation, taskPool: this.taskPool })
@@ -171,7 +171,7 @@ export class LoopRuntime {
     if (Array.isArray(args.positions) && args.positions[0]?.length >= 3) target = args.positions[0].slice(0, 3)
     else if (Number.isFinite(Number(args.x)) && Number.isFinite(Number(args.y)) && Number.isFinite(Number(args.z))) target = [Number(args.x), Number(args.y), Number(args.z)]
     try {
-      const q = await this.runtime.invoke('query_entities', { radius: 16, limit: 100 }, {})
+      const q = await this.runtime.invoke('query_entities', { radius: 16, limit: 100 }, { internal: true })
       const raw = q?.value ?? q ?? {}
       const items = itemDropsFrom(raw, target).filter((d) => d.distance == null || d.distance <= 16)
       return { ok: true, none: items.length === 0, radius: 16, target, items: items.slice(0, 40) }

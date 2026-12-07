@@ -23,6 +23,17 @@ export class ToolUsage {
     try {
       const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       if (!raw || typeof raw !== 'object') return;
+      // v1 counted the 1 Hz observation cache as user tool calls (get_state, scan_surface,
+      // reachable_synthese, ...), producing ~6 phantom calls per second. Archive it once and
+      // start a clean v2 history; internal calls are no longer recorded.
+      if (raw.version !== 2) {
+        try { fs.renameSync(this.file, this.file + '.legacy-v1-' + Date.now()); } catch { /* keep original */ }
+        this.startedAt = Date.now();
+        this.total = 0;
+        this.counts = Object.create(null);
+        this.lastUsedAt = Object.create(null);
+        return;
+      }
       if (raw.startedAt) this.startedAt = Number(raw.startedAt) || this.startedAt;
       if (raw.total) this.total = Number(raw.total) || 0;
       if (raw.counts && typeof raw.counts === 'object') {
@@ -57,7 +68,7 @@ export class ToolUsage {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const tmp = this.file + '.tmp';
       const body = JSON.stringify({
-        version: 1,
+        version: 2,
         startedAt: this.startedAt,
         total: this.total,
         counts: this.counts,

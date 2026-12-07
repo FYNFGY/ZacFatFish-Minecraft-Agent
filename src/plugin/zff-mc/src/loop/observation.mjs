@@ -96,7 +96,7 @@ export class ObservationCache {
     if (this.refreshing || !this.runtime) return this.snapshot()
     this.refreshing = true
     try {
-      const call = (name, args, timeout) => this.runtime.invoke(name, args || {}, {}).then(valueOf).catch(() => null)
+      const call = (name, args, timeout) => this.runtime.invoke(name, args || {}, { internal: true }).then(valueOf).catch(() => null)
       const [state, env, scan, entities, inv, reach] = await Promise.all([
         call('get_state', { compact: true }),
         call('query_env_info', {}),
