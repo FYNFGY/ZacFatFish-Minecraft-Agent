@@ -310,7 +310,15 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       const s = await connectLiveClient(api)
       return { api, home, started: false, status: s }
     } catch (e) {
-      if (e?.code !== 'client_not_running' || !start) throw e
+      // A stale client.json is common after a DSH restart: the file exists, but the old
+      // client process is gone. `fetch failed` / `disconnected` must also trigger a fresh
+      // embedded client, not just the "file missing" error.
+      const code = String(e?.code || '')
+      const recoverable = !code
+        || ['client_not_running', 'bad_endpoint', 'disconnected', 'unauthorized', 'timeout'].includes(code)
+        || code.startsWith('http_')
+        || /fetch failed|ECONN|socket|timeout/i.test(String(e?.message || ''))
+      if (!start || !recoverable) throw e
       await startEmbeddedClient(ws)
       // Server startup and client.json are not atomic; retry the status a few times.
       let last = e

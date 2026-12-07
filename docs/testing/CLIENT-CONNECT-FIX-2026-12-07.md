@@ -19,7 +19,7 @@ inWorld true
 
 ## 根因
 
-有 3 个问题叠在一起：
+有 5 个问题叠在一起：
 
 1. `refreshEnv()` 里旧的 `clientOnly` 分支直接：
 
@@ -45,6 +45,11 @@ inWorld true
 
 4. `readChat()` / `zff_shutdown` 的 `clientOnly` 分支也独立 `new ClientApi({ home: undefined })`，
    即使环境检查通过，聊天/下线仍会读默认目录。现统一走 `ensureClientApi(ws)`。
+
+5. **残留的 client.json**：DSH 重启后旧 client 进程已死，但
+   `D:\MC Agent Play\.zff-client\client.json` 还在。`ClientApi` 构造成功、`status` 报
+   `fetch failed/disconnected`；旧逻辑只对 `client_not_running` 启动新 client，于是永远连不上。
+   现在任何 endpoint 失联错误都会触发内嵌 client 重启并重新发现实例。
 
 ## 修复
 
