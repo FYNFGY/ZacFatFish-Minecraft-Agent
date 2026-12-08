@@ -453,12 +453,33 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   /** Client discovery via the CLI; falls back to the same core in-process if CLI is unavailable. */
   const checkClients = async (ws) => {
     if (cfg.clientOnly) {
+      let apiStatus = null
+      let home = null
       try {
-        const { api, home } = await ensureClientApi(ws)
-        const s = await api.status()
-        return { ok: !!s.connected, source: 'standalone', json: s, clients: s.instance ? [s.instance] : [], selected: s.instance || null, home, reason: s.connected ? null : 'not_connected', message: s.connected ? null : 'standalone client is not connected' }
-      } catch (e) {
-        return { ok: false, source: 'standalone', json: null, clients: [], selected: null, reason: 'client_not_running', message: e.message }
+        const got = await ensureClientApi(ws)
+        home = got.home
+        apiStatus = await got.api.status()
+        if (apiStatus?.connected) {
+          return { ok: true, source: 'standalone', json: apiStatus, clients: apiStatus.instance ? [apiStatus.instance] : [], selected: apiStatus.instance || null, home }
+        }
+      } catch { /* fall through to the direct CLI/bridge probe */ }
+      // A client API can be stale or disconnected while the Bridge itself is perfectly usable
+      // (this is exactly what made the UI say "menu" while game tools still worked). Probe the
+      // CLI directly; only report a block when both paths fail.
+      try {
+        const r = await runCliJson(['clients', '--json'], ws)
+        if (r.ok) {
+          const j = r.json || {}
+          const selected = j.selected || (Array.isArray(j.clients) && j.clients.length === 1 ? j.clients[0] : null)
+          if (j.ok === true && Number(j.count || 0) > 0) {
+            return { ok: true, source: 'cli-fallback', json: j, clients: Array.isArray(j.clients) ? j.clients : [], selected, home }
+          }
+        }
+      } catch { /* report the client API result below */ }
+      return {
+        ok: false, source: 'standalone', json: apiStatus, clients: apiStatus?.instance ? [apiStatus.instance] : [],
+        selected: null, home, reason: 'not_connected',
+        message: 'standalone client is not connected and the bridge probe found no live instance',
       }
     }
     const r = await runCliJson(['clients', '--json'], ws)
@@ -1572,16 +1593,37 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             return { state: r.state, at: r.at, by: r.by ?? null, label: r.state === 'running' ? '⏸ 进行中（会续跑）' : '▶ 已结束（不续跑）' }
           })(),
           // M0：客户端发现来自 zff-mc clients（core 等价实现）+ 选中的实例 + 阻塞原因
-          env: st?.env ? {
-            workspace: st.env.workspace,
-            cli: st.env.server,
-            server: st.env.server,
-            instance: st.env.instance ? { port: st.env.instance.port, username: st.env.instance.username, gameDir: st.env.instance.gameDir, inWorld: st.env.instance.inWorld, account: st.env.instance.account } : null,
-            blocked: st.env.blocked,
-            blockedText: st.env.blocked ? explainBlocked(st.env.blocked) : null,
-            source: st.env.source ?? null,
-            checkedAt: st.env.checkedAt ?? st.env.at ?? null,
-          } : null,
+          env: st?.env ? (() => {
+            const raw = st.env.server
+            // `server` can be the in-process runtime object (methods/closures); status must
+            // return plain JSON or the host rejects the whole tool result.
+            const server = raw && typeof raw === 'object'
+              ? {
+                  kind: raw.kind ?? 'cli',
+                  ok: raw.ok ?? true,
+                  runtimeVersion: raw.runtimeVersion ?? null,
+                  tools: raw.tools ?? null,
+                  workspace: raw.workspace ?? null,
+                  cli: raw.cli ?? null,
+                }
+              : (raw ?? null)
+            return {
+              workspace: st.env.workspace,
+              cli: server,
+              server,
+              instance: st.env.instance ? {
+                port: st.env.instance.port,
+                username: st.env.instance.username,
+                gameDir: st.env.instance.gameDir,
+                inWorld: st.env.instance.inWorld,
+                account: st.env.instance.account,
+              } : null,
+              blocked: st.env.blocked ?? null,
+              blockedText: st.env.blocked ? explainBlocked(st.env.blocked) : null,
+              source: st.env.source ?? null,
+              checkedAt: st.env.checkedAt ?? st.env.at ?? null,
+            }
+          })() : null,
           promptMode: agent ? promptPaths(agent).mode : null,
           prompts: (() => {
             const paths = agent ? promptPaths(agent) : { dir: promptDir, pkgRoot: defaultsRoot }
@@ -1889,9 +1931,15 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         if (!ws) return sendJson(res, 200, { ok: false, error: 'no_workspace' })
         const sid = sessionIdOf(agent)
         const r = readRun(ws, BOOT_ID, sid)
-        const env = agent?.id && agents.get(String(agent.id))?.env
-          ? agents.get(String(agent.id)).env
-          : (agents.size ? [...agents.values()][0]?.env ?? null : null)
+        // Read the bridge live instead of returning the connect-time inWorld snapshot: the
+        // latter stays "menu" after entering a world and made the header say the wrong thing.
+        const gate = await checkClients(ws)
+        const env = {
+          server: gate.selected || null,
+          instance: gate.selected || null,
+          blocked: gate.ok ? null : { kind: gate.reason || 'not_connected', detail: gate.message || null },
+          source: gate.source,
+        }
         return sendJson(res, 200, {
           ok: true,
           state: r.state,
@@ -1899,7 +1947,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           by: r.by,
           reset: r.reset === true,
           sessionId: sid,
-          game: env ? { server: env.server, instance: env.instance, blocked: env.blocked } : null,
+          game: env,
         })
       }
       if (path === '/api/zff-mc/run' && req.method === 'POST') {
@@ -1989,7 +2037,16 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             }
           }
         }
-        return sendJson(res, 200, { ok: true, state: w.state, at: w.at, sessionId: sessionIdOf(agent0), file: w.file, cli: gate?.json ?? null })
+        return sendJson(res, 200, {
+          ok: true, state: w.state, at: w.at, sessionId: sessionIdOf(agent0), file: w.file,
+          cli: gate?.json ?? null,
+          game: gate ? {
+            instance: gate.selected || null,
+            server: gate.selected || null,
+            blocked: gate.ok ? null : { kind: gate.reason || 'not_connected', detail: gate.message || null },
+            source: gate.source,
+          } : null,
+        })
       }
       if (path === '/api/zff-mc/pause' && req.method === 'POST') {
         const body = JSON.parse(await readBody(req) || '{}')

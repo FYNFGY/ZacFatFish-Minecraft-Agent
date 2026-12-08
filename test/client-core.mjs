@@ -21,13 +21,14 @@ const workspace = path.join(tmp, 'workspace')
 fs.mkdirSync(path.join(stateDir, 'instances'), { recursive: true })
 fs.mkdirSync(workspace, { recursive: true })
 const token = 'test-token-123'
+let bridgeInWorld = true
 
 const fake = http.createServer(async (req, res) => {
   const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
   if (req.url === '/health') return send(200, { ok: true })
   if (req.url === '/info') {
     return send(200, {
-      ok: true, player: 'FakePlayer', account: 'Offline', inWorld: true,
+      ok: true, player: 'FakePlayer', account: 'Offline', inWorld: bridgeInWorld,
       gameDir: workspace, bridgeVersion: '0.2.0', mcVersion: '1.21.1', loader: 'NeoForge',
       mods: { create: true, jei: true, xaerominimap: false },
       modVersions: { create: '6.0.1', jei: '19.1.0' },
@@ -80,6 +81,12 @@ try {
   assert.equal(list[0].occupied, false)
   await a.connect()
   assert.equal(a.status().connected, true)
+  // status() is a connect-time snapshot; statusLive() must follow the bridge into/out of a world.
+  bridgeInWorld = false
+  assert.equal(a.status().instance.inWorld, true)
+  assert.equal((await a.statusLive()).instance.inWorld, false)
+  bridgeInWorld = true
+  assert.equal((await a.statusLive()).instance.inWorld, true)
   const names = a.listTools().map((t) => t.name)
   assert.ok(names.includes('create_action'))
   assert.ok(!names.includes('query_xaero_map'))

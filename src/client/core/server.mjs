@@ -55,7 +55,7 @@ export async function startServer ({ client, home, port = 0, token = null, onShu
       if (p === '/health') return json(res, 200, { ok: true, pid: process.pid, version: '0.1.0' })
       if (!auth(req, tokenValue)) return json(res, 401, { ok: false, error: 'unauthorized' })
 
-      if (req.method === 'GET' && p === '/v1/status') return json(res, 200, client.status())
+      if (req.method === 'GET' && p === '/v1/status') return json(res, 200, await client.statusLive())
       if (req.method === 'GET' && p === '/v1/game') return json(res, 200, client.gameStatus())
       if (req.method === 'GET' && p === '/v1/mods') return json(res, 200, client.modInfo())
       if (req.method === 'GET' && p === '/v1/packages') return json(res, 200, client.modInfo().packages)
