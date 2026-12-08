@@ -122,7 +122,7 @@ const compactPlayer = (p) => {
 
 const compactInventory = (inv) => {
   if (!inv) return null
-  let used = number(inv.usedSlots)
+  let used = number(inv.usedSlots ?? inv.used)
   let free = number(inv.freeSlots)
   let total = number(inv.totalSlots ?? inv.total) || 36
   const slots = Array.isArray(inv.slots) ? inv.slots : null
@@ -132,18 +132,12 @@ const compactInventory = (inv) => {
   if (used === null) used = 0
   if (free === null) free = Math.max(0, total - used)
   const full = inv.inventoryFull === true || (total > 0 && used >= total)
-  const source = Array.isArray(inv.items) ? inv.items : (Array.isArray(inv.slots) ? inv.slots : [])
-  const items = source
-    .filter((s) => s && s.id && s.id !== 'minecraft:air' && Number(s.count) > 0)
-    .slice(0, 36)
-    .map((s) => ({ id: String(s.id), count: Number(s.count) }))
   return {
     usedSlots: used,
     freeSlots: free,
     totalSlots: total,
     full,
     fullness: total > 0 ? Math.round((used / total) * 100) / 100 : 0,
-    items,
   }
 }
 
@@ -237,6 +231,8 @@ export function buildPlayerView (o = {}) {
     player,
     inventory,
   }
+  if (o.jobId) view.jobId = String(o.jobId)
+  if (o.state) view.state = String(o.state)
   if (o.error) view.error = String(o.error)
   if (o.message) view.message = String(o.message).slice(0, MESSAGE_CHARS)
   return view

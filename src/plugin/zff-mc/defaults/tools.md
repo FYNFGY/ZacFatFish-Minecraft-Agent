@@ -9,18 +9,19 @@
 cli {command:"get_state"}
 cli {command:"collect_item minecraft:oak_log radius=8"}
 cli {command:"mine_block x=12 y=64 z=-3"}
-cli {command:"path_to 12 64 -3 --timeout 30"}
+cli {command:"path_to 12 64 -3"}                     # 立即返回 jobId，随后轮询
 cli {command:"path_to 12 64 -3 --force"}          # 明确忽略岩浆/深坑提醒
 cli {command:"chat_turn message=hello"}
 ```
 
-- `command` 必填；默认等 job 终态。游戏工具只返回当前玩家状态：
-  `{ok,tool,player,inventory,error?,message?}`。
+- `command` 必填；游戏工具**立即返回**，不等待、不设 timeout：
+  `{ok,tool,player,inventory,jobId?,state?,error?,message?}`。
+- 有 `jobId` 时，LLM 用 `cli {command:"query_job_status jobId=<id>"}` 轮询，直到 `state` 为 `done`/`failed`/`cancelled`；不要原地等。
 - 玩家没点「开始游戏」时，游戏命令返回 `not_started`；只有 `status`/`instances`/
   `serve`/`connect`/`disconnect`/`stop_client`/`tools`/`game`/`tasks` 等控制命令可用。
 - 不返回动作自身的 `result`，也不返回 `infoTxt`/job metrics；成功与否看 `ok`，位置/背包变化看 `player`/`inventory`，失败看 `error`/`message`。
 - 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
-- 移动工具最大 `timeoutSeconds=60`。
+- 不提供 `--timeout`/`timeoutSeconds`；长任务靠轮询 `query_job_status`。
 - 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
 - 回地表/找地表：`cli {command:"surface-route"}` 默认只扫描并返回计划；确认后加 `--execute` 才移动。它复用内置事务脚本的算法（找开阔草地 → path_to → 必要时 force 重试）。
 
@@ -37,12 +38,13 @@ cli {command:"chat_turn message=hello"}
 每个游戏工具响应只包含当前玩家状态：
 
 - `ok` / `tool`：动作是否成功、工具名
-- `player`：health/food/air/坐标/维度/alive 等最小状态
-- `inventory`：`usedSlots/freeSlots/full/fullness/items`（物品 id + count）
+- `player`：health/food/空气/坐标/维度/alive 等最小状态
+- `inventory`：`usedSlots/freeSlots/totalSlots/full/fullness`；**只说明是否快满，不列物品**
+- `jobId` / `state`：仅动作提交了异步任务时返回，用于轮询
 - `error` / `message`：失败原因（仅失败时）
 
-不再返回 `infoTxt`、`result`、`jobId`、`state`、`stateSnapshot`、扫描结果或 job metrics。
-需要知道动作结果时，看 `ok`、玩家位置/背包变化和 `error`；需要环境细节时单独用感知工具。
+不再返回 `infoTxt`、`result`、`stateSnapshot`、扫描结果、物品清单或 job metrics。
+需要知道动作结果时，看 `ok`、玩家位置/背包 fullness 和 `error`；需要环境细节时单独用感知工具。
 控制命令（`status`/`instances` 等）仍返回连接摘要。
 
 - `inventory_swap.fromSlot` 是背包槽 0..35（0..8 快捷栏，9..35 主背包），不是容器菜单槽；`hotbarSlot` 是 0..8。
@@ -50,7 +52,7 @@ cli {command:"chat_turn message=hello"}
 ## 移动/拾取
 
 - 3 秒没有显著位移，Bridge 会 `no_progress` 并停止；看到后停、探测、换路线，不要硬顶。
-- 一次只提交一个移动目标，等 `done/failed/cancelled` 再提交下一个。
+- 一次只提交一个移动目标，然后用 `query_job_status` 轮询到 `done/failed/cancelled` 再提交下一个。
 - `path_to` 默认允许 Baritone 破障（`allowBreak` 默认 true）；不想破坏地形时显式 `allowBreak=false`。
 - `walk_to` 只处理短距离直线/台阶；被工作台等实体方块挡住时改用 `path_to`，不要原地跳。
 - `--force` 只用于玩家明确要求/已确认安全的场景；默认不要用。
@@ -76,5 +78,5 @@ cli {command:"chat_turn message=hello"}
 - 先看 `error/code/message`，不要原参数连续重试。
 - 破坏性动作先问玩家；玩家说停就停。
 - 未知命令先 `cli {command:"tools"}`，不要猜。
-- `wait` 是唯一允许阻塞的客户端调用，最长 30 秒。
+- 不要用 `wait` 等 job；轮询 `query_job_status`。只有 `wait_event` 可短暂等待游戏事件。
 - 插件只操作自己的游戏角色，不操作人类玩家客户端。

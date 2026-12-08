@@ -36,8 +36,8 @@ cli {command:"chat_turn"}
 | 眼睛/要塞 | `craft`、`eye_throw`、`triangulate`、`dig_tunnel` |
 | 末地/水晶/龙 | `path_to`、`combat_attack`、`place_block`、`tower` |
 
-所有移动 timeout ≤60s；3 秒无显著位移会 `no_progress`。被挡就停、探测、换路线，不要硬顶。
-一次只提交一个移动目标；job 终态后再下一步。
+移动工具不设 timeout，立即返回 jobId；用 `query_job_status` 轮询。3 秒无显著位移会 `no_progress`。被挡就停、探测、换路线，不要硬顶。
+一次只提交一个移动目标；轮询到 job 终态后再下一步。
 
 ## 岩浆/深坑保护
 

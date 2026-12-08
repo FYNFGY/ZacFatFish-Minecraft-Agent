@@ -18,7 +18,7 @@ r = parseToolInvocation(['mine_block', '12', '64', '-3'])
 assert.deepEqual(r.args, { x: 12, y: 64, z: -3 })
 
 r = parseToolInvocation(['path_to', '12', '64', '-3', '--force', '--timeout', '30'])
-assert.deepEqual(r.args, { force: true, timeoutSeconds: 30, x: 12, y: 64, z: -3 })
+assert.deepEqual(r.args, { force: true, x: 12, y: 64, z: -3 })
 
 r = parseToolInvocation(['chat_turn', 'message=hello'])
 assert.equal(r.args.message, 'hello')

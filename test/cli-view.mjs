@@ -94,6 +94,8 @@ assert.equal(playerOnly.ok, true)
 assert.equal(playerOnly.player.x, 9)
 assert.equal(playerOnly.player.food, 18)
 assert.equal(playerOnly.inventory.usedSlots, 2)
+assert.equal(playerOnly.inventory.full, false)
+assert.ok(!('items' in playerOnly.inventory), 'player-only inventory must not list items')
 assert.deepEqual(Object.keys(playerOnly).sort(), ['inventory', 'ok', 'player', 'tool'])
 const playerOnlyText = JSON.stringify(playerOnly)
 for (const forbidden of ['result', 'infoTxt', 'stateSnapshot', 'scanSurface', 'reachability', 'inventoryDetail']) {
@@ -101,4 +103,12 @@ for (const forbidden of ['result', 'infoTxt', 'stateSnapshot', 'scanSurface', 'r
 }
 assert.ok(playerOnlyText.length < 512, `player-only view too large: ${playerOnlyText.length}`)
 
-console.log('CLI view OK: player/inventory/items/infoTxt/result, large snapshots stripped')
+const fullInventory = buildPlayerView({
+  ok: true, tool: 'get_state',
+  playerState: { player: { x: 0, y: 64, z: 0, health: 20, food: 20 }, inventory: { used: 36, total: 36, freeSlots: 0 } },
+})
+assert.equal(fullInventory.inventory.full, true)
+assert.equal(fullInventory.inventory.fullness, 1)
+assert.equal(fullInventory.inventory.usedSlots, 36)
+
+console.log('CLI view OK: player-only game view / compact control view')
