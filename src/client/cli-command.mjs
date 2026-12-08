@@ -101,7 +101,7 @@ export function parseToolInvocation (tokens, base = {}) {
     if (tok === '--args-file') { i++; continue }
     if (tok === '--force') { out.force = true; continue }
     if (tok === '--no-force') { out.force = false; continue }
-    if (tok === '--timeout') { out.timeoutSeconds = number(list[++i]); continue }
+    if (tok === '--timeout') { i++; continue } // no tool-call timeout; poll query_job_status instead
     if (tok.startsWith('--') && tok.includes('=')) {
       const eq = tok.indexOf('=')
       out[tok.slice(2, eq)] = scalar(tok.slice(eq + 1))

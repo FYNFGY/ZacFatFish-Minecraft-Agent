@@ -60,9 +60,9 @@
 
 ## 4. 长任务
 
-- 返回 `jobId` 的动作，`cli` 默认等终态；需要手动轮询时用 `cli {command:"job_status jobId=..."}`，不要提交完就结束。
-- 先看 `etaTicks`/`distanceLeft`，再决定轮询间隔。
-- job 失败/超时：看 `reason`，换参数或换方案重试**一次**；还不行才算被挡住。
+- 返回 `jobId` 的动作不会等待；立即用 `cli {command:"query_job_status jobId=..."}` 轮询，直到 `done/failed/cancelled`，不要提交完就结束。
+- 不做 tool timeout；长任务只靠轮询状态，看到 `state`/`error` 再决定下一步。
+- job 失败：看 `error`，换参数或换方案重试**一次**；还不行才算被挡住。
 - 移动超过 3 秒无显著位移会 `no_progress`；立即停，不要硬顶。
 
 ## 5. 记忆

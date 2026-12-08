@@ -1313,13 +1313,10 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   const tools = {
     cli: makeTool({
       name: 'cli',
-      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。游戏工具只返回当前 player / inventory；控制命令（status/instances 等）仍返回连接摘要。默认等待 job 终态。',
+      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令。游戏工具立即返回当前 player / inventory 和 jobId/state，不等待、不设 timeout；用 `query_job_status jobId=...` 轮询直到 done/failed/cancelled。控制命令（status/instances 等）仍返回连接摘要。',
       parameters: {
         command: { type: 'string', required: true },
-        wait: { type: 'boolean', required: false },
-        timeoutSeconds: { type: 'number', required: false },
       },
-      timeoutMs: 300000,
       render: (args, v) => JSON.stringify(v),
       execute: async (args, exec) => {
         let command = String(args?.command ?? '').trim()
@@ -1333,6 +1330,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         // before the player presses ▶, only client-control/status commands are allowed.
         const CLI_IDLE_ALLOWED = new Set([
           'status', 'instances', 'serve', 'stop_client', 'connect', 'disconnect', 'tools', 'game', 'tasks',
+          'query_job_status', 'job_status',
         ])
         if (cfg.requireRunSwitch !== false && verb && !CLI_IDLE_ALLOWED.has(verb)) {
           let runState = 'idle'
@@ -1364,6 +1362,37 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const readState = async () => {
           try { return await api.call('get_state', { compact: true, __internal: true }) } catch { return null }
         }
+        const jobStateOf = (v) => v?.result?.state || v?.job?.state || v?.state || null
+        const jobErrorOf = (v) => v?.result?.error || v?.job?.error || v?.error || null
+        const jobMessageOf = (v) => v?.result?.message || v?.job?.message || v?.message || null
+        if (verb === 'query_job_status' || verb === 'job_status') {
+          const jobArg = tokens.slice(1).find((t) => /^(jobId|job_id)=/i.test(unquote(t)))
+          const jobId = jobArg ? unquote(String(jobArg).split('=').slice(1).join('=')) : unquote(tokens[1] || '')
+          if (!jobId) {
+            return buildPlayerView({
+              ok: false, tool: verb, playerState: await readState(),
+              error: 'missing_job_id', message: '用法：query_job_status jobId=<jobId>',
+            })
+          }
+          try {
+            const job = await api.call('job_status', { jobId, __internal: true })
+            const state = jobStateOf(job) || 'unknown'
+            return buildPlayerView({
+              ok: !['failed', 'cancelled'].includes(state),
+              tool: verb,
+              playerState: await readState(),
+              freshPlayerOnly: true,
+              jobId, state,
+              error: jobErrorOf(job),
+              message: jobMessageOf(job),
+            })
+          } catch (e) {
+            return buildPlayerView({
+              ok: false, tool: verb, playerState: await readState(),
+              jobId, error: e?.code || 'cli_error', message: String(e?.message || e),
+            })
+          }
+        }
         // A few client-control verbs are not game tools; keep them so `>>> status` works.
         if (['status', 'instances', 'connect', 'disconnect', 'tools', 'observe', 'tasks', 'game'].includes(verb)) {
           try {
@@ -1394,41 +1423,25 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           }
         }
         const invocation = parseToolInvocation(tokens.map(unquote))
+        // No tool-call timeout: the LLM polls query_job_status for long jobs.
+        delete invocation.args.timeoutSeconds
+        delete invocation.args.wait
         let result
         try {
           result = await api.call(invocation.tool, invocation.args)
         } catch (e) {
           return buildPlayerView({ ok: false, tool: invocation.tool, error: e?.code || 'cli_error', message: String(e?.message || e) })
         }
-        const wait = args?.wait !== false
         const jobId = result?.jobId || result?.result?.value?.jobId || result?.result?.jobId
-        if (!wait || !jobId) {
-          const playerState = invocation.tool === 'get_state' ? result : await readState()
-          return buildPlayerView({
-            ok: true, tool: invocation.tool, playerState,
-            freshPlayerOnly: invocation.tool !== 'get_state',
-          })
-        }
-        const jobStateOf = (v) => v?.result?.state || v?.job?.state || v?.state
-        const deadline = Date.now() + Math.max(1, Number(args?.timeoutSeconds) || 180) * 1000
-        let last = result
-        while (Date.now() < deadline) {
-          await new Promise((r) => setTimeout(r, 300))
-          try {
-            last = await api.call('job_status', { jobId, __internal: true })
-            const state = jobStateOf(last)
-            if (['done', 'failed', 'cancelled'].includes(state)) break
-          } catch { /* keep polling */ }
-        }
-        const jobState = jobStateOf(last) || 'unknown'
-        const playerState = await readState()
+        const playerState = invocation.tool === 'get_state' ? result : await readState()
         return buildPlayerView({
-          ok: jobState !== 'failed' && jobState !== 'cancelled',
+          ok: result?.ok !== false,
           tool: invocation.tool,
           playerState,
-          freshPlayerOnly: true,
-          error: last?.result?.error || last?.job?.error || last?.error || null,
-          message: last?.result?.message || last?.job?.message || last?.message || null,
+          freshPlayerOnly: invocation.tool !== 'get_state',
+          ...(jobId ? { jobId, state: jobStateOf(result) || 'queued' } : {}),
+          error: result?.error || result?.result?.error || null,
+          message: result?.message || result?.result?.message || null,
         })
       },
     }),

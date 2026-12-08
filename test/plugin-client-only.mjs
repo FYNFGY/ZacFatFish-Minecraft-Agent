@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /** CLI-only plugin: one `cli` game entry; zff_client/native game tools are hidden. */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -22,6 +22,8 @@ const fake = http.createServer((req, res) => {
   if (req.url === '/v1/status') return send(200, { ok: true, connected: true, instance: { id: 'x', port: 1, username: 'Bot' } })
   if (req.url === '/v1/tools') return send(200, { ok: true, tools: [{ name: 'get_state' }] })
   if (req.url === '/v1/tools/get_state') return send(200, { ok: true, player: { x: 1, y: 64, z: 2, health: 20 }, inventory: { usedSlots: 0, freeSlots: 36, totalSlots: 36 } })
+  if (req.url === '/v1/tools/mine_block') return send(200, { ok: true, jobId: 'j-test', state: 'queued' })
+  if (req.url === '/v1/tools/job_status') return send(200, { ok: true, jobId: 'j-test', state: 'done' })
   send(404, { ok: false })
 })
 await new Promise((r) => fake.listen(0, '127.0.0.1', r))
@@ -63,6 +65,15 @@ try {
   const r = await cli.execute({ command: 'get_state' }, {})
   assert.equal(r.ok, true, JSON.stringify(r))
   assert.equal(r.player?.health, 20, JSON.stringify(r))
+  const job = await cli.execute({ command: 'mine_block 1 2 3' }, {})
+  assert.equal(job.ok, true, JSON.stringify(job))
+  assert.equal(job.jobId, 'j-test', JSON.stringify(job))
+  assert.equal(job.state, 'queued', JSON.stringify(job))
+  assert.equal(job.result, undefined, 'must not return action result')
+  const polled = await cli.execute({ command: 'query_job_status jobId=j-test' }, {})
+  assert.equal(polled.ok, true, JSON.stringify(polled))
+  assert.equal(polled.state, 'done', JSON.stringify(polled))
+  assert.equal(polled.player?.health, 20, JSON.stringify(polled))
   console.log('plugin CLI-only OK: cli entry, no zff_client/native game tools, command routes to client')
 } finally {
   plugin.stop()
