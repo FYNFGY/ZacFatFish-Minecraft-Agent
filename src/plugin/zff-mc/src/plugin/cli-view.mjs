@@ -1,0 +1,223 @@
+/**
+ * CLI view: the agent sees only what it needs to make the next decision.
+ *
+ * Hard rule: no blocks, terrain scans, surface maps, reachability maps, entity lists,
+ * block queries, inventory slot dumps or raw tool payloads. Those fields caused each
+ * `cli` response to be 100 KB+ and exhausted the model context.
+ */
+
+const PLAYER_FIELDS = [
+  'name', 'x', 'y', 'z', 'blockX', 'blockY', 'blockZ',
+  'health', 'maxHealth', 'maxHp', 'food', 'saturation', 'air', 'maxAir',
+  'alive', 'onGround', 'inWater', 'underWater', 'sleeping',
+  'dimension', 'selectedSlot', 'gameMode',
+]
+
+const INFO_MAX = 8
+const INFO_CHARS = 160
+const MESSAGE_CHARS = 300
+const RESULT_CHARS = 600
+const RESULT_ITEMS = 120
+const RESULT_SKIP = new Set([
+  'stateSnapshot', 'scanSurface', 'surfaceScan', 'areaScan', 'reachability',
+  'layerFoot', 'world', 'inventoryDetail', 'player', 'infoTxt', 'cleared',
+  'interrupt', 'bridge', 'screen',
+])
+
+const number = (v) => {
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null
+}
+
+const compactValue = (v, depth = 0) => {
+  if (v === null || v === undefined) return v
+  if (typeof v === 'number' || typeof v === 'boolean') return v
+  if (typeof v === 'string') return v.length > RESULT_CHARS ? v.slice(0, RESULT_CHARS) + '…' : v
+  if (depth > 4) return undefined
+  if (Array.isArray(v)) {
+    return v.slice(0, RESULT_ITEMS).map((x) => compactValue(x, depth + 1))
+  }
+  if (typeof v === 'object') {
+    const out = {}
+    for (const [k, val] of Object.entries(v)) {
+      if (RESULT_SKIP.has(k)) continue
+      const c = compactValue(val, depth + 1)
+      if (c !== undefined) out[k] = c
+    }
+    return out
+  }
+  return undefined
+}
+
+const compactResult = (raw) => {
+  if (!raw || typeof raw !== 'object') return null
+  const candidates = [
+    raw?.result, raw?.result?.result, raw?.result?.value,
+    raw?.value, raw?.job?.result, raw,
+  ]
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== 'object') continue
+    const cleaned = compactValue(candidate)
+    if (!cleaned || typeof cleaned !== 'object') continue
+    const useful = Object.keys(cleaned).filter((k) => !['ok', 'jobId', 'tool', 'state'].includes(k))
+    if (!useful.length) continue
+    // Avoid returning the same player/world object as a duplicate result.
+    if (cleaned.player && useful.length === 1) continue
+    return cleaned
+  }
+  return null
+}
+
+const rootsOf = (raw, playerState) => {
+  const roots = []
+  const push = (v) => {
+    if (!v || typeof v !== 'object' || roots.includes(v)) return
+    roots.push(v)
+  }
+  const pushTree = (v) => {
+    if (!v || typeof v !== 'object') return
+    // The loop envelope's top-level player/state is often the observation snapshot taken
+    // BEFORE the call. The actual tool result is nested under result/value and is fresh.
+    push(v?.result?.result)
+    push(v?.result?.value)
+    push(v?.result)
+    push(v?.value)
+    push(v?.job?.result)
+    push(v?.job)
+    push(v?.state)
+    push(v)
+    push(v?.snapshot)
+    push(v?.stateSnapshot)
+  }
+  pushTree(playerState)
+  pushTree(raw)
+  return roots
+}
+
+const firstPlayer = (roots) => {
+  for (const r of roots) {
+    const p = r?.player
+    if (p && typeof p === 'object') return p
+  }
+  return null
+}
+
+const firstInventory = (roots, player) => {
+  if (player?.inventory && typeof player.inventory === 'object') return player.inventory
+  for (const r of roots) {
+    if (r?.inventory && typeof r.inventory === 'object') return r.inventory
+  }
+  return null
+}
+
+const compactPlayer = (p) => {
+  if (!p) return null
+  const out = {}
+  for (const k of PLAYER_FIELDS) {
+    if (p[k] === undefined || p[k] === null) continue
+    out[k] = typeof p[k] === 'number' ? number(p[k]) : p[k]
+  }
+  return out
+}
+
+const compactInventory = (inv) => {
+  if (!inv) return null
+  let used = number(inv.usedSlots)
+  let free = number(inv.freeSlots)
+  let total = number(inv.totalSlots ?? inv.total) || 36
+  const slots = Array.isArray(inv.slots) ? inv.slots : null
+  if (used === null && slots) {
+    used = slots.filter((s) => s && s.id && s.id !== 'minecraft:air').length
+  }
+  if (used === null) used = 0
+  if (free === null) free = Math.max(0, total - used)
+  const full = inv.inventoryFull === true || (total > 0 && used >= total)
+  const source = Array.isArray(inv.items) ? inv.items : (Array.isArray(inv.slots) ? inv.slots : [])
+  const items = source
+    .filter((s) => s && s.id && s.id !== 'minecraft:air' && Number(s.count) > 0)
+    .slice(0, 36)
+    .map((s) => ({ id: String(s.id), count: Number(s.count) }))
+  return {
+    usedSlots: used,
+    freeSlots: free,
+    totalSlots: total,
+    full,
+    fullness: total > 0 ? Math.round((used / total) * 100) / 100 : 0,
+    items,
+  }
+}
+
+const infoTexts = (roots) => {
+  const out = []
+  const add = (v) => {
+    if (typeof v === 'string') out.push(v)
+    else if (v && typeof v === 'object') {
+      if (typeof v.text === 'string') out.push(v.text)
+      else if (typeof v.message === 'string') out.push(v.message)
+    }
+  }
+  for (const r of roots) {
+    const list = r?.infoTxt
+    if (Array.isArray(list)) for (const x of list) add(x)
+    if (Array.isArray(r?.cleared)) for (const x of r.cleared) add(x)
+  }
+  const seen = new Set()
+  return out
+    .map((s) => s.replace(/\s+/g, ' ').trim().slice(0, INFO_CHARS))
+    .filter((s) => s && !seen.has(s) && seen.add(s))
+    .slice(-INFO_MAX)
+}
+
+const compactInstance = (i) => {
+  if (!i || typeof i !== 'object') return null
+  const out = {}
+  for (const k of ['id', 'port', 'username', 'player', 'inWorld', 'live', 'mine', 'connected']) {
+    if (i[k] !== undefined && i[k] !== null) out[k] = i[k]
+  }
+  return out
+}
+
+/**
+ * @param {object} o
+ * @param {boolean} o.ok
+ * @param {string} o.tool
+ * @param {string|null} [o.jobId]
+ * @param {string|null} [o.jobState]
+ * @param {string|null} [o.error]
+ * @param {string|null} [o.message]
+ * @param {object|null} [o.raw] raw tool/job result; never returned directly
+ * @param {object|null} [o.playerState] extra get_state result
+ * @param {object|null} [o.connection] status/instances metadata
+ * @param {boolean} [o.freshPlayerOnly] use only playerState, never the action's old player
+ */
+export function buildCliView (o = {}) {
+  const roots = rootsOf(o.raw, o.playerState)
+  const playerRoots = o.freshPlayerOnly ? rootsOf(null, o.playerState) : roots
+  const rawPlayer = firstPlayer(playerRoots)
+  const player = compactPlayer(rawPlayer)
+  const inventory = compactInventory(firstInventory(playerRoots, rawPlayer))
+  const result = compactResult(o.raw)
+  const state = (o.jobId && (o.raw?.result?.state || o.raw?.job?.state)) || o.jobState || null
+  const view = {
+    ok: o.ok === true && !['failed', 'cancelled'].includes(String(state || '')),
+    tool: String(o.tool || ''),
+    player,
+    inventory,
+    infoTxt: infoTexts(roots),
+  }
+  if (o.jobId) view.jobId = String(o.jobId)
+  if (state) view.state = String(state)
+  if (result) view.result = result
+  if (o.error) view.error = String(o.error)
+  if (o.message) view.message = String(o.message).slice(0, MESSAGE_CHARS)
+  if (o.connection && typeof o.connection === 'object') {
+    const c = compactInstance(o.connection)
+    if (c) view.connection = c
+  }
+  if (Array.isArray(o.instances)) {
+    view.instances = o.instances.slice(0, 8).map(compactInstance).filter(Boolean)
+  }
+  return view
+}
+
+export { compactInventory, compactPlayer, infoTexts }
