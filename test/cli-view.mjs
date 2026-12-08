@@ -117,8 +117,8 @@ const containerMove = buildPlayerView({
   raw: {
     ok: true,
     before: { from: { index: 32, containerSlot: 2, item: { id: 'minecraft:log', count: 2 } }, to: { index: 1, containerSlot: 1 } },
-    immediate: { slots: [{ item: { id: 'minecraft:raw_iron', count: 6 } }] },
-    after: { slots: [{ item: { id: 'minecraft:raw_iron', count: 6 } }] },
+    immediate: { slots: [{ index: 0, containerSlot: 0, playerInventory: false, item: { id: 'minecraft:raw_iron', count: 6 } }] },
+    after: { slots: [{ index: 0, containerSlot: 0, playerInventory: false, item: { id: 'minecraft:raw_iron', count: 6 } }] },
     changed: [], moved: 0, verified: false,
     warning: 'the client did not observe the expected slot change; the server may have rejected the click',
   },
@@ -129,7 +129,10 @@ assert.equal(containerMove.error, 'container_move_unverified')
 assert.equal(containerMove.result.moved, 0)
 assert.equal(containerMove.result.verified, false)
 assert.equal(containerMove.result.from.count, 2)
-assert.ok(!JSON.stringify(containerMove).includes('raw_iron'), 'container slots must not leak')
+assert.deepEqual(containerMove.result.playerInventory, [])
+assert.deepEqual(containerMove.result.container_opened, [
+  { index: 0, id: 'minecraft:raw_iron', count: 6 },
+])
 assert.ok(!JSON.stringify(containerMove).includes('slots'), 'container slot arrays must not leak')
 assert.ok(JSON.stringify(containerMove).length < 800, `container view too large: ${JSON.stringify(containerMove).length}`)
 
@@ -145,11 +148,26 @@ const inventorySlots = buildPlayerView({
   },
   playerState: { player: { x: 1, y: 2, z: 3, health: 20, food: 20 }, inventory: { used: 2, total: 36 } },
 })
-assert.deepEqual(inventorySlots.result.items, [
+assert.deepEqual(inventorySlots.result.playerInventory, [
   { index: 0, id: 'minecraft:stone_pickaxe', count: 1 },
   { index: 2, id: 'minecraft:cobblestone', count: 64 },
 ])
 assert.ok(!JSON.stringify(inventorySlots).includes('Pioche'), 'item names must not leak')
 assert.ok(!JSON.stringify(inventorySlots).includes('maxStackSize'), 'item metadata must not leak')
+
+const containerRead = buildPlayerView({
+  ok: true, tool: 'container_read',
+  raw: {
+    slots: [
+      { index: 0, containerSlot: 0, playerInventory: false, item: { id: 'minecraft:raw_iron', count: 6 } },
+      { index: 3, containerSlot: 9, playerInventory: true, item: { id: 'minecraft:cobblestone', count: 64 } },
+      { index: 4, containerSlot: 10, playerInventory: true, item: { id: 'minecraft:air', count: 0 } },
+    ],
+  },
+  playerState: { player: { x: 1, y: 2, z: 3, health: 20, food: 20 }, inventory: { used: 1, total: 36 } },
+})
+assert.deepEqual(containerRead.result.playerInventory, [{ index: 3, id: 'minecraft:cobblestone', count: 64 }])
+assert.deepEqual(containerRead.result.container_opened, [{ index: 0, id: 'minecraft:raw_iron', count: 6 }])
+assert.deepEqual(Object.keys(containerRead.result).sort(), ['container_opened', 'playerInventory'])
 
 console.log('CLI view OK: player-only game view / compact control view')
