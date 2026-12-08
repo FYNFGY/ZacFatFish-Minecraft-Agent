@@ -41,7 +41,8 @@ cli {command:"chat_turn message=hello"}
 - `player`：health/food/空气/坐标/维度/alive 等最小状态
 - `inventory`：`usedSlots/freeSlots/totalSlots/full/fullness`；**只说明是否快满，不列物品**
 - `result`：该工具自己的结果（方块/物品/扫描/合成等），带大小上限
-- 显式 `inventory_slots` 的 `result.items` 是 `[{index,id,count}]`；玩家状态里的 `inventory` 不列物品
+- 容器工具用两个数组区分来源：`playerInventory`（玩家背包）和 `container_opened`（打开的容器），元素统一为 `{index,id,count}`，不返回菜单名、物品名或槽位组件
+- 显式 `inventory_slots` 只返回 `result.playerInventory`；玩家状态里的 `inventory` 不列物品
 - `jobId` / `state`：仅动作提交了异步任务时返回，用于轮询
 - `error` / `message`：失败原因（仅失败时）
 
