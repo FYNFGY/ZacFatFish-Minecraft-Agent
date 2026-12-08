@@ -22,7 +22,7 @@
 - 唯一游戏入口是插件工具 `cli`；参数是一条 Python 风格命令字符串，命令名沿用 tools 命名。
 - 不调用 `zff_client`、原生游戏工具或 `mcp__mc__` 工具，也不 import SDK、写 `.mjs` 或直接跑 node CLI/HTTP；这是 AI 层硬规则。
 - 先 `cli {command:"get_state"}`；未连接时插件会启动内置 client，`cli {command:"status"}` 可查看。
-- 每次响应先读 `player`/`alive`/`stateSnapshot`，再决定下一步。
+- 每次响应先读 `player`/`alive`/`ok`，再决定下一步。
 - 移动命令默认受岩浆/深坑保护；玩家明确要求忽略时才加 `--force`。
 
 ## 1.5 下矿/远征前置（硬门禁）

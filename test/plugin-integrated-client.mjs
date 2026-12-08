@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /** Plugin integrated client: CLI command entry reaches a running standalone client API. */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -21,7 +21,7 @@ const fake = http.createServer((req, res) => {
   if (!String(req.headers.authorization || '').includes(token)) return send(401, { ok: false })
   if (req.url === '/v1/status') return send(200, { ok: true, connected: true, instance: { id: 'x', port: 1, username: 'Bot' }, tools: { game: 132 } })
   if (req.url === '/v1/tools') return send(200, { ok: true, tools: [{ name: 'get_state' }] })
-  if (req.url === '/v1/tools/get_state') return send(200, { ok: true, health: 20 })
+  if (req.url === '/v1/tools/get_state') return send(200, { ok: true, player: { x: 1, y: 64, z: 2, health: 20 }, inventory: { usedSlots: 0, freeSlots: 36, totalSlots: 36 } })
   send(404, { ok: false })
 })
 await new Promise((r) => fake.listen(0, '127.0.0.1', r))
@@ -56,10 +56,11 @@ try {
   assert.equal(status.result?.connected, true, JSON.stringify(status))
   const state = await cli.execute({ command: 'get_state' }, {})
   assert.equal(state.ok, true, JSON.stringify(state))
-  assert.equal(state.result?.health, 20, JSON.stringify(state))
+  assert.equal(state.player?.health, 20, JSON.stringify(state))
   console.log('plugin integrated client OK: cli status/get_state over client API')
 } finally {
   plugin.stop()
   await new Promise((r) => fake.close(r))
   fs.rmSync(tmp, { recursive: true, force: true })
 }
+

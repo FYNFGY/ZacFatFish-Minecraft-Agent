@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { buildCliView } from '../src/plugin/zff-mc/src/plugin/cli-view.mjs'
+import { buildCliView, buildPlayerView } from '../src/plugin/zff-mc/src/plugin/cli-view.mjs'
 
 const huge = {
   ok: true,
@@ -83,5 +83,22 @@ assert.equal(error.error, 'lava_risk')
 assert.equal(error.player, null)
 assert.equal(error.inventory, null)
 assert.ok(JSON.stringify(error).length < 512)
+
+const playerOnly = buildPlayerView({
+  ok: true, tool: 'scan_area',
+  raw: huge,
+  playerState: { player: { x: 9, y: 8, z: 7, health: 20, food: 18 }, inventory: { usedSlots: 2, freeSlots: 34, items: [{ id: 'minecraft:stone', count: 3 }] } },
+  freshPlayerOnly: true,
+})
+assert.equal(playerOnly.ok, true)
+assert.equal(playerOnly.player.x, 9)
+assert.equal(playerOnly.player.food, 18)
+assert.equal(playerOnly.inventory.usedSlots, 2)
+assert.deepEqual(Object.keys(playerOnly).sort(), ['inventory', 'ok', 'player', 'tool'])
+const playerOnlyText = JSON.stringify(playerOnly)
+for (const forbidden of ['result', 'infoTxt', 'stateSnapshot', 'scanSurface', 'reachability', 'inventoryDetail']) {
+  assert.ok(!playerOnlyText.includes(forbidden), `player-only field leaked: ${forbidden}`)
+}
+assert.ok(playerOnlyText.length < 512, `player-only view too large: ${playerOnlyText.length}`)
 
 console.log('CLI view OK: player/inventory/items/infoTxt/result, large snapshots stripped')
