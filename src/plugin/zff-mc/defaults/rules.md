@@ -22,7 +22,7 @@
 - 唯一游戏入口是插件工具 `cli`；参数是一条 Python 风格命令字符串，命令名沿用 tools 命名。
 - 不调用 `zff_client`、原生游戏工具或 `mcp__mc__` 工具，也不 import SDK、写 `.mjs` 或直接跑 node CLI/HTTP；这是 AI 层硬规则。
 - 先 `cli {command:"get_state"}`；未连接时插件会启动内置 client，`cli {command:"status"}` 可查看。
-- 每次响应先读 `player`/`alive`/`ok`，再决定下一步。
+- 每次响应先读 `state`/`ok`，再决定下一步。
 - 移动命令默认受岩浆/深坑保护；玩家明确要求忽略时才加 `--force`。
 
 ## 1.5 下矿/远征前置（硬门禁）
@@ -61,7 +61,7 @@
 ## 4. 长任务
 
 - 返回 `jobId` 的动作不会等待；立即用 `cli {command:"query_job_status jobId=..."}` 轮询，直到 `done/failed/cancelled`，不要提交完就结束。
-- 不做 tool timeout；长任务只靠轮询状态，看到 `state`/`error` 再决定下一步。
+- 不做 tool timeout；长任务只靠轮询状态，看到 `jobState`/`error` 再决定下一步。
 - job 失败：看 `error`，换参数或换方案重试**一次**；还不行才算被挡住。
 - 移动超过 3 秒无显著位移会 `no_progress`；立即停，不要硬顶。
 

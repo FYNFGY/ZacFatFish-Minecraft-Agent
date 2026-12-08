@@ -1313,7 +1313,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   const tools = {
     cli: makeTool({
       name: 'cli',
-      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令。游戏工具立即返回当前 player / inventory 和 jobId/state，不等待、不设 timeout；用 `query_job_status jobId=...` 轮询直到 done/failed/cancelled。控制命令（status/instances 等）仍返回连接摘要。',
+      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令。游戏工具立即返回 state（属性-数字二元组）、唯一 inventory、工具自己的 result 和 jobId/jobState，不等待、不设 timeout；用 `query_job_status jobId=...` 轮询。控制命令仍返回连接摘要。',
       parameters: {
         command: { type: 'string', required: true },
       },
@@ -1330,7 +1330,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         // before the player presses ▶, only client-control/status commands are allowed.
         const CLI_IDLE_ALLOWED = new Set([
           'status', 'instances', 'serve', 'stop_client', 'connect', 'disconnect', 'tools', 'game', 'tasks',
-          'query_job_status', 'job_status',
+          'query_job_status', 'job_status', 'component_preview', 'container_preview',
         ])
         if (cfg.requireRunSwitch !== false && verb && !CLI_IDLE_ALLOWED.has(verb)) {
           let runState = 'idle'
@@ -1365,6 +1365,61 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const jobStateOf = (v) => v?.result?.state || v?.job?.state || v?.state || null
         const jobErrorOf = (v) => v?.result?.error || v?.job?.error || v?.error || null
         const jobMessageOf = (v) => v?.result?.message || v?.job?.message || v?.message || null
+        const slotsOf = (v) => {
+          const c = v?.result && typeof v.result === 'object' ? v.result : v
+          return Array.isArray(c?.slots) ? c.slots : []
+        }
+        if (verb === 'component_preview' || verb === 'container_preview') {
+          const idxArg = tokens.slice(1).find((t) => /^index=/i.test(unquote(t)))
+          const scopeArg = tokens.slice(1).find((t) => /^scope=/i.test(unquote(t)))
+          const rawIndex = idxArg ? unquote(String(idxArg).split('=').slice(1).join('=')) : (tokens[1] ? unquote(tokens[1]) : '')
+          const index = Number(rawIndex)
+          const wantedScope = scopeArg ? unquote(String(scopeArg).split('=').slice(1).join('=')) : null
+          if (rawIndex === '' || !Number.isInteger(index) || index < 0) {
+            return buildPlayerView({
+              ok: false, tool: verb, playerState: await readState(),
+              error: 'missing_index', message: '用法：component_preview index=<slot> [scope=player|container]',
+            })
+          }
+          let scope = wantedScope
+          let slot = null
+          const findIn = (slots, player) => slots.find((s) => Number(player ? (s.invSlot ?? s.index) : (s.index ?? s.invSlot)) === index)
+          if (scope !== 'player') {
+            try {
+              const opened = await api.call('container_read', { __internal: true })
+              slot = findIn(slotsOf(opened), false)
+              if (slot) scope = 'container'
+            } catch { /* no container open */ }
+          }
+          if (!slot && scope !== 'container') {
+            try {
+              const inv = await api.call('inventory_slots', { __internal: true })
+              slot = findIn(slotsOf(inv), true)
+              if (slot) scope = 'player'
+            } catch { /* unavailable */ }
+          }
+          if (!slot) {
+            return buildPlayerView({
+              ok: false, tool: verb, playerState: await readState(),
+              error: 'slot_not_found', message: `slot ${index} not found in ${wantedScope || 'container/player'}`,
+            })
+          }
+          const item = slot.item && typeof slot.item === 'object' ? slot.item : slot
+          const preview = {
+            index,
+            scope: scope || 'player',
+            id: String(item.id ?? 'minecraft:air'),
+            count: Number(item.count) || 0,
+          }
+          for (const k of ['name', 'maxStackSize', 'damage', 'maxDamage', 'hasComponents', 'componentPreview']) {
+            if (item[k] !== undefined) preview[k] = item[k]
+          }
+          const maxDamage = Number(item.maxDamage) || 0
+          if (maxDamage > 0) preview.durability = Number(item.durability ?? item.remaining ?? (maxDamage - (Number(item.damage) || 0)))
+          return buildPlayerView({
+            ok: true, tool: verb, raw: preview, playerState: await readState(), freshPlayerOnly: true,
+          })
+        }
         if (verb === 'query_job_status' || verb === 'job_status') {
           const jobArg = tokens.slice(1).find((t) => /^(jobId|job_id)=/i.test(unquote(t)))
           const jobId = jobArg ? unquote(String(jobArg).split('=').slice(1).join('=')) : unquote(tokens[1] || '')
@@ -1383,7 +1438,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
               raw: job,
               playerState: await readState(),
               freshPlayerOnly: true,
-              jobId, state,
+              jobId, jobState: state,
               error: jobErrorOf(job),
               message: jobMessageOf(job),
             })
@@ -1441,7 +1496,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           raw: result,
           playerState,
           freshPlayerOnly: invocation.tool !== 'get_state',
-          ...(jobId ? { jobId, state: jobStateOf(result) || 'queued' } : {}),
+          ...(jobId ? { jobId, jobState: jobStateOf(result) || 'queued' } : {}),
           error: result?.error || result?.result?.error || null,
           message: result?.message || result?.result?.message || null,
         })
