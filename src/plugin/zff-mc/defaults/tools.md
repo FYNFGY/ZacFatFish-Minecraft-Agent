@@ -15,8 +15,8 @@ cli {command:"chat_turn message=hello"}
 ```
 
 - `command` 必填；游戏工具**立即返回**，不等待、不设 timeout：
-  `{ok,tool,player,inventory,result?,jobId?,state?,error?,message?}`。
-- 有 `jobId` 时，LLM 用 `cli {command:"query_job_status jobId=<id>"}` 轮询，直到 `state` 为 `done`/`failed`/`cancelled`；不要原地等。
+  `{ok,tool,state,dimension,inventory,result?,jobId?,jobState?,error?,message?}`。
+- 有 `jobId` 时，LLM 用 `cli {command:"query_job_status jobId=<id>"}` 轮询，直到 `jobState` 为 `done`/`failed`/`cancelled`；不要原地等。
 - 玩家没点「开始游戏」时，游戏命令返回 `not_started`；只有 `status`/`instances`/
   `serve`/`connect`/`disconnect`/`stop_client`/`tools`/`game`/`tasks` 等控制命令可用。
 - 每个工具保留自己的紧凑 `result`（方块/物品/扫描/合成等，限制大小）；自动环境快照和信息提示仍被剥掉。成功看 `ok`，失败看 `error`/`message`。
@@ -35,18 +35,21 @@ cli {command:"chat_turn message=hello"}
 
 ## 返回字段
 
-每个游戏工具响应包含当前玩家状态和该工具自己的紧凑结果：
+每个游戏工具响应包含当前玩家状态和该工具自己的结果：
 
-- `ok` / `tool`：动作是否成功、工具名
-- `player`：health/food/空气/坐标/维度/alive 等最小状态
-- `inventory`：`usedSlots/freeSlots/totalSlots/full/fullness`；**只说明是否快满，不列物品**
+- `ok` / `tool`：动作是否成功、工具名；`ok` 用 `1/0`
+- `state`：属性-数字二元组，例如 `[["health",20],["food",16],["x",1],["openness",0.34]]`
+- `dimension`：维度字符串（不在 state 二元组里）
+- `inventory`：唯一一份；`used/total/free/full/fullness/slots`
+- `inventory.slots`：`{index,id,count,durability?}`；耐久为纯数字
 - `result`：该工具自己的结果（方块/物品/扫描/合成等），带大小上限
-- 容器工具用两个数组区分来源：`playerInventory`（玩家背包）和 `container_opened`（打开的容器），元素统一为 `{index,id,count}`，不返回菜单名、物品名或槽位组件
-- 显式 `inventory_slots` 只返回 `result.playerInventory`；玩家状态里的 `inventory` 不列物品
-- `jobId` / `state`：仅动作提交了异步任务时返回，用于轮询
+- `container_opened`：容器工具只返回这个数组，元素为 `{index,id,count}`；不返回 title/menuClass/containerId/slots
+- `jobId` / `jobState`：异步任务字段
 - `error` / `message`：失败原因（仅失败时）
 
-不返回自动 `infoTxt`、`stateSnapshot`、扫描快照、物品清单或 job metrics；各工具的 `result` 保留，但不能把整个感知快照塞回来。
+普通槽位不返回物品名、`maxStackSize`、`damage`、`maxDamage`、`componentPreview`。
+需要这些信息时调用 `component_preview index=<槽位> [scope=player|container]`。
+`get_state` 只有一份 `inventory`；`path_to/walk_to/batch/walk` 的 `result` 不含 inventory/entities。
 控制命令（`status`/`instances` 等）仍返回连接摘要。
 
 - `inventory_swap.fromSlot` 是背包槽 0..35（0..8 快捷栏，9..35 主背包），不是容器菜单槽；`hotbarSlot` 是 0..8。

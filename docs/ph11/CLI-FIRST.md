@@ -164,3 +164,28 @@ cli {command:"component_preview index=11"}
 - 需要拾取 `infoTxt` 的服务端事件。
 
 在此之前，Ph11 只在 CLI 层推进。
+
+## 7. 当前进度（Round 1）
+
+已完成：
+
+- `state` 数字二元组（`openness` 仅在有原始字段时出现）
+- 唯一 `inventory`
+- `inventory.slots` 三元组 + 纯数字 durability
+- `observation.entities` 三元组
+- `get_state` 单份 inventory
+- `craft` / `place_block` / `container_move` / `container_open` / `container_read` / `inventory_slots` / 移动类 result 投影
+- `component_preview` / `container_preview` CLI 命令
+- `jobState` 替代与 `state` 冲突的旧 `state` job 字段
+- 39/39 suites、tools 170/170、mcp 165/165
+
+尚未实现（等 Bridge 或后续轮次）：
+
+- 真实 `openness`
+- `scan_eye`
+- 新 `look_at` 原语
+- `drop_item` 完整语义
+- `walk_to targetdistance` 原生判定
+- `scan_surface/connected` 的完整新语义
+- 服务端拾取 `infoTxt` 事件
+

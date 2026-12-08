@@ -13,7 +13,7 @@
   "inventory": { ... },
   "result": { ... },
   "jobId": "j-...",
-  "state": "queued"
+  "jobState": "queued"
 }
 ```
 
