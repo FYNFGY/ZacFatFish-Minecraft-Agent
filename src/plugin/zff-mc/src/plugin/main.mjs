@@ -47,6 +47,7 @@ import { applySettings, mergeSettings, readSettings, sanitizeSettingsPatch, sett
 import { createToolRuntime } from '../tool-core/runtime.mjs'
 import { selectInstance } from '../tool-core/bridge-client.mjs'
 import { makeTool } from '../tool-def.mjs'
+import { parseToolInvocation } from '../client/cli-command.mjs'
 import { LoopRuntime } from '../loop/loop-runtime.mjs'
 import { SessionMemory } from '../loop/session-memory.mjs'
 import { ROOT_TOOL_NAMES, ROOT_TOOL_SPECS } from '../root-tools/index.mjs'
@@ -255,7 +256,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     if (!cli) {
       throw new Error(`integrated client missing (looked for ${cliCandidates.join(', ')})`)
     }
-    const child = spawnImpl(process.execPath, [
+    const child = spawnImpl(cliNode(), [
       cli, 'serve', '--home', home, '--workspace', ws || cfg.workspaceDir || process.cwd(), '--port', '0',
     ], {
       windowsHide: true,
@@ -281,22 +282,51 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     throw new Error(`integrated client did not start: ${lastError?.message || 'timeout'}`)
   }
 
+  /**
+   * A client server can be alive but not attached yet. Pick a live, unoccupied Bridge
+   * instance and attach it; this is what makes "CLI plugin" one-click instead of requiring
+   * the agent to discover and connect manually.
+   */
+  const connectLiveClient = async (api) => {
+    let s = await api.status()
+    if (s?.connected) return s
+    try {
+      const list = await api.instances()
+      const live = (Array.isArray(list?.instances) ? list.instances : [])
+        .filter((x) => x && x.live && !x.occupied)
+      if (live.length === 1) {
+        await api.connect(live[0].id)
+        s = await api.status()
+      }
+    } catch { /* status is still a truthful answer */ }
+    return s
+  }
+
   const ensureClientApi = async (ws, { start = true } = {}) => {
     const home = clientHomeFor(ws)
-    const api = new ClientApi({ home })
+    let api
     try {
-      await api.status()
-      return { api, home, started: false }
+      api = new ClientApi({ home })
+      const s = await connectLiveClient(api)
+      return { api, home, started: false, status: s }
     } catch (e) {
-      if (e?.code !== 'client_not_running' || !start) throw e
+      // A stale client.json is common after a DSH restart: the file exists, but the old
+      // client process is gone. `fetch failed` / `disconnected` must also trigger a fresh
+      // embedded client, not just the "file missing" error.
+      const code = String(e?.code || '')
+      const recoverable = !code
+        || ['client_not_running', 'bad_endpoint', 'disconnected', 'unauthorized', 'timeout'].includes(code)
+        || code.startsWith('http_')
+        || /fetch failed|ECONN|socket|timeout/i.test(String(e?.message || ''))
+      if (!start || !recoverable) throw e
       await startEmbeddedClient(ws)
       // Server startup and client.json are not atomic; retry the status a few times.
-      const startedApi = new ClientApi({ home })
       let last = e
       for (let i = 0; i < 12; i++) {
         try {
-          await startedApi.status()
-          return { api: startedApi, home, started: true }
+          const startedApi = new ClientApi({ home })
+          const s = await connectLiveClient(startedApi)
+          return { api: startedApi, home, started: true, status: s }
         } catch (err) {
           last = err
           await new Promise((r) => setTimeout(r, 250))
@@ -353,7 +383,19 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     return loop
   }
   const cliPath = () => String(cfg.cli?.path || join(pluginRoot, 'src', 'cli.mjs'))
-  const cliNode = () => String(cfg.cli?.nodePath || process.execPath)
+  const cliNode = () => {
+    const explicit = cfg.cli?.nodePath || process.env.ZFF_MC_NODE || process.env.NODE
+    if (explicit) return String(explicit)
+    const exec = String(process.execPath || '')
+    if (/node(?:\.exe)?$/i.test(exec)) return exec
+    const candidates = [
+      join(process.env.ProgramFiles || 'C:\\Program Files', 'nodejs', 'node.exe'),
+      join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'nodejs', 'node.exe'),
+      'D:\\Node\\node.exe',
+    ]
+    for (const p of candidates) if (existsSync(p)) return p
+    return 'node'
+  }
 
   /**
    * Run `zff-mc <args> --workspace <ws>` and parse the last stdout line as JSON.
@@ -411,12 +453,33 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   /** Client discovery via the CLI; falls back to the same core in-process if CLI is unavailable. */
   const checkClients = async (ws) => {
     if (cfg.clientOnly) {
+      let apiStatus = null
+      let home = null
       try {
-        const { api, home } = await ensureClientApi(ws)
-        const s = await api.status()
-        return { ok: !!s.connected, source: 'standalone', json: s, clients: s.instance ? [s.instance] : [], selected: s.instance || null, home, reason: s.connected ? null : 'not_connected', message: s.connected ? null : 'standalone client is not connected' }
-      } catch (e) {
-        return { ok: false, source: 'standalone', json: null, clients: [], selected: null, reason: 'client_not_running', message: e.message }
+        const got = await ensureClientApi(ws)
+        home = got.home
+        apiStatus = await got.api.status()
+        if (apiStatus?.connected) {
+          return { ok: true, source: 'standalone', json: apiStatus, clients: apiStatus.instance ? [apiStatus.instance] : [], selected: apiStatus.instance || null, home }
+        }
+      } catch { /* fall through to the direct CLI/bridge probe */ }
+      // A client API can be stale or disconnected while the Bridge itself is perfectly usable
+      // (this is exactly what made the UI say "menu" while game tools still worked). Probe the
+      // CLI directly; only report a block when both paths fail.
+      try {
+        const r = await runCliJson(['clients', '--json'], ws)
+        if (r.ok) {
+          const j = r.json || {}
+          const selected = j.selected || (Array.isArray(j.clients) && j.clients.length === 1 ? j.clients[0] : null)
+          if (j.ok === true && Number(j.count || 0) > 0) {
+            return { ok: true, source: 'cli-fallback', json: j, clients: Array.isArray(j.clients) ? j.clients : [], selected, home }
+          }
+        }
+      } catch { /* report the client API result below */ }
+      return {
+        ok: false, source: 'standalone', json: apiStatus, clients: apiStatus?.instance ? [apiStatus.instance] : [],
+        selected: null, home, reason: 'not_connected',
+        message: 'standalone client is not connected and the bridge probe found no live instance',
       }
     }
     const r = await runCliJson(['clients', '--json'], ws)
@@ -501,6 +564,10 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
    * @returns {string|null}
    */
   const presetIdOf = (agent) => {
+    // HTTP/UI requests can carry a session id before the agent object has been seen by the
+    // plugin event stream. Such a synthetic agent is only created from the ZFF settings UI,
+    // so bind it to the first configured mode instead of falling back to "standard".
+    if (agent?.zffMode === true) return cfg.modePresets[0] || 'zff-mc'
     if (!agent?.ctx) return null
     try {
       let svc = service('agentPresets')
@@ -542,8 +609,8 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       if (!ws) throw new Error('no_workspace')
       let raw
       if (cfg.clientOnly) {
-        const api = new ClientApi({ home: process.env.ZFF_CLIENT_HOME || undefined })
-        const r = await api.call('chat_history', { limit: 80 })
+        const { api } = await ensureClientApi(ws)
+        const r = await api.call('chat_history', { limit: 80, __internal: true })
         raw = r?.result ?? r
       } else {
         const rt = await ensureRuntime(ws)
@@ -634,11 +701,12 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     }
     if (cfg.clientOnly) {
       try {
-        const api = new ClientApi({ home: process.env.ZFF_CLIENT_HOME || undefined })
-        const s = await api.status()
+        const c = await checkClients(ws)
         st.env = {
-          at: t, workspace: ws, server: s.instance || null, instance: s.instance || null,
-          blocked: s.connected ? null : { kind: 'not_connected', detail: 'standalone client is not connected' },
+          at: t, workspace: ws,
+          server: c.selected || null,
+          instance: c.ok ? c.selected : null,
+          blocked: c.ok ? null : { kind: c.reason || 'not_connected', detail: c.message || 'standalone client is not connected' },
           source: 'standalone', checkedAt: t,
         }
       } catch (e) {
@@ -658,6 +726,16 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     let blocked = null
     let instance = null
     try {
+      if (cfg.clientOnly) {
+        const c = await checkClients(ws)
+        if (c.ok) instance = c.selected
+        else blocked = { kind: c.reason || 'not_connected', detail: c.message || 'standalone client is not connected' }
+        st.env = {
+          at: t, workspace: ws,
+          server: { ...base, source: 'standalone', clients: Array.isArray(c.clients) ? c.clients.length : 0 },
+          instance, blocked, checkedAt: t, source: 'standalone',
+        }
+      } else {
       const rt = await ensureRuntime(ws)
       server = { ...base, runtimeVersion: rt.version, tools: rt.toolCount }
       const clients = await rt.store.describeInstances(false, { includeMeta: true })
@@ -686,6 +764,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         }
       }
       st.env = { at: t, workspace: ws, server, instance, blocked, checkedAt: t, source: 'cli-core' }
+      }
     } catch (e) {
       pushError('客户端环境检查失败（已吞）', e)
       runtimeError = String(e?.message ?? e)
@@ -699,7 +778,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         st.pendingStart = false
         inject(agent, cfg.clientOnly
           ? '[ZFF MC] 客户端已进世界，开始干活：先 zff_client {action:"status"}，必要时 serve/connect，再 chat_turn。'
-          : `[ZFF MC] 客户端已进世界，开始干活：先 ${cfg.toolPrefix}get_state，再 chat_turn。`, 'ZFF MC：客户端已进世界')
+          : '[ZFF MC] 客户端已进世界，开始干活：先 zff__get_state，再 chat_turn。', 'ZFF MC：客户端已进世界')
         log('检测到客户端进世界：补发一次开始唤醒')
       }
     } catch (e) { pushError('补发开始唤醒失败', e) }
@@ -708,14 +787,14 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       const n = isZffMode(agent) && !cfg.clientOnly ? countGameTools(agent) : null
       if (n === 0 && (st.run?.state ?? 'idle') === 'running') {
-        const wasRunning = (st.run?.state ?? 'idle') === 'running'
         writeRun(ws, 'idle', 'no-game-tools', BOOT_ID, t)
+        const wasRunning = (st.run?.state ?? 'idle') === 'running'
         st.run = { state: 'idle', at: t, by: 'no-game-tools' }
         if (wasRunning) {
-          inject(agent, `[ZFF MC] 本会话没有注册任何游戏工具（${cfg.toolPrefix}*）：插件的工具核心没有加载成功。请**完全退出 DSH 再打开**；如果仍然没有，查看 DSH 插件日志里的 \`zff-mc\` 错误。`, 'ZFF MC：缺少游戏工具')
+          inject(agent, '[ZFF MC] 本会话没有注册任何游戏工具（zff__*）：插件的工具核心没有加载成功。请**完全退出 DSH 再打开**；如果仍然没有，查看 DSH 插件日志里的 `zff-mc` 错误。', 'ZFF MC：缺少游戏工具')
         }
         st.env = { ...(st.env || {}), sessionHint: 'missing_plugin_game_tools' }
-        log(`检测到 0 个 ${cfg.toolPrefix}*：运行开关已置回 ▶，并提示玩家重启 DSH`)
+        log('检测到 0 个 zff__*：运行开关已置回 ▶，并提示玩家重启 DSH')
       }
     } catch (e) { pushError('检测游戏工具数量失败（忽略）', e) }
     const prevKind = prev?.blocked?.kind ?? null
@@ -864,13 +943,15 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
    * @param {number} t
    * @returns {Promise<object|null>} 有决策就返回决策，否则 null
    */
-
   /**
-   * Death is a hard failure boundary. The bridge cancels all jobs immediately and writes
-   * a local system `你失败了` line; this turns that line into an injected agent notice.
+   * Death is a hard failure boundary. The bridge cancels all jobs immediately; this watcher
+   * turns the bridge's local "你失败了" system line into an injected agent notice. It runs on
+   * a short timer as well as the normal tick so the model learns before the death screen has
+   * finished respawning.
    */
   const checkDeathNotice = async (st, t = now()) => {
-    if (!st?.agent || isChildSession(st.agent) || !isZffMode(st.agent) || st.deathChecking) return
+    if (!st?.agent || isChildSession(st.agent) || !isZffMode(st.agent)) return
+    if (st.deathChecking) return
     st.deathChecking = true
     try {
       const chat = await readChat(t)
@@ -885,10 +966,20 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       if (!hit) return
       st.deathSeenAt = hit.time
       const ws = workspaceOf(st.agent)
-      try { if (ws) st.run = writeRun(ws, 'idle', 'player_died', BOOT_ID, t, sessionIdOf(st.agent)) } catch { /* best effort */ }
-      inject(st.agent, '[ZFF MC] 你失败了。你已死亡，所有正在运行的 job 已立刻停止。不要再调用移动/采集工具，先报告死亡原因和最后位置，等玩家指示。', '你失败了')
+      try {
+        if (ws) {
+          st.run = writeRun(ws, 'idle', 'player_died', BOOT_ID, t, sessionIdOf(st.agent))
+        }
+      } catch { /* 尽力 */ }
+      inject(st.agent,
+        '[ZFF MC] 你失败了。你已死亡，所有正在运行的 job 已立刻停止。不要再调用移动/采集工具，先报告死亡原因和最后位置，等玩家指示。',
+        '你失败了')
       log(`检测到死亡：已停止续跑并注入「你失败了」（${hit.time}）`)
-    } catch (e) { pushError('死亡通知检查失败（忽略）', e) } finally { st.deathChecking = false }
+    } catch (e) {
+      pushError('死亡通知检查失败（忽略）', e)
+    } finally {
+      st.deathChecking = false
+    }
   }
 
   const tick = async (st, t = now()) => {
@@ -959,7 +1050,6 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         ? 'port ' + envByAgent.get(agent).instance.port + '（' + (envByAgent.get(agent).instance.username || '?') + '，' + (envByAgent.get(agent).instance.inWorld ? '世界内' : '菜单') + '）'
         : null,
       clientOnly: cfg.clientOnly,
-      toolPrefix: cfg.toolPrefix,
     }
     const composed = composePrompt({ bundle, facts })
     const fp = hashString(composed.text)
@@ -1078,7 +1168,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     st.lastModeKey = hit.key
     st.promptMode = hit.mode
     st.completionKick = hit.mode === 'completion'
-      ? '玩家已在对话中输入「通关游戏」。这是正式的通关任务：使用进程内 mcp__mc__ 工具，按通关路线从当前进度继续，不要停在请示/汇报。'
+      ? '玩家已在对话中输入「通关游戏」。这是正式的通关任务：先连上 client，按通关路线从当前进度继续，不要停在请示/汇报。'
       : null
     st.completionRequested = hit.mode === 'completion'
     st.idleStreak = 0
@@ -1113,6 +1203,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       return READONLY_GAME_TOOLS.includes(short)
     }
     if (n.startsWith('zff_')) return true
+    if (n === 'cli') return true
     if (ALLOWED_HOST_TOOLS.includes(n)) return true
     return cfg.allowOtherTools.includes(n)
   }
@@ -1204,12 +1295,140 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     return agents.get(key)?.agent ?? null
   }
   const agentFromRequest = (req, url, body) => {
-    const fromQuery = url?.searchParams?.get?.('session')
-    const fromBody = body?.sessionId
-    return agentById(fromQuery) || agentById(fromBody) || pickAgent(null)
+    const explicit = url?.searchParams?.get?.('session') || body?.sessionId || null
+    if (!explicit) return null
+    const found = agentById(explicit)
+    if (found) return found
+    // The settings UI can issue the request before this plugin has observed the agent
+    // object. Bind the request to the page's own session instead of picking another
+    // (possibly standard) agent and writing its sessionId into zff-run.json.
+    return {
+      id: String(explicit),
+      status: 'idle',
+      zffMode: true,
+      session: { id: String(explicit), header: { cwd: cfg.workspaceDir || process.cwd() }, snapshotEvents: () => [] },
+    }
   }
 
   const tools = {
+    cli: makeTool({
+      name: 'cli',
+      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。返回 player / inventory（含物品 id）/ infoTxt / job 状态 / 动作的紧凑 result；剥掉 stateSnapshot、scanSurface、reachability、entities 等自动大字段。默认等待 job 终态。',
+      parameters: {
+        command: { type: 'string', required: true },
+        wait: { type: 'boolean', required: false },
+        timeoutSeconds: { type: 'number', required: false },
+      },
+      timeoutMs: 300000,
+      render: (args, v) => JSON.stringify(v),
+      execute: async (args, exec) => {
+        let command = String(args?.command ?? '').trim()
+        if (command.startsWith('>>>')) command = command.slice(3).trim()
+        const tokens = command.match(/"[^"]*"|'[^']*'|\S+/g) || []
+        const unquote = (s) => s.replace(/^['"]|['"]$/g, '')
+        const verb = String(tokens[0] || '').toLowerCase()
+        const ws = workspaceOf(exec?.agent) || cfg.workspaceDir || process.cwd()
+        // `cli` is the only game entry in this plugin, so the old guard's
+        // `if (n === 'cli') return true` bypassed requireRunSwitch. Gate it here:
+        // before the player presses ▶, only client-control/status commands are allowed.
+        const CLI_IDLE_ALLOWED = new Set([
+          'status', 'instances', 'serve', 'stop_client', 'connect', 'disconnect', 'tools', 'game', 'tasks',
+        ])
+        if (cfg.requireRunSwitch !== false && verb && !CLI_IDLE_ALLOWED.has(verb)) {
+          let runState = 'idle'
+          try { runState = runStateOf(exec?.agent).state } catch { /* treat as idle */ }
+          if (runState !== 'running') {
+            return buildCliView({
+              ok: false, tool: verb, error: 'not_started',
+              message: '玩家还没有点「开始游戏」（▶）。先点开始，再操作游戏。',
+            })
+          }
+        }
+        if (verb === 'stop_client') {
+          if (embeddedClient?.child) {
+            try { embeddedClient.child.kill?.() } catch { /* ignore */ }
+            embeddedClient = null
+          }
+          return buildCliView({ ok: true, tool: verb })
+        }
+        if (verb === 'serve') {
+          try {
+            const started = await ensureClientApi(ws)
+            const status = await started.api.status()
+            return buildCliView({ ok: true, tool: verb, connection: status })
+          } catch (e) {
+            return buildCliView({ ok: false, tool: verb, error: e?.code || 'cli_error', message: String(e?.message || e) })
+          }
+        }
+        const { api } = await ensureClientApi(ws)
+        const readState = async () => {
+          try { return await api.call('get_state', { compact: true, __internal: true }) } catch { return null }
+        }
+        // A few client-control verbs are not game tools; keep them so `>>> status` works.
+        if (['status', 'instances', 'connect', 'disconnect', 'tools', 'observe', 'tasks', 'game'].includes(verb)) {
+          try {
+            if (verb === 'instances') {
+              const list = await api.instances()
+              return buildCliView({
+                ok: true, tool: verb,
+                instances: Array.isArray(list?.instances) ? list.instances.filter((i) => i && i.live) : [],
+                infoTxt: list?.infoTxt,
+              })
+            }
+            const result = verb === 'connect'
+              ? await api.connect(unquote(tokens[1] || ''))
+              : verb === 'disconnect' ? await api.disconnect()
+                : verb === 'tools' ? await api.tools()
+                  : verb === 'observe' ? await readState()
+                    : verb === 'tasks' ? await api.tasks()
+                      : verb === 'game' ? await api.game()
+                        : await api.status()
+            // `observe` is a full perception payload; never return it. Replace with state.
+            const playerState = verb === 'tools' || verb === 'game' ? null : await readState()
+            return buildCliView({
+              ok: true, tool: verb, raw: verb === 'observe' ? null : result,
+              playerState, connection: result,
+            })
+          } catch (e) {
+            return buildCliView({ ok: false, tool: verb, error: e?.code || 'cli_error', message: String(e?.message || e) })
+          }
+        }
+        const invocation = parseToolInvocation(tokens.map(unquote))
+        let result
+        try {
+          result = await api.call(invocation.tool, invocation.args)
+        } catch (e) {
+          return buildCliView({ ok: false, tool: invocation.tool, error: e?.code || 'cli_error', message: String(e?.message || e) })
+        }
+        const wait = args?.wait !== false
+        const jobId = result?.jobId || result?.result?.value?.jobId || result?.result?.jobId
+        if (!wait || !jobId) {
+          const playerState = invocation.tool === 'get_state' ? result : await readState()
+          return buildCliView({
+            ok: true, tool: invocation.tool, raw: result, playerState,
+            freshPlayerOnly: invocation.tool !== 'get_state',
+          })
+        }
+        const jobStateOf = (v) => v?.result?.state || v?.job?.state || v?.state
+        const deadline = Date.now() + Math.max(1, Number(args?.timeoutSeconds) || 180) * 1000
+        let last = result
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 300))
+          try {
+            last = await api.call('job_status', { jobId, __internal: true })
+            const state = jobStateOf(last)
+            if (['done', 'failed', 'cancelled'].includes(state)) break
+          } catch { /* keep polling */ }
+        }
+        const jobState = jobStateOf(last) || 'unknown'
+        const playerState = await readState()
+        return buildCliView({
+          ok: jobState !== 'failed' && jobState !== 'cancelled',
+          tool: invocation.tool, jobId, jobState, raw: last, playerState,
+          freshPlayerOnly: true,
+        })
+      },
+    }),
     zff_client: makeTool({
       name: 'zff_client',
       description: '集成 ZFF client：status/instances/connect/tools/call/observe/game/launch/stop/stop_client/wait/task/mods/packages/install/serve。没有运行中的 client 时可用 action:"serve" 启动插件内置 client。',
@@ -1289,8 +1508,8 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           readChat: async (limit) => {
             if (typeof readChatImpl === 'function') return await readChatImpl(limit)
             if (cfg.clientOnly) {
-              const api = new ClientApi({ home: process.env.ZFF_CLIENT_HOME || undefined })
-              const r = await api.call('chat_history', { limit })
+              const { api } = await ensureClientApi(ws)
+              const r = await api.call('chat_history', { limit, __internal: true })
               return normalizeChatMessages(r?.result ?? r)
             }
             const rt = await ensureRuntime(ws)
@@ -1306,7 +1525,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         // M0：旧后台 侧不再执行下线，插件自己尽力断开客户端（不杀进程，杀进程仍走 zff_kill_client）。
         try {
           if (cfg.clientOnly) {
-            const api = new ClientApi({ home: process.env.ZFF_CLIENT_HOME || undefined })
+            const { api } = await ensureClientApi(ws)
             await api.call('disconnect', {})
           } else {
             const rt = await ensureRuntime(ws)
@@ -1374,16 +1593,37 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             return { state: r.state, at: r.at, by: r.by ?? null, label: r.state === 'running' ? '⏸ 进行中（会续跑）' : '▶ 已结束（不续跑）' }
           })(),
           // M0：客户端发现来自 zff-mc clients（core 等价实现）+ 选中的实例 + 阻塞原因
-          env: st?.env ? {
-            workspace: st.env.workspace,
-            cli: st.env.server,
-            server: st.env.server,
-            instance: st.env.instance ? { port: st.env.instance.port, username: st.env.instance.username, gameDir: st.env.instance.gameDir, inWorld: st.env.instance.inWorld, account: st.env.instance.account } : null,
-            blocked: st.env.blocked,
-            blockedText: st.env.blocked ? explainBlocked(st.env.blocked) : null,
-            source: st.env.source ?? null,
-            checkedAt: st.env.checkedAt ?? st.env.at ?? null,
-          } : null,
+          env: st?.env ? (() => {
+            const raw = st.env.server
+            // `server` can be the in-process runtime object (methods/closures); status must
+            // return plain JSON or the host rejects the whole tool result.
+            const server = raw && typeof raw === 'object'
+              ? {
+                  kind: raw.kind ?? 'cli',
+                  ok: raw.ok ?? true,
+                  runtimeVersion: raw.runtimeVersion ?? null,
+                  tools: raw.tools ?? null,
+                  workspace: raw.workspace ?? null,
+                  cli: raw.cli ?? null,
+                }
+              : (raw ?? null)
+            return {
+              workspace: st.env.workspace,
+              cli: server,
+              server,
+              instance: st.env.instance ? {
+                port: st.env.instance.port,
+                username: st.env.instance.username,
+                gameDir: st.env.instance.gameDir,
+                inWorld: st.env.instance.inWorld,
+                account: st.env.instance.account,
+              } : null,
+              blocked: st.env.blocked ?? null,
+              blockedText: st.env.blocked ? explainBlocked(st.env.blocked) : null,
+              source: st.env.source ?? null,
+              checkedAt: st.env.checkedAt ?? st.env.at ?? null,
+            }
+          })() : null,
           promptMode: agent ? promptPaths(agent).mode : null,
           prompts: (() => {
             const paths = agent ? promptPaths(agent) : { dir: promptDir, pkgRoot: defaultsRoot }
@@ -1538,17 +1778,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         const out = await loop.invoke(spec, args || {})
         // Binary screenshot result: host text tools have no image channel; return its JSON metadata.
         if (out.result?.__bridgeContent) out.result = loop.runtime.textOfBinary(out.result) ?? { ok: true }
-        // Native tools share the same minimal contract as the CLI route: player state,
-        // backpack fullness, infoTxt and job summary only. Never return the map snapshot.
-        return buildCliView({
-          ok: out.ok !== false,
-          tool: spec.name,
-          jobId: out.jobId,
-          jobState: out.state,
-          error: typeof out.error === 'string' ? out.error : out.error?.code || out.error?.error,
-          message: typeof out.error === 'string' ? out.error : out.error?.message,
-          raw: out,
-        })
+        return out
       },
     }
   }
@@ -1638,7 +1868,8 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             cli: true,
             connected: gate.ok,
             healthy: gate.ok,
-            running: gate.ok,
+            // This field is the ▶/⏸ switch, not "a client is connected".
+            running: (() => { try { return runStateOf(agent).state === 'running' } catch { return false } })(),
             workspace: ws,
             cliPath: cliPath(),
             runtimeVersion: toolRuntime?.version ?? null,
@@ -1695,13 +1926,20 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       }
       if (path === '/api/zff-mc/run' && req.method === 'GET') {
         const agent = agentFromRequest(req, url, null)
-        const ws = workspaceOf(agent) || workspaceOf(pickAgent(null))
+        if (!agent) return sendJson(res, 200, { ok: false, error: 'no_session', message: '刷新页面，让页面带上当前会话 id' })
+        const ws = workspaceOf(agent)
         if (!ws) return sendJson(res, 200, { ok: false, error: 'no_workspace' })
         const sid = sessionIdOf(agent)
         const r = readRun(ws, BOOT_ID, sid)
-        const env = agent?.id && agents.get(String(agent.id))?.env
-          ? agents.get(String(agent.id)).env
-          : (agents.size ? [...agents.values()][0]?.env ?? null : null)
+        // Read the bridge live instead of returning the connect-time inWorld snapshot: the
+        // latter stays "menu" after entering a world and made the header say the wrong thing.
+        const gate = await checkClients(ws)
+        const env = {
+          server: gate.selected || null,
+          instance: gate.selected || null,
+          blocked: gate.ok ? null : { kind: gate.reason || 'not_connected', detail: gate.message || null },
+          source: gate.source,
+        }
         return sendJson(res, 200, {
           ok: true,
           state: r.state,
@@ -1709,13 +1947,14 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           by: r.by,
           reset: r.reset === true,
           sessionId: sid,
-          game: env ? { server: env.server, instance: env.instance, blocked: env.blocked } : null,
+          game: env,
         })
       }
       if (path === '/api/zff-mc/run' && req.method === 'POST') {
         const body = JSON.parse(await readBody(req) || '{}')
         const next = body?.state === 'running' ? 'running' : 'idle'
         const agent0 = agentFromRequest(req, url, body)
+        if (!agent0) return sendJson(res, 200, { ok: false, error: 'no_session', message: '刷新页面，让页面带上当前会话 id' })
         const ws = workspaceOf(agent0)
         if (!ws) return sendJson(res, 200, { ok: false, error: 'no_workspace' })
         // ── M0：开始游戏前客户端必须存在（zff-mc clients）──
@@ -1780,7 +2019,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
               try {
                 inject(agent0, (cfg.clientOnly
                   ? '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff_client {action:"status"}，必要时 serve/connect，再 chat_turn 看有没有玩家消息。'
-                  : `[ZFF MC] 玩家点了 ▶ 开始游戏：先 ${cfg.toolPrefix}get_state 确认在线，再 chat_turn 看有没有玩家消息。`)
+                  : '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff__get_state 确认在线，再 chat_turn 看有没有玩家消息。')
                   + '保持玩家伙伴的短句性格，用工具做事并遵守服务器规则。玩家消息只回复一次；之后继续执行同一任务，不要因为自动续跑再次回复，也不要停下来输出总结。直到完成、被挡住或玩家明确叫停。', 'ZFF MC：玩家点了开始游戏')
               } catch (e) { pushError('开始提示注入失败', e) }
             } else {
@@ -1798,7 +2037,16 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             }
           }
         }
-        return sendJson(res, 200, { ok: true, state: w.state, at: w.at, sessionId: sessionIdOf(agent0), file: w.file, cli: gate?.json ?? null })
+        return sendJson(res, 200, {
+          ok: true, state: w.state, at: w.at, sessionId: sessionIdOf(agent0), file: w.file,
+          cli: gate?.json ?? null,
+          game: gate ? {
+            instance: gate.selected || null,
+            server: gate.selected || null,
+            blocked: gate.ok ? null : { kind: gate.reason || 'not_connected', detail: gate.message || null },
+            source: gate.source,
+          } : null,
+        })
       }
       if (path === '/api/zff-mc/pause' && req.method === 'POST') {
         const body = JSON.parse(await readBody(req) || '{}')
@@ -1867,6 +2115,9 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         id, agent, wasRunning: false, idleSince: 0, turnEnds: 0,
         idleStreak: 0, selfStreak: 0, lowPower: false,
         lastInjectAt: 0, eventsAtInject: null, lastDecision: null, seenAt: now(),
+        // Do not replay an old "你失败了" chat line when the user merely opens an
+        // existing conversation/restarts DSH. Only deaths after this point notify.
+        deathSeenAt: now(),
       }
       agents.set(id, st)
     }
@@ -1930,8 +2181,13 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       const reg = service('tools')
       if (reg && typeof reg.register === 'function') {
-        for (const tool of Object.values(tools)) reg.register(tool)
-        log(`已注册 ${Object.keys(tools).length} 个工具：${Object.keys(tools).join(', ')}`)
+        for (const tool of Object.values(tools)) {
+          // CLI 版本只把命令行入口暴露给模型；zff_client 保留给插件内部/兼容 profile，
+          // 但不再作为 DeepSeek 可直接调用的工具。
+          if (cfg.clientOnly && tool.name === 'zff_client') continue
+          reg.register(tool)
+        }
+        log(`已注册 ${Object.values(tools).filter((t) => !(cfg.clientOnly && t.name === 'zff_client')).length} 个工具：${Object.values(tools).filter((t) => !(cfg.clientOnly && t.name === 'zff_client')).map((t) => t.name).join(', ')}`)
       } else {
         log('⚠️ 拿不到 tools 服务：工具不会注册（插件其余功能照常）')
       }
@@ -2028,9 +2284,12 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       timer = setInterval(() => { void runTick() }, cfg.tickMs)
       timer.unref?.()
+      // Death must be noticed before the next 10s resume tick.
       deathTimer = setInterval(() => {
         const t = now()
-        for (const st of [...agents.values()]) void checkDeathNotice(st, t).catch(() => {})
+        for (const st of [...agents.values()]) {
+          void checkDeathNotice(st, t).catch(() => {})
+        }
       }, 1500)
       deathTimer.unref?.()
     } catch (e) { pushError('起定时器失败（自动续跑不会工作）', e) }

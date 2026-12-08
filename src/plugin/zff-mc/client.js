@@ -667,7 +667,11 @@
       const refresh = React.useCallback(async () => {
         try {
           const sid = sidRef.current
-          const q = sid ? `?session=${encodeURIComponent(sid)}` : ''
+          if (!sid) {
+            setRun({ state: 'idle', game: null, error: 'no_session' })
+            return
+          }
+          const q = `?session=${encodeURIComponent(sid)}`
           const j = await jsonFetch(`${API}/run${q}`)
           if (j?.ok) {
             if (j.sessionId) sidRef.current = j.sessionId
@@ -683,14 +687,18 @@
 
       const toggle = async () => {
         const next = run?.state === 'running' ? 'idle' : 'running'
+        if (!sidRef.current) {
+          setNote({ kind: 'err', text: '页面没有 sessionId：请刷新页面后再点开始' })
+          return
+        }
         setBusy(true); setNote(null)
         try {
           const j = await jsonFetch(`${API}/run`, { method: 'POST', body: JSON.stringify({ state: next, sessionId: sidRef.current ?? null }) })
           if (j?.ok) {
             if (j.sessionId) sidRef.current = j.sessionId
-            setRun((r) => ({ ...(r ?? {}), state: j.state === 'running' ? 'running' : 'idle' }))
+            setRun((r) => ({ ...(r ?? {}), state: j.state === 'running' ? 'running' : 'idle', game: j.game ?? r?.game ?? null }))
             if (next === 'running') {
-              const inst = run?.game?.instance
+              const inst = j.game?.instance ?? run?.game?.instance
               setNote({ kind: 'muted', text: inst?.inWorld ? '已开始：AI 会自己往下干' : '等待客户端进世界…' })
             } else {
               setNote({ kind: 'muted', text: '已结束：不会再自动续跑，可以自由提问' })

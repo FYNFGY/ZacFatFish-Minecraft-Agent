@@ -203,7 +203,7 @@ Global: --workspace DIR --home DIR --state-dir DIR --json`)
   }
 
   if (cmd === 'status') {
-    try { print(await new ClientApi({ home }).status()) } catch { print(await oneShot((c) => c.status())) }
+    try { print(await new ClientApi({ home }).status()) } catch { print(await oneShot((c) => c.statusLive())) }
     return
   }
 
