@@ -1380,6 +1380,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             return buildPlayerView({
               ok: !['failed', 'cancelled'].includes(state),
               tool: verb,
+              raw: job,
               playerState: await readState(),
               freshPlayerOnly: true,
               jobId, state,
@@ -1437,6 +1438,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         return buildPlayerView({
           ok: result?.ok !== false,
           tool: invocation.tool,
+          raw: result,
           playerState,
           freshPlayerOnly: invocation.tool !== 'get_state',
           ...(jobId ? { jobId, state: jobStateOf(result) || 'queued' } : {}),
