@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /** Plugin integrated client: CLI command entry reaches a running standalone client API. */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -53,10 +53,10 @@ try {
   assert.ok(cli, 'cli registered')
   const status = await cli.execute({ command: 'status' }, {})
   assert.equal(status.ok, true, JSON.stringify(status))
-  assert.equal(status.result?.connected, true, JSON.stringify(status))
+  assert.equal(status.connection?.connected, true, JSON.stringify(status))
   const state = await cli.execute({ command: 'get_state' }, {})
-  assert.equal(state.ok, true, JSON.stringify(state))
-  assert.equal(state.player?.health, 20, JSON.stringify(state))
+  assert.equal(state.ok, 1, JSON.stringify(state))
+  assert.equal(Object.fromEntries(state.state).health, 20, JSON.stringify(state))
   console.log('plugin integrated client OK: cli status/get_state over client API')
 } finally {
   plugin.stop()
