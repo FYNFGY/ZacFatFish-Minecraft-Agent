@@ -32,7 +32,7 @@ const number = (v) => {
 const compactValue = (v, depth = 0) => {
   if (v === null || v === undefined) return v
   if (typeof v === 'number' || typeof v === 'boolean') return v
-  if (typeof v === 'string') return v.length > RESULT_CHARS ? v.slice(0, RESULT_CHARS) + '…' : v
+  if (typeof v === 'string') return v.length > RESULT_CHARS ? v.slice(0, RESULT_CHARS) + '...' : v
   if (depth > 4) return undefined
   if (Array.isArray(v)) {
     return v.slice(0, RESULT_ITEMS).map((x) => compactValue(x, depth + 1))
@@ -49,7 +49,54 @@ const compactValue = (v, depth = 0) => {
   return undefined
 }
 
-const compactResult = (raw) => {
+const containerCandidate = (raw) => {
+  if (!raw || typeof raw !== 'object') return null
+  if (raw.result && typeof raw.result === 'object' && !Array.isArray(raw.result)) return raw.result
+  if (raw.result?.result && typeof raw.result.result === 'object') return raw.result.result
+  if (raw.result?.value && typeof raw.result.value === 'object') return raw.result.value
+  if (raw.value && typeof raw.value === 'object') return raw.value
+  return raw
+}
+
+/** Container tools own large slot snapshots; return only their outcome, never slot dumps. */
+const compactContainerResult = (raw, tool) => {
+  const v = containerCandidate(raw)
+  if (!v || typeof v !== 'object') return null
+  if (tool === 'container_move') {
+    const before = v.before && typeof v.before === 'object' ? v.before : {}
+    const from = before.from && typeof before.from === 'object' ? before.from : null
+    const to = before.to && typeof before.to === 'object' ? before.to : null
+    const out = {
+      moved: number(v.moved) ?? 0,
+      verified: v.verified === true,
+      changedCount: Array.isArray(v.changed) ? v.changed.length : 0,
+    }
+    if (v.warning) out.warning = String(v.warning).slice(0, MESSAGE_CHARS)
+    if (from) out.from = { index: number(from.index), containerSlot: number(from.containerSlot), count: number(from.item?.count) ?? 0 }
+    if (to) out.to = { index: number(to.index), containerSlot: number(to.containerSlot) }
+    return out
+  }
+  if (tool === 'container_read') {
+    return {
+      menuClass: v.menuClass ?? null,
+      slotCount: number(v.slotCount),
+      nonEmpty: number(v.nonEmpty),
+      full: v.full === true,
+      truncated: v.truncated === true,
+      note: v.note ? String(v.note).slice(0, MESSAGE_CHARS) : null,
+    }
+  }
+  if (tool === 'inventory_slots') {
+    return compactInventory(v)
+  }
+  return null
+}
+
+const compactResult = (raw, tool = null) => {
+  const special = tool && (tool === 'container_move' || tool === 'container_read' || tool === 'inventory_slots')
+    ? compactContainerResult(raw, tool)
+    : null
+  if (special) return special
   if (!raw || typeof raw !== 'object') return null
   const candidates = [
     raw?.result, raw?.result?.result, raw?.result?.value,
@@ -190,7 +237,7 @@ export function buildCliView (o = {}) {
   const rawPlayer = firstPlayer(playerRoots)
   const player = compactPlayer(rawPlayer)
   const inventory = compactInventory(firstInventory(playerRoots, rawPlayer))
-  const result = compactResult(o.raw)
+  const result = compactResult(o.raw, o.tool)
   const state = (o.jobId && (o.raw?.result?.state || o.raw?.job?.state)) || o.jobState || null
   const view = {
     ok: o.ok === true && !['failed', 'cancelled'].includes(String(state || '')),
@@ -225,9 +272,10 @@ export function buildPlayerView (o = {}) {
   const rawPlayer = firstPlayer(playerRoots)
   const player = compactPlayer(rawPlayer)
   const inventory = compactInventory(firstInventory(playerRoots, rawPlayer))
-  const result = compactResult(o.raw)
+  const result = compactResult(o.raw, o.tool)
+  const unverifiedMove = o.tool === 'container_move' && result && result.verified === false
   const view = {
-    ok: o.ok === true,
+    ok: o.ok === true && !unverifiedMove,
     tool: String(o.tool || ''),
     player,
     inventory,
@@ -236,8 +284,11 @@ export function buildPlayerView (o = {}) {
   if (o.jobId) view.jobId = String(o.jobId)
   if (o.state) view.state = String(o.state)
   if (o.error) view.error = String(o.error)
+  else if (unverifiedMove) view.error = 'container_move_unverified'
   if (o.message) view.message = String(o.message).slice(0, MESSAGE_CHARS)
+  else if (unverifiedMove && result.warning) view.message = String(result.warning).slice(0, MESSAGE_CHARS)
   return view
 }
 
 export { compactInventory, compactPlayer, infoTexts }
+

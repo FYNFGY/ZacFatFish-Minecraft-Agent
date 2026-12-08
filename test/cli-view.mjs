@@ -112,4 +112,25 @@ assert.equal(fullInventory.inventory.full, true)
 assert.equal(fullInventory.inventory.fullness, 1)
 assert.equal(fullInventory.inventory.usedSlots, 36)
 
+const containerMove = buildPlayerView({
+  ok: true, tool: 'container_move',
+  raw: {
+    ok: true,
+    before: { from: { index: 32, containerSlot: 2, item: { id: 'minecraft:log', count: 2 } }, to: { index: 1, containerSlot: 1 } },
+    immediate: { slots: [{ item: { id: 'minecraft:raw_iron', count: 6 } }] },
+    after: { slots: [{ item: { id: 'minecraft:raw_iron', count: 6 } }] },
+    changed: [], moved: 0, verified: false,
+    warning: 'the client did not observe the expected slot change; the server may have rejected the click',
+  },
+  playerState: { player: { x: 0, y: 40, z: 0, health: 15, food: 16 }, inventory: { used: 31, total: 36 } },
+})
+assert.equal(containerMove.ok, false)
+assert.equal(containerMove.error, 'container_move_unverified')
+assert.equal(containerMove.result.moved, 0)
+assert.equal(containerMove.result.verified, false)
+assert.equal(containerMove.result.from.count, 2)
+assert.ok(!JSON.stringify(containerMove).includes('raw_iron'), 'container slots must not leak')
+assert.ok(!JSON.stringify(containerMove).includes('slots'), 'container slot arrays must not leak')
+assert.ok(JSON.stringify(containerMove).length < 800, `container view too large: ${JSON.stringify(containerMove).length}`)
+
 console.log('CLI view OK: player-only game view / compact control view')
