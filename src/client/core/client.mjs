@@ -228,6 +228,23 @@ export class ZffClient extends EventEmitter {
     return await loop.rootTool('run_script', { script, ...opts })
   }
 
+  async statusLive () {
+    await this.init()
+    if (this.active) {
+      try {
+        const info = await this.runtime.store.info()
+        if (info && typeof info === 'object') {
+          // `active` is a connect-time snapshot. The bridge lives independently of the
+          // client's connect moment, so entering/leaving a world must be refreshed here.
+          this.active.inWorld = info.inWorld === true
+          if (info.player) this.active.username = info.player
+          if (info.inWorld === true) this.active.inWorldAt = Date.now()
+        }
+      } catch { /* disconnected is represented by status() */ }
+    }
+    return this.status()
+  }
+
   status () {
     return {
       ok: true,

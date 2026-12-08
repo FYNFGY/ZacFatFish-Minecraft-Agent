@@ -301,7 +301,18 @@ export class BridgeClient {
   }
 
   async info () {
-    const inst = await this.ensure()
+    // Do not return the connect-time `/info` snapshot: `inWorld` changes when the player
+    // enters or leaves a world. Re-probe the already-attached bridge so callers such as
+    // `zff-client status` and the plugin environment gate see the live state.
+    let inst = this.active
+    if (inst && inst.base) {
+      try {
+        inst = await this.probe(inst)
+        this.active = inst
+      } catch { /* fall through to the cached snapshot */ }
+    } else {
+      inst = await this.ensure()
+    }
     return { ...inst.info, port: inst.port, instanceFile: inst._file || inst.path || null }
   }
 
