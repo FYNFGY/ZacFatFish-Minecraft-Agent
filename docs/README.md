@@ -10,6 +10,7 @@
 - [00-overview/MEMORY.md](00-overview/MEMORY.md) — 插件 session 记忆
 - [00-overview/Mission.md](00-overview/Mission.md) — 当前任务
 - [ph10/README.md](ph10/README.md) — 当前阶段与验收命令
+- [ph11/README.md](ph11/README.md) — Ph11 状态/结果/工具契约设计
 - [../README.md](../README.md) — 仓库入口
 
 ## 工具使用文档（已迁入 skill）
