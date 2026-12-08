@@ -192,6 +192,24 @@ function metaOf (instance, startedAt, extra = {}) {
 }
 
 
+/** Local TCP probe for the old (now removed) daemon ports in status output. */
+function portOpen (port, timeoutMs = 250) {
+  return new Promise((resolve) => {
+    let settled = false
+    const socket = net.createConnection({ host: '127.0.0.1', port })
+    const finish = (open) => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      resolve(open)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once('connect', () => finish(true))
+    socket.once('timeout', () => finish(false))
+    socket.once('error', () => finish(false))
+  })
+}
+
 async function cmdStatus (argv) {
   const t0 = Date.now()
   const common = parseCommon(argv)
