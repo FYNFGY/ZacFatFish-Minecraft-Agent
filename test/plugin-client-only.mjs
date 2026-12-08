@@ -1,5 +1,5 @@
-#!/usr/bin/env node
-/** Default plugin is context/prompt/session only; zff_client proxies the standalone client. */
+﻿#!/usr/bin/env node
+/** CLI-only plugin: one `cli` game entry; zff_client/native game tools are hidden. */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -21,7 +21,7 @@ const fake = http.createServer((req, res) => {
   if (!String(req.headers.authorization || '').includes(token)) return send(401, { ok: false })
   if (req.url === '/v1/status') return send(200, { ok: true, connected: true, instance: { id: 'x', port: 1, username: 'Bot' } })
   if (req.url === '/v1/tools') return send(200, { ok: true, tools: [{ name: 'get_state' }] })
-  if (req.url === '/v1/tools/get_state') return send(200, { ok: true, health: 20 })
+  if (req.url === '/v1/tools/get_state') return send(200, { ok: true, player: { x: 1, y: 64, z: 2, health: 20 }, inventory: { usedSlots: 0, freeSlots: 36, totalSlots: 36 } })
   send(404, { ok: false })
 })
 await new Promise((r) => fake.listen(0, '127.0.0.1', r))
@@ -53,19 +53,21 @@ const plugin = createZffPlugin({
 plugin.start()
 try {
   const names = registered.map((t) => t.name)
-  assert.ok(names.includes('zff_client'))
+  assert.ok(names.includes('cli'), 'CLI entry must be registered')
+  assert.ok(!names.includes('zff_client'), 'zff_client must be hidden in CLI-only mode')
   assert.ok(!names.some((n) => n.startsWith('zff__')), 'must not register game/root execution tools')
-  assert.equal(names.filter((n) => n === 'zff_shutdown' || n === 'zff_pause' || n === 'zff_client').length, 3)
-  const proxy = registered.find((t) => t.name === 'zff_client')
-  const s = await proxy.execute({ action: 'status' }, {})
-  assert.equal(s.connected, true)
-  assert.ok(s.client && s.client.home, 'zff_client must report the integrated client home')
-  const r = await proxy.execute({ action: 'call', name: 'get_state', args: {} }, {})
-  assert.equal(r.health, 20)
-  console.log('plugin clientOnly OK: 8 control tools, no game/root tools, zff_client proxy')
+  const cli = registered.find((t) => t.name === 'cli')
+  const s = await cli.execute({ command: 'status' }, {})
+  assert.equal(s.ok, true, JSON.stringify(s))
+  assert.equal(s.result?.connected, true, JSON.stringify(s))
+  const r = await cli.execute({ command: 'get_state' }, {})
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.equal(r.player?.health, 20, JSON.stringify(r))
+  console.log('plugin CLI-only OK: cli entry, no zff_client/native game tools, command routes to client')
 } finally {
   plugin.stop()
   await new Promise((r) => fake.close(r))
   delete process.env.ZFF_CLIENT_HOME
   fs.rmSync(tmp, { recursive: true, force: true })
 }
+

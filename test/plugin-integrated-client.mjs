@@ -1,7 +1,8 @@
-#!/usr/bin/env node
-/** Plugin integration: zff_client starts the embedded standalone client and exposes its tools. */
+﻿#!/usr/bin/env node
+/** Plugin integrated client: CLI command entry reaches a running standalone client API. */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -11,7 +12,20 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zff-plugin-integrated-'))
 const ws = path.join(tmp, 'ws')
 const home = path.join(tmp, 'dsh')
 fs.mkdirSync(ws, { recursive: true })
+fs.mkdirSync(path.join(ws, '.zff-client'), { recursive: true })
 fs.mkdirSync(path.join(home, 'zff-mc', 'prompts'), { recursive: true })
+
+const token = 'integrated-token'
+const fake = http.createServer((req, res) => {
+  const send = (c, b) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)) }
+  if (!String(req.headers.authorization || '').includes(token)) return send(401, { ok: false })
+  if (req.url === '/v1/status') return send(200, { ok: true, connected: true, instance: { id: 'x', port: 1, username: 'Bot' }, tools: { game: 132 } })
+  if (req.url === '/v1/tools') return send(200, { ok: true, tools: [{ name: 'get_state' }] })
+  if (req.url === '/v1/tools/get_state') return send(200, { ok: true, player: { x: 1, y: 64, z: 2, health: 20 }, inventory: { usedSlots: 0, freeSlots: 36, totalSlots: 36 } })
+  send(404, { ok: false })
+})
+await new Promise((r) => fake.listen(0, '127.0.0.1', r))
+fs.writeFileSync(path.join(ws, '.zff-client', 'client.json'), JSON.stringify({ pid: process.pid, port: fake.address().port, token, version: '0.1.0' }), { flag: 'w' })
 
 const registered = []
 const tools = { register (t) { registered.push(t); return () => {} }, guard () { return () => {} }, restrict () { return () => {} } }
@@ -35,19 +49,18 @@ const plugin = createZffPlugin({
 })
 plugin.start()
 try {
-  const zffClient = registered.find((t) => t.name === 'zff_client')
-  assert.ok(zffClient, 'zff_client registered')
-  const served = await zffClient.execute({ action: 'serve' }, {})
-  assert.equal(served.ok, true, JSON.stringify(served))
-  assert.ok(served.home, 'serve returns home')
-  const status = await zffClient.execute({ action: 'status' }, {})
+  const cli = registered.find((t) => t.name === 'cli')
+  assert.ok(cli, 'cli registered')
+  const status = await cli.execute({ command: 'status' }, {})
   assert.equal(status.ok, true, JSON.stringify(status))
-  assert.equal(status.tools?.game, 132)
-  assert.ok(status.client?.home, 'client home reported')
-  await zffClient.execute({ action: 'stop_client' }, {})
-  console.log('plugin integrated client OK: serve/status/stop_client')
+  assert.equal(status.result?.connected, true, JSON.stringify(status))
+  const state = await cli.execute({ command: 'get_state' }, {})
+  assert.equal(state.ok, true, JSON.stringify(state))
+  assert.equal(state.player?.health, 20, JSON.stringify(state))
+  console.log('plugin integrated client OK: cli status/get_state over client API')
 } finally {
-  try { await registered.find((t) => t.name === 'zff_client')?.execute({ action: 'stop_client' }, {}) } catch { /* ignore */ }
   plugin.stop()
+  await new Promise((r) => fake.close(r))
   fs.rmSync(tmp, { recursive: true, force: true })
 }
+

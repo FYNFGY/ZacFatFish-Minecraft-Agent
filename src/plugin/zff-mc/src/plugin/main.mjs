@@ -52,7 +52,7 @@ import { LoopRuntime } from '../loop/loop-runtime.mjs'
 import { SessionMemory } from '../loop/session-memory.mjs'
 import { ROOT_TOOL_NAMES, ROOT_TOOL_SPECS } from '../root-tools/index.mjs'
 import { ClientApi } from './client-sdk.mjs'
-import { buildCliView } from './cli-view.mjs'
+import { buildCliView, buildPlayerView } from './cli-view.mjs'
 import { readRun, writeRun } from '../run.mjs'
 import { buildTeam } from '../team.mjs'
 
@@ -1313,7 +1313,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   const tools = {
     cli: makeTool({
       name: 'cli',
-      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。返回 player / inventory（含物品 id）/ infoTxt / job 状态 / 动作的紧凑 result；剥掉 stateSnapshot、scanSurface、reachability、entities 等自动大字段。默认等待 job 终态。',
+      description: 'CLI-only 入口：像 Python REPL 一样执行一条游戏工具命令，例如 `collect_item minecraft:oak_log radius=8` 或 `path_to 12 64 -3 --force`。游戏工具只返回当前 player / inventory；控制命令（status/instances 等）仍返回连接摘要。默认等待 job 终态。',
       parameters: {
         command: { type: 'string', required: true },
         wait: { type: 'boolean', required: false },
@@ -1398,14 +1398,14 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         try {
           result = await api.call(invocation.tool, invocation.args)
         } catch (e) {
-          return buildCliView({ ok: false, tool: invocation.tool, error: e?.code || 'cli_error', message: String(e?.message || e) })
+          return buildPlayerView({ ok: false, tool: invocation.tool, error: e?.code || 'cli_error', message: String(e?.message || e) })
         }
         const wait = args?.wait !== false
         const jobId = result?.jobId || result?.result?.value?.jobId || result?.result?.jobId
         if (!wait || !jobId) {
           const playerState = invocation.tool === 'get_state' ? result : await readState()
-          return buildCliView({
-            ok: true, tool: invocation.tool, raw: result, playerState,
+          return buildPlayerView({
+            ok: true, tool: invocation.tool, playerState,
             freshPlayerOnly: invocation.tool !== 'get_state',
           })
         }
@@ -1422,10 +1422,13 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         }
         const jobState = jobStateOf(last) || 'unknown'
         const playerState = await readState()
-        return buildCliView({
+        return buildPlayerView({
           ok: jobState !== 'failed' && jobState !== 'cancelled',
-          tool: invocation.tool, jobId, jobState, raw: last, playerState,
+          tool: invocation.tool,
+          playerState,
           freshPlayerOnly: true,
+          error: last?.result?.error || last?.job?.error || last?.error || null,
+          message: last?.result?.message || last?.job?.message || last?.message || null,
         })
       },
     }),
