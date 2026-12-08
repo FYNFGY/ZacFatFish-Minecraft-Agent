@@ -25,6 +25,7 @@ Ph11 的原则：
 ## 2. 文档索引
 
 - [STATE-AND-SLOT.md](STATE-AND-SLOT.md) — `state`、`inventory.slots`、实体、开阔度、infoTxt 掉落行
+- [CLI-FIRST.md](CLI-FIRST.md) — 当前迭代的 CLI-only 范围、可做项与 Bridge 依赖
 - [TOOL-CONTRACTS.md](TOOL-CONTRACTS.md) — 每个工具的 `result` 精确契约
 - [ALGORITHMS.md](ALGORITHMS.md) — 开阔度、ASCII 地图、scan_eye、look_at、walk_to、drop_item
 - [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) — 代码改动、迁移顺序、测试与验收

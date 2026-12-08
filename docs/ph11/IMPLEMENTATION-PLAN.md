@@ -1,5 +1,8 @@
 # Ph11 — 实现与验收计划
 
+> **当前迭代先按 [CLI-FIRST.md](CLI-FIRST.md) 执行：只改 CLI/插件结果层，不构建或安装 Bridge jar。**
+> 需要新原语/新扫描的项在 Phase B 才进入 Bridge/MOD。
+
 ## 1. 实施顺序
 
 ### Phase 0 — 契约冻结
