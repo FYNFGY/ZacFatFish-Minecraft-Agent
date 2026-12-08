@@ -14,11 +14,11 @@ cli {command:"path_to 12 64 -3 --force"}          # 明确忽略岩浆/深坑提
 cli {command:"chat_turn message=hello"}
 ```
 
-- `command` 必填；默认等 job 终态。返回结构：
-  `{ok,tool,player,inventory,infoTxt,jobId?,state?,error?,message?,result?}`。
+- `command` 必填；默认等 job 终态。游戏工具只返回当前玩家状态：
+  `{ok,tool,player,inventory,error?,message?}`。
 - 玩家没点「开始游戏」时，游戏命令返回 `not_started`；只有 `status`/`instances`/
   `serve`/`connect`/`disconnect`/`stop_client`/`tools`/`game`/`tasks` 等控制命令可用。
-- 动作自身的 `result` 会保留（方块、物品、扫描、合成、job metrics）；只有自动环境快照被裁掉。
+- 不返回动作自身的 `result`，也不返回 `infoTxt`/job metrics；成功与否看 `ok`，位置/背包变化看 `player`/`inventory`，失败看 `error`/`message`。
 - 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
 - 移动工具最大 `timeoutSeconds=60`。
 - 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
@@ -34,17 +34,18 @@ cli {command:"chat_turn message=hello"}
 
 ## 返回字段
 
-每个 `cli` 响应包含：
+每个游戏工具响应只包含当前玩家状态：
 
+- `ok` / `tool`：动作是否成功、工具名
 - `player`：health/food/air/坐标/维度/alive 等最小状态
 - `inventory`：`usedSlots/freeSlots/full/fullness/items`（物品 id + count）
-- `infoTxt`：Bridge 的紧急提示，最多 8 条
-- `result`：动作/扫描/合成/方块的紧凑结果
-- job 命令额外有 `jobId/state`；错误额外有 `error/message`
-- `inventory_swap.fromSlot` 是背包槽 0..35（0..8 快捷栏，9..35 主背包），不是容器菜单槽；`hotbarSlot` 是 0..8。
+- `error` / `message`：失败原因（仅失败时）
 
-只剥掉 `stateSnapshot`、自动 `scanSurface/reachability/entities`、`world`、`inventoryDetail`
-这些**自动环境快照**；显式调用 `block_query`/`scan_*`/`inventory_slots`/`craft` 的结果仍会保留。
+不再返回 `infoTxt`、`result`、`jobId`、`state`、`stateSnapshot`、扫描结果或 job metrics。
+需要知道动作结果时，看 `ok`、玩家位置/背包变化和 `error`；需要环境细节时单独用感知工具。
+控制命令（`status`/`instances` 等）仍返回连接摘要。
+
+- `inventory_swap.fromSlot` 是背包槽 0..35（0..8 快捷栏，9..35 主背包），不是容器菜单槽；`hotbarSlot` 是 0..8。
 
 ## 移动/拾取
 
@@ -64,11 +65,11 @@ cli {command:"chat_turn message=hello"}
 
 ## 下矿/远征前置
 
-下矿前看 `player`、`inventory.fullness` 和 `infoTxt`：
+下矿前看 `player` 和 `inventory.fullness`：
 
-- 主镐耐久无法从 CLI 读取时，不接长挖矿；只做短任务，直到 `infoTxt` 或玩家确认安全。
+- 主镐耐久无法从 CLI 读取时，不接长挖矿；只做短任务，直到 `player.health/food` 异常或玩家确认安全。
 - 食物看 `player.food/saturation`；背包看 `inventory.fullness`，接近 1 先回地面。
-- 出现低耐久/低食物/背包满提示就立刻回地面，不原样重试。
+- 出现低食物/背包满或 `error` 就立刻回地面，不原样重试。
 
 ## 失败与边界
 

@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { buildCliView, buildPlayerView } from '../src/plugin/zff-mc/src/plugin/cli-view.mjs'
+
+const huge = {
+  ok: true,
+  player: {
+    x: 338, y: 73.5, z: -23.1, health: 20, food: 20,
+    inventory: { usedSlots: 4, freeSlots: 32 },
+  },
+  stateSnapshot: {
+    player: { x: 1, y: 2, z: 3 },
+    scanSurface: Array.from({ length: 260 }, (_, i) => ({ x: i, z: i, block: 'minecraft:stone' })),
+    reachability: Array.from({ length: 225 }, (_, i) => ({ dx: i, dz: i })),
+    entities: Array.from({ length: 100 }, (_, i) => ({ id: 'minecraft:zombie', i })),
+  },
+  scanSurface: Array.from({ length: 5000 }, (_, i) => ({ x: i, block: 'minecraft:stone' })),
+  reachability: Array.from({ length: 225 }, (_, i) => ({ i })),
+  inventoryDetail: { slots: Array.from({ length: 36 }, () => ({ id: 'minecraft:stone', count: 64 })) },
+  infoTxt: ['low health', 'inventory full'],
+}
+
+const view = buildCliView({ ok: true, tool: 'collect_item', jobId: 'j-1-abc', jobState: 'done', raw: huge })
+const text = JSON.stringify(view)
+assert.ok(text.length < 2048, `view too large: ${text.length}`)
+assert.equal(view.player.x, 338)
+assert.equal(view.player.health, 20)
+assert.equal(view.inventory.usedSlots, 4)
+assert.equal(view.inventory.freeSlots, 32)
+assert.equal(view.inventory.full, false)
+assert.equal(view.inventory.fullness, 0.11)
+assert.deepEqual(view.infoTxt, ['low health', 'inventory full'])
+assert.equal(view.jobId, 'j-1-abc')
+assert.equal(view.state, 'done')
+for (const forbidden of ['stateSnapshot', 'scanSurface', 'reachability', 'inventoryDetail']) {
+  assert.ok(!text.includes(forbidden), `forbidden field leaked: ${forbidden}`)
+}
+assert.equal(view.result ?? null, null)
+
+const failedJob = buildCliView({
+  ok: true, tool: 'mine_block', jobId: 'j-failed', jobState: 'done',
+  raw: { jobId: 'j-failed', result: { state: 'failed', error: 'no_progress', message: 'no progress after 36 ticks', metrics: { blocksMined: 0 } } },
+})
+assert.equal(failedJob.ok, false)
+assert.equal(failedJob.state, 'failed')
+assert.equal(failedJob.result.error, 'no_progress')
+assert.equal(failedJob.result.metrics.blocksMined, 0)
+
+const crafted = buildCliView({
+  ok: false, tool: 'craft', jobId: 'j-craft', jobState: 'failed',
+  raw: {
+    result: {
+      state: 'failed', error: 'unsupported', message: 'this recipe needs a crafting table',
+      metrics: { recipe: 0, made: 0 }, result: { recipe: 'diamond_pickaxe', made: 0 },
+    },
+  },
+})
+assert.equal(crafted.result.error, 'unsupported')
+assert.equal(crafted.result.metrics.made, 0)
+assert.match(crafted.result.message, /crafting table/)
+
+const fresh = buildCliView({
+  ok: true, tool: 'walk_to', jobId: 'j-move', jobState: 'done',
+  raw: { player: { x: 1, y: 2, z: 3 }, result: { state: 'done' } },
+  playerState: { player: { x: 9, y: 8, z: 7, health: 20 } },
+  freshPlayerOnly: true,
+})
+assert.equal(fresh.player.x, 9)
+assert.equal(fresh.player.y, 8)
+assert.equal(fresh.state, 'done')
+
+const nestedFresh = buildCliView({
+  ok: true, tool: 'walk_to', jobId: 'j-move2', jobState: 'done',
+  raw: { player: { x: 1, y: 2, z: 3 }, result: { state: 'done' } },
+  playerState: { player: { x: 1, y: 2, z: 3 }, result: { player: { x: 12, y: 13, z: 14, health: 20 } } },
+  freshPlayerOnly: true,
+})
+assert.equal(nestedFresh.player.x, 12)
+assert.equal(nestedFresh.player.y, 13)
+
+const error = buildCliView({ ok: false, tool: 'path_to', error: 'lava_risk', message: 'lava below' })
+assert.equal(error.ok, false)
+assert.equal(error.error, 'lava_risk')
+assert.equal(error.player, null)
+assert.equal(error.inventory, null)
+assert.ok(JSON.stringify(error).length < 512)
+
+const playerOnly = buildPlayerView({
+  ok: true, tool: 'scan_area',
+  raw: huge,
+  playerState: { player: { x: 9, y: 8, z: 7, health: 20, food: 18 }, inventory: { usedSlots: 2, freeSlots: 34, items: [{ id: 'minecraft:stone', count: 3 }] } },
+  freshPlayerOnly: true,
+})
+assert.equal(playerOnly.ok, true)
+assert.equal(playerOnly.player.x, 9)
+assert.equal(playerOnly.player.food, 18)
+assert.equal(playerOnly.inventory.usedSlots, 2)
+assert.deepEqual(Object.keys(playerOnly).sort(), ['inventory', 'ok', 'player', 'tool'])
+const playerOnlyText = JSON.stringify(playerOnly)
+for (const forbidden of ['result', 'infoTxt', 'stateSnapshot', 'scanSurface', 'reachability', 'inventoryDetail']) {
+  assert.ok(!playerOnlyText.includes(forbidden), `player-only field leaked: ${forbidden}`)
+}
+assert.ok(playerOnlyText.length < 512, `player-only view too large: ${playerOnlyText.length}`)
+
+console.log('CLI view OK: player/inventory/items/infoTxt/result, large snapshots stripped')
