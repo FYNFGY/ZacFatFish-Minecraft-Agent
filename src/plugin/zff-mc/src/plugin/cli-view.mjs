@@ -87,7 +87,20 @@ const compactContainerResult = (raw, tool) => {
     }
   }
   if (tool === 'inventory_slots') {
-    return compactInventory(v)
+    const summary = compactInventory(v)
+    const slots = Array.isArray(v.slots) ? v.slots : []
+    summary.items = slots
+      .map((s, i) => {
+        const item = s && typeof s === 'object' && s.item && typeof s.item === 'object' ? s.item : s
+        return {
+          index: number(s?.invSlot ?? s?.index ?? i),
+          id: String(item?.id ?? 'minecraft:air'),
+          count: number(item?.count) ?? 0,
+        }
+      })
+      .filter((s) => s.id !== 'minecraft:air' && s.count > 0)
+      .slice(0, 36)
+    return summary
   }
   return null
 }

@@ -133,4 +133,23 @@ assert.ok(!JSON.stringify(containerMove).includes('raw_iron'), 'container slots 
 assert.ok(!JSON.stringify(containerMove).includes('slots'), 'container slot arrays must not leak')
 assert.ok(JSON.stringify(containerMove).length < 800, `container view too large: ${JSON.stringify(containerMove).length}`)
 
+const inventorySlots = buildPlayerView({
+  ok: true, tool: 'inventory_slots',
+  raw: {
+    selectedSlot: 2,
+    slots: [
+      { invSlot: 0, id: 'minecraft:stone_pickaxe', count: 1, name: 'Pioche', maxStackSize: 1 },
+      { invSlot: 1, id: 'minecraft:air', count: 0 },
+      { invSlot: 2, id: 'minecraft:cobblestone', count: 64, name: 'Pierres', maxStackSize: 64 },
+    ],
+  },
+  playerState: { player: { x: 1, y: 2, z: 3, health: 20, food: 20 }, inventory: { used: 2, total: 36 } },
+})
+assert.deepEqual(inventorySlots.result.items, [
+  { index: 0, id: 'minecraft:stone_pickaxe', count: 1 },
+  { index: 2, id: 'minecraft:cobblestone', count: 64 },
+])
+assert.ok(!JSON.stringify(inventorySlots).includes('Pioche'), 'item names must not leak')
+assert.ok(!JSON.stringify(inventorySlots).includes('maxStackSize'), 'item metadata must not leak')
+
 console.log('CLI view OK: player-only game view / compact control view')
