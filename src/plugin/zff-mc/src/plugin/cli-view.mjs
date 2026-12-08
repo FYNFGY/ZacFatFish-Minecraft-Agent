@@ -58,7 +58,29 @@ const containerCandidate = (raw) => {
   return raw
 }
 
-/** Container tools own large slot snapshots; return only their outcome, never slot dumps. */
+const slotTriple = (s, i, useInvSlot = false) => {
+  const item = s && typeof s === 'object' && s.item && typeof s.item === 'object' ? s.item : s
+  return {
+    index: number(s?.[useInvSlot ? 'invSlot' : 'index'] ?? s?.index ?? s?.invSlot ?? i),
+    id: String(item?.id ?? 'minecraft:air'),
+    count: number(item?.count) ?? 0,
+  }
+}
+
+const partitionSlots = (slots) => {
+  const playerInventory = []
+  const container_opened = []
+  for (let i = 0; i < (Array.isArray(slots) ? slots.length : 0); i++) {
+    const s = slots[i]
+    const triple = slotTriple(s, i, false)
+    if (!triple || triple.id === 'minecraft:air' || triple.count <= 0) continue
+    if (s?.playerInventory === true) playerInventory.push(triple)
+    else container_opened.push(triple)
+  }
+  return { playerInventory, container_opened }
+}
+
+/** Container tools own large slot snapshots; return indexed triples, never menu/title metadata. */
 const compactContainerResult = (raw, tool) => {
   const v = containerCandidate(raw)
   if (!v || typeof v !== 'object') return null
@@ -66,47 +88,36 @@ const compactContainerResult = (raw, tool) => {
     const before = v.before && typeof v.before === 'object' ? v.before : {}
     const from = before.from && typeof before.from === 'object' ? before.from : null
     const to = before.to && typeof before.to === 'object' ? before.to : null
+    const slots = v.after?.slots || v.immediate?.slots || v.slots
+    const opening = partitionSlots(slots)
     const out = {
       moved: number(v.moved) ?? 0,
       verified: v.verified === true,
       changedCount: Array.isArray(v.changed) ? v.changed.length : 0,
+      ...opening,
     }
     if (v.warning) out.warning = String(v.warning).slice(0, MESSAGE_CHARS)
     if (from) out.from = { index: number(from.index), containerSlot: number(from.containerSlot), count: number(from.item?.count) ?? 0 }
     if (to) out.to = { index: number(to.index), containerSlot: number(to.containerSlot) }
     return out
   }
-  if (tool === 'container_read') {
-    return {
-      menuClass: v.menuClass ?? null,
-      slotCount: number(v.slotCount),
-      nonEmpty: number(v.nonEmpty),
-      full: v.full === true,
-      truncated: v.truncated === true,
-      note: v.note ? String(v.note).slice(0, MESSAGE_CHARS) : null,
-    }
+  if (tool === 'container_read' || tool === 'container_open') {
+    return partitionSlots(v.slots)
   }
   if (tool === 'inventory_slots') {
-    const summary = compactInventory(v)
     const slots = Array.isArray(v.slots) ? v.slots : []
-    summary.items = slots
-      .map((s, i) => {
-        const item = s && typeof s === 'object' && s.item && typeof s.item === 'object' ? s.item : s
-        return {
-          index: number(s?.invSlot ?? s?.index ?? i),
-          id: String(item?.id ?? 'minecraft:air'),
-          count: number(item?.count) ?? 0,
-        }
-      })
-      .filter((s) => s.id !== 'minecraft:air' && s.count > 0)
-      .slice(0, 36)
-    return summary
+    return {
+      playerInventory: slots
+        .map((s, i) => slotTriple(s, i, true))
+        .filter((s) => s.id !== 'minecraft:air' && s.count > 0)
+        .slice(0, 36),
+    }
   }
   return null
 }
 
 const compactResult = (raw, tool = null) => {
-  const special = tool && (tool === 'container_move' || tool === 'container_read' || tool === 'inventory_slots')
+  const special = tool && ['container_move', 'container_read', 'container_open', 'inventory_slots'].includes(tool)
     ? compactContainerResult(raw, tool)
     : null
   if (special) return special
