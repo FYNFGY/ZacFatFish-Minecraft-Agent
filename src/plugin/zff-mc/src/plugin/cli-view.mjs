@@ -215,9 +215,9 @@ export function buildCliView (o = {}) {
 }
 
 /**
- * Strict player-state-only view for game-tool calls. No action result, no scan,
- * no infoTxt and no connection metadata: callers get the current player plus the
- * compact inventory, which is the only context the next decision needs.
+ * Compact game-tool view: current player state plus the tool's own result.
+ * `result` is still bounded and has automatic terrain/entity snapshots stripped;
+ * it is not removed wholesale because each tool has different useful output.
  */
 export function buildPlayerView (o = {}) {
   const roots = rootsOf(o.raw, o.playerState)
@@ -225,12 +225,14 @@ export function buildPlayerView (o = {}) {
   const rawPlayer = firstPlayer(playerRoots)
   const player = compactPlayer(rawPlayer)
   const inventory = compactInventory(firstInventory(playerRoots, rawPlayer))
+  const result = compactResult(o.raw)
   const view = {
     ok: o.ok === true,
     tool: String(o.tool || ''),
     player,
     inventory,
   }
+  if (result) view.result = result
   if (o.jobId) view.jobId = String(o.jobId)
   if (o.state) view.state = String(o.state)
   if (o.error) view.error = String(o.error)

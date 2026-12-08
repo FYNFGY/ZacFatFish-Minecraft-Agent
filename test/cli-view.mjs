@@ -86,7 +86,7 @@ assert.ok(JSON.stringify(error).length < 512)
 
 const playerOnly = buildPlayerView({
   ok: true, tool: 'scan_area',
-  raw: huge,
+  raw: { ...huge, result: { blocks: [{ x: 1, z: 2 }], scanned: 1 } },
   playerState: { player: { x: 9, y: 8, z: 7, health: 20, food: 18 }, inventory: { usedSlots: 2, freeSlots: 34, items: [{ id: 'minecraft:stone', count: 3 }] } },
   freshPlayerOnly: true,
 })
@@ -96,9 +96,10 @@ assert.equal(playerOnly.player.food, 18)
 assert.equal(playerOnly.inventory.usedSlots, 2)
 assert.equal(playerOnly.inventory.full, false)
 assert.ok(!('items' in playerOnly.inventory), 'player-only inventory must not list items')
-assert.deepEqual(Object.keys(playerOnly).sort(), ['inventory', 'ok', 'player', 'tool'])
+assert.equal(playerOnly.result.scanned, 1, 'tool-specific result must be present')
+assert.deepEqual(Object.keys(playerOnly).sort(), ['inventory', 'ok', 'player', 'result', 'tool'])
 const playerOnlyText = JSON.stringify(playerOnly)
-for (const forbidden of ['result', 'infoTxt', 'stateSnapshot', 'scanSurface', 'reachability', 'inventoryDetail']) {
+for (const forbidden of ['infoTxt', 'stateSnapshot', 'scanSurface', 'reachability', 'inventoryDetail']) {
   assert.ok(!playerOnlyText.includes(forbidden), `player-only field leaked: ${forbidden}`)
 }
 assert.ok(playerOnlyText.length < 512, `player-only view too large: ${playerOnlyText.length}`)

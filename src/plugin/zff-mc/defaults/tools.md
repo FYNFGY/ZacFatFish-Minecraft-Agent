@@ -15,11 +15,11 @@ cli {command:"chat_turn message=hello"}
 ```
 
 - `command` 必填；游戏工具**立即返回**，不等待、不设 timeout：
-  `{ok,tool,player,inventory,jobId?,state?,error?,message?}`。
+  `{ok,tool,player,inventory,result?,jobId?,state?,error?,message?}`。
 - 有 `jobId` 时，LLM 用 `cli {command:"query_job_status jobId=<id>"}` 轮询，直到 `state` 为 `done`/`failed`/`cancelled`；不要原地等。
 - 玩家没点「开始游戏」时，游戏命令返回 `not_started`；只有 `status`/`instances`/
   `serve`/`connect`/`disconnect`/`stop_client`/`tools`/`game`/`tasks` 等控制命令可用。
-- 不返回动作自身的 `result`，也不返回 `infoTxt`/job metrics；成功与否看 `ok`，位置/背包变化看 `player`/`inventory`，失败看 `error`/`message`。
+- 每个工具保留自己的紧凑 `result`（方块/物品/扫描/合成等，限制大小）；自动环境快照和信息提示仍被剥掉。成功看 `ok`，失败看 `error`/`message`。
 - 参数用 `key=value`、`--key value` 或 `--args '{"..."}'`。
 - 不提供 `--timeout`/`timeoutSeconds`；长任务靠轮询 `query_job_status`。
 - 常用位置参数：`mine_block x y z`、`path_to x y z`、`walk_to x z`、`collect_item <item_id>`。
@@ -35,16 +35,16 @@ cli {command:"chat_turn message=hello"}
 
 ## 返回字段
 
-每个游戏工具响应只包含当前玩家状态：
+每个游戏工具响应包含当前玩家状态和该工具自己的紧凑结果：
 
 - `ok` / `tool`：动作是否成功、工具名
 - `player`：health/food/空气/坐标/维度/alive 等最小状态
 - `inventory`：`usedSlots/freeSlots/totalSlots/full/fullness`；**只说明是否快满，不列物品**
+- `result`：该工具自己的结果（方块/物品/扫描/合成等），带大小上限
 - `jobId` / `state`：仅动作提交了异步任务时返回，用于轮询
 - `error` / `message`：失败原因（仅失败时）
 
-不再返回 `infoTxt`、`result`、`stateSnapshot`、扫描结果、物品清单或 job metrics。
-需要知道动作结果时，看 `ok`、玩家位置/背包 fullness 和 `error`；需要环境细节时单独用感知工具。
+不返回自动 `infoTxt`、`stateSnapshot`、扫描快照、物品清单或 job metrics；各工具的 `result` 保留，但不能把整个感知快照塞回来。
 控制命令（`status`/`instances` 等）仍返回连接摘要。
 
 - `inventory_swap.fromSlot` 是背包槽 0..35（0..8 快捷栏，9..35 主背包），不是容器菜单槽；`hotbarSlot` 是 0..8。
