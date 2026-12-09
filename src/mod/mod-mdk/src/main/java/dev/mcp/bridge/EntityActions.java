@@ -177,6 +177,7 @@ public final class EntityActions {
         private int initial;
         private int stuckTicks;
         private int noMoveTicks;
+        private int belowTicks;
         private double lastDist = Double.MAX_VALUE;
         private double lastPlayerX = Double.NaN;
         private double lastPlayerY = Double.NaN;
@@ -256,14 +257,25 @@ public final class EntityActions {
             Vec3 delta = nearest.position().subtract(player.position());
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
             // A drop one block under the feet is inside the floor and cannot be picked up by
-            // jumping at the same spot. Fail immediately instead of hopping until the timeout.
+            // jumping at the same spot. Step to the neighbouring cell first; pickup range is
+            // measured from the player's bounding box, so being beside the hole often suffices.
             if (horizontal < 0.5 && delta.y < -0.5) {
-                CombatUtil.stopMove();
-                attachTerrain(job);
-                job.fail(Errors.NO_PROGRESS, "drop is below pickup reach at "
-                        + nearest.blockPosition().toShortString() + "; move away/dig the floor");
+                if (++belowTicks > 40) {
+                    CombatUtil.stopMove();
+                    attachTerrain(job);
+                    job.fail(Errors.NO_PROGRESS, "drop is below pickup reach at "
+                            + nearest.blockPosition().toShortString() + " after side-step attempts");
+                    return;
+                }
+                double sx = player.getX() >= nearest.getX() ? 0.26 : -0.26;
+                player.setDeltaMovement(sx, player.getDeltaMovement().y, 0.0);
+                if (player.onGround() && belowTicks % 10 == 0 && !headBlocked(player, level)) {
+                    player.jumpFromGround();
+                }
+                job.metric("stepAside", MathUtil.round2(sx));
                 return;
             }
+            belowTicks = 0;
             if (horizontal > 0.05) {
                 double speed = 0.22;
                 player.setDeltaMovement(delta.x / horizontal * speed, player.getDeltaMovement().y, delta.z / horizontal * speed);
@@ -319,6 +331,7 @@ public final class EntityActions {
         private boolean pathStarted;
         private int pathTicks;
         private int pathStaleTicks;
+        private int belowTicks;
         private double pathLastDist = Double.MAX_VALUE;
         private BlockPos pathGoal;
         private double lastDist = Double.MAX_VALUE;
@@ -497,14 +510,25 @@ public final class EntityActions {
             Vec3 delta = nearest.position().subtract(player.position());
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
             // A drop one block under the feet is inside the floor and cannot be picked up by
-            // jumping at the same spot. Fail immediately instead of hopping until the timeout.
+            // jumping at the same spot. Step to the neighbouring cell first; pickup range is
+            // measured from the player's bounding box, so being beside the hole often suffices.
             if (horizontal < 0.5 && delta.y < -0.5) {
-                CombatUtil.stopMove();
-                attachTerrain(job);
-                job.fail(Errors.NO_PROGRESS, "drop is below pickup reach at "
-                        + nearest.blockPosition().toShortString() + "; move away/dig the floor");
+                if (++belowTicks > 40) {
+                    CombatUtil.stopMove();
+                    attachTerrain(job);
+                    job.fail(Errors.NO_PROGRESS, "drop is below pickup reach at "
+                            + nearest.blockPosition().toShortString() + " after side-step attempts");
+                    return;
+                }
+                double sx = player.getX() >= nearest.getX() ? 0.26 : -0.26;
+                player.setDeltaMovement(sx, player.getDeltaMovement().y, 0.0);
+                if (player.onGround() && belowTicks % 10 == 0 && !headBlocked(player, level)) {
+                    player.jumpFromGround();
+                }
+                job.metric("stepAside", MathUtil.round2(sx));
                 return;
             }
+            belowTicks = 0;
             if (horizontal > 0.05) {
                 double speed = 0.22;
                 player.setDeltaMovement(delta.x / horizontal * speed, player.getDeltaMovement().y, delta.z / horizontal * speed);
