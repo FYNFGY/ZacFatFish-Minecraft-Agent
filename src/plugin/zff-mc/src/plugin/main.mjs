@@ -61,6 +61,36 @@ import {
   DEFAULT_CONFIG, normalizeConfig, Config, readDshHome,
 } from './config.mjs'
 
+/**
+ * Remove values the DSH JSON boundary cannot represent (undefined, NaN,
+ * Infinity, cycles). Native Harness tools bypass the text renderer, so every
+ * plugin tool return must pass through this before it reaches the host.
+ */
+const losslessJson = (value, seen = new WeakSet()) => {
+  if (value === null) return null
+  const t = typeof value
+  if (t === 'string' || t === 'boolean') return value
+  if (t === 'number') return Number.isFinite(value) ? value : null
+  if (t === 'bigint') return value.toString()
+  if (t === 'undefined' || t === 'function' || t === 'symbol') return undefined
+  if (t !== 'object') return String(value)
+  if (seen.has(value)) return undefined
+  seen.add(value)
+  if (Array.isArray(value)) {
+    return value.map((v) => {
+      const x = losslessJson(v, seen)
+      return x === undefined ? null : x
+    })
+  }
+  if (value instanceof Date) return value.toISOString()
+  const out = {}
+  for (const [k, v] of Object.entries(value)) {
+    const x = losslessJson(v, seen)
+    if (x !== undefined) out[k] = x
+  }
+  return out
+}
+
 /* ══════════════════════════════════════════════════════════════════════════
  * 插件实例
  * ══════════════════════════════════════════════════════════════════════════ */
@@ -336,6 +366,23 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       }
       throw last
     }
+  }
+
+  /**
+   * Native tools may start before the game bridge heartbeat is visible. Discover a
+   * single live instance and attach it, mirroring `zff__mc_attach` without a model turn.
+   */
+  const attachBridgeIfPossible = async (rt) => {
+    if (cfg.offlineEnv) return false
+    if (!rt?.store || rt.store.active) return false
+    try {
+      const clients = await rt.store.describeInstances(false, { includeMeta: true })
+      const pick = selectInstance(clients, { playerName: cfg.launcher?.playerName })
+      if (!pick.ok || !pick.instance?.path) return false
+      await rt.store.attach({ instanceFile: pick.instance.path })
+      log(`Harness 自动附加 Bridge：${pick.instance.path}`)
+      return true
+    } catch { return false }
   }
 
   /**
@@ -1978,11 +2025,13 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       timeoutMs: 600_000,
       async execute (args, exec) {
         const ws = workspaceOf(exec?.agent) || runtimeWorkspace || cfg.workspaceDir || process.cwd()
+        const rt = await ensureRuntime(ws)
+        await attachBridgeIfPossible(rt)
         const loop = await getLoop(exec?.agent, ws)
         const out = await loop.invoke(spec, args || {})
         // Binary screenshot result: host text tools have no image channel; return its JSON metadata.
         if (out.result?.__bridgeContent) out.result = loop.runtime.textOfBinary(out.result) ?? { ok: true }
-        return out
+        return losslessJson(out)
       },
     }
   }
@@ -2451,7 +2500,13 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           // CLI 版本只把命令行入口暴露给模型；zff_client 保留给插件内部/兼容 profile，
           // 但不再作为 DeepSeek 可直接调用的工具。
           if (cfg.clientOnly && tool.name === 'zff_client') continue
-          reg.register(tool)
+          const execute = tool.execute
+          reg.register({
+            ...tool,
+            async execute (args, exec) {
+              return losslessJson(await execute.call(tool, args, exec))
+            },
+          })
         }
         log(`已注册 ${Object.values(tools).filter((t) => !(cfg.clientOnly && t.name === 'zff_client')).length} 个工具：${Object.values(tools).filter((t) => !(cfg.clientOnly && t.name === 'zff_client')).map((t) => t.name).join(', ')}`)
       } else {
