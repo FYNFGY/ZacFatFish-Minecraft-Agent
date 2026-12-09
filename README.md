@@ -22,7 +22,7 @@ DSH 插件
   └─ AI PLAYER MANUEL.md
 ```
 
-- 游戏原语 132 个 + root 工具 11 个；按 `mod id/{action,perception,base}` 组织
+- 游戏原语 129 个 + root 工具 11 个；按 `mod id/{action,perception,base}` 组织
 - 模组工具由 `.zpck` 按已安装 mod 版本激活
 - 插件默认 `clientOnly`，不执行游戏工具；AI 只调用 `zff_client`
 - 两套默认 prompt：**服务器陪玩**（`zff-mc`）与 **通关游戏**（`zff-mc-completion`）；任意目录输入 `通关游戏` 自动切通关并启动
