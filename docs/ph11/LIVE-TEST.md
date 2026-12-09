@@ -122,3 +122,26 @@ return j.result ?? j
 - å½“å‰ DSH ä¸»è¿›ç¨‹ä»å¯èƒ½åŠ è½½æ—§çš„ plugin mainï¼›éœ€è¦å®Œå…¨é‡å¯ DSH æ‰ä¼šè®©æ¨¡å‹ä¾§ `cli` ä½¿ç”¨æœ¬æ–‡ä»¶æè¿°çš„æ–° schemaã€‚
 - çœŸå® `openness`ã€`scan_eye`ã€`look_at`ã€`drop_item`ã€`walk_to targetdistance` ä»å±äº Bridge é˜¶æ®µï¼ŒCLI-FIRST ä¸å‡è£…å®ç°ã€‚
 - æµ‹è¯•å¯åŠ¨å™¨ä¸º headful Javaï¼›æ­£å¼éªŒæ”¶ä»å»ºè®®ç”¨ PCL æ­£å¸¸å¯åŠ¨ï¼Œé¿å… CustomSkinLoader çš„å¯åŠ¨å·®å¼‚ã€‚
+
+## 7. Bridge Round 1£¨openness / ore / walk£©
+
+ÒÑ¹¹½¨²¢°²×°´ø Ph11 ¸Ä¶¯µÄ Bridge jar£º
+
+```text
+SHA256 DC79563DB2CD55D81DD2EB5B1E2D400EF874909C2F113E74935A39BB48D83D03
+size   528258
+```
+
+ÕæÊµÊÀ½çÊµ²â `get_state.player.openness`£º
+
+```text
+pos (-81.48, -40, -24.7), skyLight=0
+openness=0.0
+```
+
+¸ÃÎ»ÖÃÊÇ·â±Õ¿ó¶´£¬512 ¸ö·½ÏòÔÚ 30 ¸ñÄÚ¶¼ÃüÖĞ·½¿é£¬½á¹ûÎª 0 ÊôºÏÀí£»¿ªÀ«µØ±íÈÔĞèÏÂÒ»ÂÖÑéÖ¤¡£
+±¾ÂÖÍ¬Ê±Íê³É£º
+
+- `ore_log` ·µ»ØºóÁ¢¼´Çå¿Õ£»
+- `walk_to` ½ÓÊÜ `targetdistance`£¨Ä¬ÈÏ 0.5£©²¢Ôö¼Ó `|y-targetY|<2` Í£Ö¹Ìõ¼ş£»
+- jar ÒÑ°²×°µ½ PCL ÊµÀı mods£¬²âÊÔºó CustomSkinLoader ÒÑ»Ö¸´¡£
