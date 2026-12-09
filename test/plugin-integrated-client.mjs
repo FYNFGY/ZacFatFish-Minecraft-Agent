@@ -19,7 +19,7 @@ const token = 'integrated-token'
 const fake = http.createServer((req, res) => {
   const send = (c, b) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)) }
   if (!String(req.headers.authorization || '').includes(token)) return send(401, { ok: false })
-  if (req.url === '/v1/status') return send(200, { ok: true, connected: true, instance: { id: 'x', port: 1, username: 'Bot' }, tools: { game: 132 } })
+  if (req.url === '/v1/status') return send(200, { ok: true, connected: true, instance: { id: 'x', port: 1, username: 'Bot' }, tools: { game: 129 } })
   if (req.url === '/v1/tools') return send(200, { ok: true, tools: [{ name: 'get_state' }] })
   if (req.url === '/v1/tools/get_state') return send(200, { ok: true, player: { x: 1, y: 64, z: 2, health: 20 }, inventory: { usedSlots: 0, freeSlots: 36, totalSlots: 36 } })
   send(404, { ok: false })

@@ -83,7 +83,7 @@ try {
   send('status')
   const s = await waitForLine(1)
   assert.equal(s.connected, true, JSON.stringify(s))
-  assert.equal(s.tools.game, 132)
+  assert.equal(s.tools.game, 129)
 
   // --args-file and enriched state/delta
   send(`call get_state --args-file "${argsFile}"`)

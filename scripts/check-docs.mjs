@@ -37,9 +37,9 @@ for (const old of [
 ]) check(`tool docs moved out of ${old}`, !fs.existsSync(path.join(ROOT, old)), old)
 
 const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/plugin/zff-mc/src/tool-core/tools/catalog.json'), 'utf8'))
-check('catalog 132 primitives', catalog.count === 132, String(catalog.count))
+check('catalog 129 primitives', catalog.count === 129, String(catalog.count))
 const catalogDoc = fs.readFileSync(path.join(ROOT, 'skills/zff-client/references/TOOL-CATALOG.md'), 'utf8')
-check('catalog doc lists 132', catalogDoc.includes('132'), 'skills/zff-client/references/TOOL-CATALOG.md')
+check('catalog doc lists 129', catalogDoc.includes('129'), 'skills/zff-client/references/TOOL-CATALOG.md')
 check('catalog doc lists root wait_event', catalogDoc.includes('wait_event'))
 check('catalog doc lists action/perception/base', ['action', 'perception', 'base'].every((x) => catalogDoc.includes(x)))
 

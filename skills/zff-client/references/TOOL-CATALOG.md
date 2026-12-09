@@ -1,6 +1,6 @@
 # 工具目录
 
-> 来源：`src/plugin/zff-mc/src/tool-core/tools/catalog.json`。游戏原语 132 个；另有 11 个 root 工具。
+> 来源：`src/plugin/zff-mc/src/tool-core/tools/catalog.json`。游戏原语 129 个；另有 11 个 root 工具。
 
 ## create/action (5)
 
@@ -49,13 +49,10 @@
 - `walk_dir`
 - `path_open_ex`
 
-## minecraft/action/survival (41)
+## minecraft/action/survival (38)
 
 - `batch`
 - `select_slot`
-- `dump_junk`
-- `drop_junk`
-- `delete_item`
 - `fish`
 - `craft`
 - `loot_chest`

@@ -87,7 +87,7 @@ ok('unknown route 404', nope.status === 404, nope.status)
 const forged = await call({ url: '/api/zff-mc/team', headers: { host: 'evil.example.com' } })
 ok('non-loopback host 403', forged.status === 403, forged.status)
 ok('registers 8 plugin tools', tools.list.filter((t) => String(t.name).startsWith('zff_') && !String(t.name).startsWith('zff__')).length === 8 && tools.list.some((t) => t.name === 'zff_client'), tools.list.map((t) => t.name))
-ok('registers 143 game+root tools', tools.list.filter((t) => String(t.name).startsWith('zff__')).length === 143, tools.list.length)
+ok('registers 140 game+root tools', tools.list.filter((t) => String(t.name).startsWith('zff__')).length === 140, tools.list.length)
 
 console.log(`\n${pass}/${pass + fail} checks passed`)
 if (fail) process.exit(1)

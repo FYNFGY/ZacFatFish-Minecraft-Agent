@@ -124,8 +124,8 @@ export const DEFAULT_CONFIG = {
   workspaceDir: null,
   /** 提示词目录（不填就用 `$DSH_HOME/zff-mc/prompts`） */
   promptDir: null,
-  /** 游戏工具名前缀。tools 分支沿用历史 `mcp__mc__*`，但工具由插件进程内注册。 */
-  toolPrefix: 'mcp__mc__',
+  /** 游戏工具名前缀（旧后台 注册出来就是 `zff__*`） */
+  toolPrefix: 'zff__',
   /** 额外放行的宿主工具名 */
   allowOtherTools: [],
   /** 启动器默认值 */
@@ -139,8 +139,8 @@ export const DEFAULT_CONFIG = {
   },
   /** 离线自检/无客户端测试时跳过环境探测。 */
   offlineEnv: false,
-  /** tools 分支默认：插件在 DSH 进程内注册游戏工具；显式 true 才退回 client-only。 */
-  clientOnly: false,
+  /** 插件只做上下文/提示词/会话治理；游戏工具由独立 client 提供。 */
+  clientOnly: true,
   /** `zff-mc` CLI 覆盖项；默认用插件自带的 src/cli.mjs + 宿主 Node。 */
   cli: { path: null, nodePath: null, timeoutMs: 12_000 },
 }
@@ -173,7 +173,7 @@ export function normalizeConfig (raw) {
     allowOtherTools: arr(c.allowOtherTools, DEFAULT_CONFIG.allowOtherTools),
     launcher: { ...DEFAULT_CONFIG.launcher, ...(c.launcher && typeof c.launcher === 'object' ? c.launcher : {}) },
     offlineEnv: c.offlineEnv === true,
-    clientOnly: c.clientOnly === true,
+    clientOnly: c.clientOnly !== false,
     cli: { ...DEFAULT_CONFIG.cli, ...(c.cli && typeof c.cli === 'object' ? c.cli : {}) },
   }
 }

@@ -108,7 +108,7 @@ function mkPlugin ({ presetId = 'zff-mc', config = {}, fetchImpl = null, readCha
   }
   const p = createZffPlugin({
     ctx,
-    config: { modePresets: ['zff-mc'], adminPlayers: [], tickMs: 600000, offlineEnv: true, clientOnly: false, toolPrefix: 'zff__', requireRunSwitch: false, workspaceDir: WS, ...config },
+    config: { modePresets: ['zff-mc'], adminPlayers: [], tickMs: 600000, offlineEnv: true, clientOnly: false, requireRunSwitch: false, workspaceDir: WS, ...config },
     fetchImpl: fetchImpl ?? (async () => { throw new Error('selfcheck: 不应该发网络请求') }),
     readChatImpl,
     spawnImpl: () => { throw new Error('selfcheck: 不应该真的 spawn') },
@@ -535,8 +535,6 @@ const main = async () => {
     eq('DEFAULT_CONFIG.idleStreakLimit 与 brakes 一致', DEFAULT_CONFIG.idleStreakLimit, DEFAULT_BRAKES.idleStreakLimit)
     eq('DEFAULT_CONFIG.selfStreakLimit 与 brakes 一致', DEFAULT_CONFIG.selfStreakLimit, DEFAULT_BRAKES.selfStreakLimit)
     eq('DEFAULT_CONFIG.modePresets 默认双模式', JSON.stringify(DEFAULT_CONFIG.modePresets), JSON.stringify(['zff-mc', 'zff-mc-completion']))
-    eq('tools 分支默认 clientOnly=false', DEFAULT_CONFIG.clientOnly, false)
-    eq('tools 分支默认 mcp__mc__ 前缀', DEFAULT_CONFIG.toolPrefix, 'mcp__mc__')
     eq('normalizeConfig 兜住非法值（负数 → 回默认）', normalizeConfig({ idleStreakLimit: -5 }).idleStreakLimit, DEFAULT_CONFIG.idleStreakLimit)
     eq('normalizeConfig 兜住极小值（tickMs<500 → 500）', normalizeConfig({ tickMs: 1 }).tickMs, 500)
     eq('normalizeConfig 保留合法覆盖', normalizeConfig({ idleStreakLimit: 3 }).idleStreakLimit, 3)
@@ -546,7 +544,7 @@ const main = async () => {
     // ── M0 130 + M1 3 个游戏工具，插件原生注册（名字仍是 zff__*）──
     const toolFiles = readdirSync(join(ROOT, 'src', 'tool-core', 'tools'), { recursive: true })
       .filter((f) => String(f).endsWith('.mjs') && !String(f).includes('_context') && !String(f).endsWith('index.mjs'))
-    eq('tool-core 有 132 个工具源文件（memory 已移到插件）', toolFiles.length, 132)
+    eq('tool-core 有 129 个工具源文件（memory 已移到插件）', toolFiles.length, 129)
     ok('index.js 不再 import mcp-control（不会启动 server/daemon）', !/mcp-control\.mjs/.test(idx) && !/mcp-control\.mjs/.test(impl))
     ok('plugin main 使用 tool-core runtime', /tool-core\/runtime\.mjs/.test(impl))
     ok('zff-mc CLI 入口存在', existsSync(join(ROOT, 'src', 'cli.mjs')))
@@ -554,18 +552,18 @@ const main = async () => {
     {
       const { p: gp, tools: gt } = mkPlugin({ config: { offlineEnv: false, workspaceDir: WS } })
       const gameNames = gt.registered.filter((x) => String(x.name).startsWith('zff__'))
-      eq('注册了 132 个 zff__* 游戏工具 + root', gameNames.length, 143)
+      eq('注册了 129 个 zff__* 游戏工具 + root', gameNames.length, 140)
       ok('游戏工具参数是 JSON Schema', gameNames[0]?.parameters?.type === 'object')
       ok('游戏工具保留名字（chat_turn）', gameNames.some((x) => x.name === 'zff__chat_turn'))
       gp.stop()
     }
     {
-      const { p: tp, tools: tt } = mkPlugin({ config: { offlineEnv: false, workspaceDir: WS, toolPrefix: 'mcp__mc__' } })
-      const names = tt.registered.filter((x) => String(x.name).startsWith('mcp__mc__'))
-      eq('tools: 进程内注册 132 个 mcp__mc__* + root', names.length, 143)
-      ok('tools: get_state 是原生注册工具', names.some((x) => x.name === 'mcp__mc__get_state'))
-      ok('tools: 仍是 JSON Schema 参数', names[0]?.parameters?.type === 'object')
-      tp.stop()
+      const { p: cp, tools: ct } = mkPlugin({ config: { clientOnly: true, offlineEnv: false, workspaceDir: WS } })
+      const names = ct.registered.map((x) => String(x.name))
+      ok('CLI-only：只暴露 cli 游戏入口', names.includes('cli'))
+      ok('CLI-only：不暴露 zff_client', !names.includes('zff_client'))
+      ok('CLI-only：不暴露 zff__* 游戏工具', !names.some((n) => n.startsWith('zff__')))
+      cp.stop()
     }
   }
 
