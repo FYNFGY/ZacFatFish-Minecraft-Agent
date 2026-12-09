@@ -145,7 +145,13 @@ public final class BatchJob implements Jobs.TickTask {
         }
         ticks++;
         if (ticks >= 2) {
-            placed++;
+            BlockState state = level.getBlockState(op.pos);
+            if (!state.isAir() && !state.canBeReplaced()) {
+                placed++;
+            } else {
+                failed++;
+                errors.add("place rejected " + shortPos(op.pos));
+            }
             index++;
             started = false;
             ticks = 0;
