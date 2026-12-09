@@ -20,6 +20,7 @@ public final class MineExecutor implements Jobs.TickTask {
     private int failed;
     private BlockMiner current;
     private int approachTicks;
+    private int sideTicks;
     private double lastApproachDist = Double.MAX_VALUE;
     private int selectedBefore = -1;
 
@@ -69,10 +70,21 @@ public final class MineExecutor implements Jobs.TickTask {
             // destroy progress resets and the job ends in no_progress (or hops in place).
             // Refuse it with an actionable error instead. --force still attempts it.
             if (!force && player.onGround() && target.equals(player.blockPosition().below())) {
+                // Move one cell aside automatically instead of refusing the common "dig the block
+                // I am standing on" request. Once the target is no longer under the feet, the
+                // normal reach/miner path handles it.
+                if (sideTicks++ < 24) {
+                    double sx = player.getX() >= target.getX() + 0.5 ? 0.26 : -0.26;
+                    player.setDeltaMovement(sx, player.getDeltaMovement().y, 0);
+                    if (sideTicks % 6 == 0 && player.onGround()) player.jumpFromGround();
+                    job.metric("stepAside", target.toShortString());
+                    return;
+                }
                 job.fail(Errors.INVALID_TARGET,
-                        "target " + target.toShortString() + " is the block under your feet; move aside or use dig_shaft");
+                        "target " + target.toShortString() + " is the block under your feet and no side-step was possible; move aside or use dig_shaft");
                 return;
             }
+            sideTicks = 0;
             // 2026-11-02: mine_block used to fail with out_of_reach for every block >4.5.
             // Walk toward the target first; once inside reach, mine normally. With --force,
             // attempt immediately and never replace the operation with an approach refusal.
