@@ -25,6 +25,7 @@ public final class Openness {
 
     private static long cacheAt;
     private static long cachePos = Long.MIN_VALUE;
+    private static String cacheDimension;
     private static double cacheX;
     private static double cacheY;
     private static double cacheZ;
@@ -36,10 +37,12 @@ public final class Openness {
         }
         long now = System.currentTimeMillis();
         BlockPos pos = player.blockPosition();
+        String dimension = level.dimension().location().toString();
         double x = player.getX();
         double y = player.getEyeY();
         double z = player.getZ();
         if (cachePos == pos.asLong()
+                && dimension.equals(cacheDimension)
                 && now - cacheAt <= CACHE_MS
                 && Math.abs(x - cacheX) + Math.abs(y - cacheY) + Math.abs(z - cacheZ) < 0.5) {
             return cacheValue;
@@ -65,6 +68,7 @@ public final class Openness {
         double value = total == 0 ? 0.0 : MathUtil.round2((double) open / total);
         cacheAt = now;
         cachePos = pos.asLong();
+        cacheDimension = dimension;
         cacheX = x;
         cacheY = y;
         cacheZ = z;
@@ -84,14 +88,15 @@ public final class Openness {
             if (state.isAir()) {
                 continue;
             }
-            if (state.getFluidState().is(FluidTags.WATER)) {
-                continue;
+            // Solid waterlogged blocks still collide; only pure water is transparent.
+            if (!state.getCollisionShape(level, pos).isEmpty()) {
+                return true;
             }
             if (state.getFluidState().is(FluidTags.LAVA)) {
                 return true;
             }
-            if (!state.getCollisionShape(level, pos).isEmpty()) {
-                return true;
+            if (state.getFluidState().is(FluidTags.WATER)) {
+                continue;
             }
         }
         return false;
