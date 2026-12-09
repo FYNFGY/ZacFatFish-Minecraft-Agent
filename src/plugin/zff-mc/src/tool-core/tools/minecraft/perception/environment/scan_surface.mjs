@@ -10,6 +10,7 @@ reg('scan_surface', '表面扫描：从眼睛对可达开放空间做 flood fill
     faceSamples: z.number().int().min(1).max(9).optional(),
     maxRaySteps: z.number().int().min(8).max(256).optional(),
     includeEntities: z.boolean().optional(),
+    block: z.string().optional(),
     maxSurface: z.number().int().min(32).max(8000).optional(),
     maxVisitedCells: z.number().int().min(1000).max(2000000).optional(),
     timeBudgetMs: z.number().int().min(50).max(5000).optional(),
