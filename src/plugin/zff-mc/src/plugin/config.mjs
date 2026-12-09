@@ -141,6 +141,8 @@ export const DEFAULT_CONFIG = {
   offlineEnv: false,
   /** 插件只做上下文/提示词/会话治理；游戏工具由独立 client 提供。 */
   clientOnly: true,
+  /** 开启后隐藏/禁用 cli，改用 Harness 原生 zff__* 工具。 */
+  forceHarnessTools: false,
   /** `zff-mc` CLI 覆盖项；默认用插件自带的 src/cli.mjs + 宿主 Node。 */
   cli: { path: null, nodePath: null, timeoutMs: 12_000 },
 }
@@ -174,6 +176,7 @@ export function normalizeConfig (raw) {
     launcher: { ...DEFAULT_CONFIG.launcher, ...(c.launcher && typeof c.launcher === 'object' ? c.launcher : {}) },
     offlineEnv: c.offlineEnv === true,
     clientOnly: c.clientOnly !== false,
+    forceHarnessTools: c.forceHarnessTools === true,
     cli: { ...DEFAULT_CONFIG.cli, ...(c.cli && typeof c.cli === 'object' ? c.cli : {}) },
   }
 }
@@ -202,6 +205,7 @@ export const Config = z
       workspaceDir: z.string(),
       promptDir: z.string(),
       toolPrefix: z.string().default(DEFAULT_CONFIG.toolPrefix),
+      forceHarnessTools: z.boolean().default(DEFAULT_CONFIG.forceHarnessTools),
       allowOtherTools: z.array(z.string()).default(DEFAULT_CONFIG.allowOtherTools),
       launcher: z.object({
         versionDir: z.string().default(''),
