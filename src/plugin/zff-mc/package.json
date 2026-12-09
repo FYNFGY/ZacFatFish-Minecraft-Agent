@@ -2,7 +2,7 @@
   "name": "@local/zff-mc",
   "version": "0.1.0",
   "private": true,
-  "description": "ZFF MC client plugin: execute-observe-decide loop, 132 primitives + 11 root tools",
+  "description": "ZFF MC client plugin: execute-observe-decide loop, 129 primitives + 11 root tools",
   "keywords": [
     "dsh",
     "dsh-plugin",

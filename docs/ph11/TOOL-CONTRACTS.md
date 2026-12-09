@@ -365,7 +365,7 @@ look_at { x, y, z }
 +1  scan_eye
 ```
 
-净变化：`132 - 3 + 4 = 133` 个原语。
+净变化：`132 - 3 = 129` 个 catalog 原语；`component_preview`/`look_at`/`drop_item`/`scan_eye` 目前走 CLI 特殊命令或 Bridge 直接 RPC，未计入 catalog。
 
 `scan_surface` / `scan_connected` 保留两个别名，不减少条目。
 

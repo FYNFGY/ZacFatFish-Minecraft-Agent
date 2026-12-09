@@ -43,10 +43,10 @@
 | `query_layer` ASCII | 把现有层数据转 ASCII | 可能需要补少量原始输出 |
 | `scan_surface/connected` 合并 | CLI 层统一两个命令的输出 | 可能需要补少量原始输出 |
 | `infoTxt` 掉落行 | 解析现有拾取事件/结果 | 可能需要事件字段 |
-| `drop_item` 别名 | 暂映射现有删除/丢弃原语 | 是（完整语义） |
-| `look_at` | 暂不提供；等待原语 | 是 |
-| `openness` | 暂不提供；等待 512 射线 | 是 |
-| `scan_eye` | 暂不提供；等待新扫描 | 是 |
+| `drop_item` | Bridge `DropItemJob`，CLI 支持 `~` 坐标 | 否（已实现） |
+| `look_at` | Bridge `Actions.lookAt` + CLI 特殊命令 | 否（已实现） |
+| `openness` | Bridge 8×8×8 射线 | 否（已实现） |
+| `scan_eye` | Bridge 8×8 ASCII 射线 | 否（已实现） |
 | `walk_to targetdistance` | 只加 CLI 参数，原生到达判定仍未实现 | 是（完整语义） |
 
 ## 3. CLI 侧实现顺序

@@ -2,7 +2,7 @@
 
 ## 已重构
 
-- 132 个游戏原语，按 `mod id/{action,perception,base}` 组织
+- 129 个游戏原语，按 `mod id/{action,perception,base}` 组织
 - 11 个 root 工具：`wait_event`、`task_*`、`run_script`、`memory_*`
 - 插件前缀 `zff__`；无 后台服务/端口
 - 每个游戏工具调用返回默认观察包；行为工具立即返回 taskId/jobId

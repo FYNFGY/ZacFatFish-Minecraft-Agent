@@ -24,7 +24,7 @@ DSH 插件（本仓库 src/plugin/zff-mc）
 │  ├─ script-runner.mjs  受限 JS 事务脚本
 │  └─ session-memory.mjs 插件 session 记忆
 ├─ root-tools/           11 个 root 工具（wait_event/task_*/run_script/memory_*）
-├─ tool-core/tools/      132 个游戏原语
+├─ tool-core/tools/      129 个游戏原语
 │  ├─ minecraft/
 │  │  ├─ action/{combat,survival,pathing}
 │  │  ├─ perception/{environment,self}

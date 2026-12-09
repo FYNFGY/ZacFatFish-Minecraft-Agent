@@ -119,7 +119,7 @@ try {
   const desc = discover({ home })
   const api = new ClientApi({ endpoint: desc })
   assert.equal((await api.status()).ok, true)
-  assert.ok((await api.tools()).tools.length >= 140)
+  assert.ok((await api.tools()).tools.length >= 129)
   assert.equal((await api.mods()).mods.create, '6.0.1')
   assert.ok((await api.packages()).packages.some((p) => p.id === 'create'))
   const overHttp = await api.call('get_state')

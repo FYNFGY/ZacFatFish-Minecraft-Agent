@@ -12,7 +12,7 @@ const SUITES = [
   { name: 'selfcheck (brakes/prompts/config/tools/CLI)', file: `${ROOT}/src/plugin/zff-mc/selfcheck.mjs` },
   { name: 'client-only combat boundary', file: `${ROOT}/test/combat-client-only.mjs` },
   { name: 'view lock removed', file: `${ROOT}/test/view-lock-removed.mjs` },
-  { name: 'tool source layout (132 primitives)', file: `${ROOT}/test/tool-source-layout.mjs` },
+  { name: 'tool source layout (129 primitives)', file: `${ROOT}/test/tool-source-layout.mjs` },
   { name: 'skill layout (zff-client only, not deployed)', file: `${ROOT}/test/skills-layout.mjs` },
   { name: 'CLI smoke (instances/JSON/exit codes)', file: `${ROOT}/test/m0-cli-smoke.mjs` },
   { name: 'CLI command parser (tools names/force/aliases)', file: `${ROOT}/test/cli-command.mjs` },

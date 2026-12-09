@@ -8,9 +8,6 @@ import watch_damage from './minecraft/perception/environment/watch_damage.mjs'
 import damage_log from './minecraft/perception/self/damage_log.mjs'
 import mlg_water from './minecraft/action/pathing/mlg_water.mjs'
 import select_slot from './minecraft/action/survival/select_slot.mjs'
-import dump_junk from './minecraft/action/survival/dump_junk.mjs'
-import drop_junk from './minecraft/action/survival/drop_junk.mjs'
-import delete_item from './minecraft/action/survival/delete_item.mjs'
 import ore_log from './minecraft/perception/environment/ore_log.mjs'
 import ghosts from './minecraft/perception/environment/ghosts.mjs'
 import walk_to from './minecraft/action/pathing/walk_to.mjs'
@@ -142,9 +139,6 @@ export default [
   damage_log,
   mlg_water,
   select_slot,
-  dump_junk,
-  drop_junk,
-  delete_item,
   ore_log,
   ghosts,
   walk_to,
