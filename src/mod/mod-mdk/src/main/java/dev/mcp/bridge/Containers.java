@@ -267,7 +267,15 @@ public final class Containers {
             o.addProperty("menuOpen", player.containerMenu != null && player.containerMenu != player.inventoryMenu);
             o.addProperty("items", items.size());
             o.add("inventory", items);
-            o.addProperty("note", "client snapshot only; restart the client for a true server resync");
+            // Do not pretend this re-read the server's authoritative inventory. It resets the
+            // client-side UI/jobs and returns a client snapshot; only a relog performs a true
+            // server resync. These explicit fields let callers make that distinction.
+            o.addProperty("scope", "client");
+            o.addProperty("clientSnapshotOnly", true);
+            o.addProperty("serverResync", false);
+            o.addProperty("requiresRelog", true);
+            o.addProperty("serverResyncHint", "reconnect the client to force a server-authoritative inventory resync");
+            o.addProperty("note", "client snapshot only; not a server resync");
             return o;
         });
     }
