@@ -23,7 +23,10 @@ public final class PickupWatch {
     private static final Map<Integer, ItemStack> PREVIOUS = new HashMap<>();
     private static final Map<Integer, Integer> COUNTS = new HashMap<>();
     private static final Map<Integer, String> IDS = new HashMap<>();
+    private static final Map<Integer, Integer> SNAP_COUNTS = new HashMap<>();
+    private static final Map<Integer, String> SNAP_IDS = new HashMap<>();
     private static boolean countsReady;
+    private static boolean snapshotReady;
     private static final JsonArray NOTICES = new JsonArray();
     private static final int MAX = 20;
 
@@ -112,6 +115,42 @@ public final class PickupWatch {
             }
         }
         return -1;
+    }
+
+    /** Compare inventory at get_state time, independent of item-entity visibility. */
+    public static synchronized void snapshot(LocalPlayer player) {
+        if (player == null) {
+            SNAP_COUNTS.clear();
+            SNAP_IDS.clear();
+            snapshotReady = false;
+            return;
+        }
+        Map<Integer, Integer> currentCounts = new HashMap<>();
+        Map<Integer, String> currentIds = new HashMap<>();
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .getKey(stack.getItem()).toString();
+            currentCounts.put(i, stack.getCount());
+            currentIds.put(i, id);
+            if (!snapshotReady) {
+                continue;
+            }
+            int before = SNAP_COUNTS.getOrDefault(i, 0);
+            String beforeId = SNAP_IDS.get(i);
+            int delta = stack.getCount() - before;
+            if (delta > 0 || (beforeId != null && !beforeId.equals(id))) {
+                addNotice(i + " " + id + " " + Math.max(1, delta));
+            }
+        }
+        SNAP_COUNTS.clear();
+        SNAP_COUNTS.putAll(currentCounts);
+        SNAP_IDS.clear();
+        SNAP_IDS.putAll(currentIds);
+        snapshotReady = true;
     }
 
     public static synchronized JsonArray drain() {

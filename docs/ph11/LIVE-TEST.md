@@ -212,6 +212,8 @@ cheats 世界内召唤并自动拾取：
 
 但随后 `get_state.infoTxt` 仍为空。说明当前 `PickupWatch` 还没有可靠捕获这种快速拾取，infoTxt 拾取行仍未验收通过。
 
+之后又增加了 `get_state` 时按背包快照对比的 fallback；再次召唤 emerald（背包从 1 变 2）后 `infoTxt` 仍为空，fallback 也没有生效。问题仍需继续定位，不能视为已完成。
+
 
 
 真实调用：
