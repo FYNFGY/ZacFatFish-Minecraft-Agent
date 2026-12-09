@@ -8,7 +8,7 @@ import { readZipEntries } from '../src/client/core/zip-reader.mjs'
 
 const REL = 'D:/mc/MCP Development/release'
 const manifest = JSON.parse(fs.readFileSync(path.join(REL, 'release.manifest.json'), 'utf8'))
-assert.equal(manifest.toolCount, 132)
+assert.equal(manifest.toolCount, 129)
 assert.equal(manifest.rootTools, 11)
 assert.ok(manifest.client?.file)
 assert.ok(manifest.plugin?.file)

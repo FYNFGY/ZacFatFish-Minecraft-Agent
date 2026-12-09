@@ -20,6 +20,13 @@ const CATALOG = (() => {
 })()
 const BY_NAME = new Map(CATALOG.tools.map((t) => [t.name, t]))
 const MINING_TOOLS = new Set(['mine_block', 'dig_shaft', 'dig_sealed_shaft', 'dig_tunnel', 'branch_mine'])
+// These are categorized as actions but are short, synchronous menu transactions. Returning
+// their envelope after 25 ms made the caller believe the move was done while the GUI had
+// already been left/closed before the actual click sequence completed.
+const SYNC_ACTIONS = new Set([
+  'container_open', 'container_read', 'container_move', 'container_close',
+  'inventory_swap', 'select_slot', 'hotbar', 'inventory_slots',
+])
 const TERMINAL = new Set(['done', 'failed', 'cancelled'])
 
 function valueOf (r) {
@@ -130,7 +137,7 @@ export class LoopRuntime {
     this.observation = new ObservationCache({ runtime, workspace: this.workspace })
     this.taskPool = new TaskPool({
       now,
-      onCancelJob: async (jobId) => valueOf(await runtime.invoke('job_cancel', { jobId }, {})),
+      onCancelJob: async (jobId) => valueOf(await runtime.invoke('job_cancel', { jobId }, { internal: true })),
     })
     this.memory = new SessionMemory({ workspace: this.workspace, sessionId: this.sessionId })
     this.scriptRunner = new ScriptRunner({ runtime, observation: this.observation, taskPool: this.taskPool })
@@ -171,7 +178,7 @@ export class LoopRuntime {
     if (Array.isArray(args.positions) && args.positions[0]?.length >= 3) target = args.positions[0].slice(0, 3)
     else if (Number.isFinite(Number(args.x)) && Number.isFinite(Number(args.y)) && Number.isFinite(Number(args.z))) target = [Number(args.x), Number(args.y), Number(args.z)]
     try {
-      const q = await this.runtime.invoke('query_entities', { radius: 16, limit: 100 }, {})
+      const q = await this.runtime.invoke('query_entities', { radius: 16, limit: 100 }, { internal: true })
       const raw = q?.value ?? q ?? {}
       const items = itemDropsFrom(raw, target).filter((d) => d.distance == null || d.distance <= 16)
       return { ok: true, none: items.length === 0, radius: 16, target, items: items.slice(0, 40) }
@@ -252,7 +259,7 @@ export class LoopRuntime {
     // Perception/transaction calls are short: wait for the real value so the
     // response always has the canonical stateSnapshot/delta envelope. Only
     // action jobs are allowed to return early with taskId + jobId.
-    if (kind !== 'action') {
+    if (kind !== 'action' || SYNC_ACTIONS.has(spec.name)) {
       try { await task.promise } catch { /* task error is surfaced below */ }
     } else {
       await Promise.race([task.promise, new Promise((r) => setTimeout(r, 25))])

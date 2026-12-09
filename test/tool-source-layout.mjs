@@ -2,7 +2,7 @@
 /**
  * Tool source layout contract (2026-11):
  *   <mod id>/{action/{combat,survival,pathing},perception/{environment,self},base}
- *   132 primitive source files, plus transaction root.
+ *   129 primitive source files, plus transaction root.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -21,7 +21,7 @@ const walk = (d) => {
   }
 }
 walk(TOOLS)
-check('132 primitive files', files.length === 132, String(files.length))
+check('129 primitive files', files.length === 129, String(files.length))
 
 for (const rel of [
   'minecraft/action/combat', 'minecraft/action/survival', 'minecraft/action/pathing',
@@ -37,7 +37,7 @@ const rootFiles = fs.readdirSync(path.join(ROOT, 'src/plugin/zff-mc/src/root-too
 check('11 root tool files', rootFiles.length === 11, String(rootFiles.length))
 
 const catalog = JSON.parse(fs.readFileSync(path.join(TOOLS, 'catalog.json'), 'utf8'))
-check('catalog count 132', catalog.count === 132, String(catalog.count))
+check('catalog count 129', catalog.count === 129, String(catalog.count))
 check('catalog has modId/category', catalog.tools.every((t) => t.modId && t.category), '')
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8')
@@ -49,4 +49,4 @@ if (failures.length) {
   for (const f of failures) console.error(' - ' + f)
   process.exit(1)
 }
-console.log(`tool layout OK: ${files.length} primitives; catalog 132; mod/primitive structure`)
+console.log(`tool layout OK: ${files.length} primitives; catalog 129; mod/primitive structure`)

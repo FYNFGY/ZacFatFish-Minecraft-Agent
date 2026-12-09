@@ -10,7 +10,7 @@
 import { createContext } from './tools/_context.mjs'
 import definitions from './tools/index.mjs'
 
-export const TOOL_COUNT = 132
+export const TOOL_COUNT = 129
 
 export function registerTools (reg, deps) {
   const ctx = createContext(deps)

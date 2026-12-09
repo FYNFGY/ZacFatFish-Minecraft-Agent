@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "runtimeVersion": "0.2.0-m2",
-  "toolCount": 132,
+  "toolCount": 129,
   "aliases": {
     "entity_query": "query_entities",
     "query": "query_entities"
@@ -151,6 +151,9 @@
           "includeEntities": {
             "type": "boolean"
           },
+          "block": {
+            "type": "string"
+          },
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
@@ -211,6 +214,9 @@
           },
           "includeEntities": {
             "type": "boolean"
+          },
+          "block": {
+            "type": "string"
           },
           "maxSurface": {
             "type": "integer",
@@ -290,6 +296,9 @@
             "minItems": 1,
             "maxItems": 2048
           },
+          "force": {
+            "type": "boolean"
+          },
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
@@ -356,12 +365,12 @@
           "maxTicks": {
             "type": "integer",
             "minimum": 20,
-            "maximum": 600
+            "maximum": 60
           },
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
           }
         }
       }
@@ -386,89 +395,6 @@
         "required": [
           "slot"
         ]
-      }
-    },
-    {
-      "name": "dump_junk",
-      "description": "前往附近丢垃圾：整组丢出后立刻跑开，避免掉落物被吸回来。target=想要的空格数。",
-      "status": "implemented",
-      "tier": "action",
-      "async": false,
-      "aliases": [],
-      "deprecated": null,
-      "schema": {
-        "type": "object",
-        "properties": {
-          "target": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 20
-          },
-          "run": {
-            "type": "integer",
-            "minimum": 3,
-            "maximum": 12
-          },
-          "all": {
-            "type": "boolean"
-          },
-          "timeoutSeconds": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 600
-          }
-        }
-      }
-    },
-    {
-      "name": "drop_junk",
-      "description": "[DEPRECATED since Ph4: use delete_item (server-synced, verified)] 背包满时丢弃垃圾方块（泥土/砂砾/安山岩等），直到有 target 个空位。",
-      "status": "implemented",
-      "tier": "action",
-      "async": false,
-      "aliases": [],
-      "deprecated": null,
-      "schema": {
-        "type": "object",
-        "properties": {
-          "target": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 20
-          }
-        }
-      }
-    },
-    {
-      "name": "delete_item",
-      "description": "服务端同步删除物品（快捷栏 SWAP + DROP_ALL_ITEMS + 校验；本地背包不被修改）。给 item 或 slot(0..35)，run 为丢完跑开距离。",
-      "status": "implemented",
-      "tier": "action",
-      "async": false,
-      "aliases": [],
-      "deprecated": null,
-      "schema": {
-        "type": "object",
-        "properties": {
-          "item": {
-            "type": "string"
-          },
-          "slot": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 35
-          },
-          "run": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 12
-          },
-          "timeoutSeconds": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 600
-          }
-        }
       }
     },
     {
@@ -545,7 +471,10 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
+          },
+          "force": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -556,7 +485,7 @@
     },
     {
       "name": "tower",
-      "description": "跳起并在脚下放方块，连续搭高 blocks 格；执行前先检查 h+2 格竖直列。",
+      "description": "跳起并在脚下放方块，连续搭高 blocks 格；item 省略时自动选择快捷栏里的真实方块（不会拿武器/工具）。",
       "status": "implemented",
       "tier": "action",
       "async": true,
@@ -576,7 +505,10 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
+          },
+          "force": {
+            "type": "boolean"
           }
         }
       }
@@ -649,7 +581,7 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 10,
-            "maximum": 600
+            "maximum": 60
           }
         },
         "required": [
@@ -701,7 +633,7 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 10,
-            "maximum": 600
+            "maximum": 60
           }
         }
       }
@@ -726,7 +658,7 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 10,
-            "maximum": 600
+            "maximum": 60
           }
         }
       }
@@ -750,7 +682,7 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 10,
-            "maximum": 600
+            "maximum": 60
           }
         }
       }
@@ -849,7 +781,10 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
+          },
+          "force": {
+            "type": "boolean"
           }
         }
       }
@@ -1442,7 +1377,10 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
+          },
+          "force": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1500,7 +1438,10 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
+          },
+          "force": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1583,6 +1524,9 @@
               "maxItems": 3
             },
             "maxItems": 64
+          },
+          "force": {
+            "type": "boolean"
           },
           "timeoutSeconds": {
             "type": "integer",
@@ -1827,7 +1771,7 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
           }
         }
       }
@@ -1860,7 +1804,7 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 120
+            "maximum": 60
           }
         },
         "required": [
@@ -1905,6 +1849,9 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1200
+          },
+          "force": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1985,6 +1932,9 @@
             "minimum": 8,
             "maximum": 20000
           },
+          "force": {
+            "type": "boolean"
+          },
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
@@ -2035,6 +1985,9 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 3600
+          },
+          "force": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2091,7 +2044,7 @@
     },
     {
       "name": "track_entity",
-      "description": "异步采样实体轨迹 N tick，返回 dx/dy/dz、水平方位 yaw 和 vertical=up/down/flat。",
+      "description": "追踪玩家/生物/掉落物：按 entityId 或 type/name/item 选目标，默认 16 格内解析（radius 可设 1–64），采样轨迹并返回 dx/dy/dz、yaw、distance；最长 60s。",
       "status": "implemented",
       "tier": "action",
       "async": true,
@@ -2103,20 +2056,31 @@
           "entityId": {
             "type": "integer"
           },
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 64
+          },
           "ticks": {
             "type": "integer",
             "minimum": 2,
-            "maximum": 200
+            "maximum": 1200
           },
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
           }
-        },
-        "required": [
-          "entityId"
-        ]
+        }
       }
     },
     {
@@ -2180,7 +2144,10 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
+          },
+          "force": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2300,7 +2267,7 @@
     },
     {
       "name": "inventory_swap",
-      "description": "通过玩家背包菜单把主背包槽位与快捷栏槽位交换（服务端同步），用于把镐子/方块移到快捷栏。",
+      "description": "把背包槽 fromSlot 与快捷栏 hotbarSlot 交换。fromSlot 是背包槽 0..35（0..8 快捷栏，9..35 主背包），不是容器菜单槽；36..45 仅兼容旧菜单槽调用。",
       "status": "implemented",
       "tier": "transaction",
       "async": false,
@@ -4002,7 +3969,10 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
+          },
+          "force": {
+            "type": "boolean"
           }
         }
       }
@@ -4038,7 +4008,10 @@
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 600
+            "maximum": 60
+          },
+          "force": {
+            "type": "boolean"
           }
         },
         "required": [

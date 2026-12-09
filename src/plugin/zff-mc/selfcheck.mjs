@@ -455,7 +455,7 @@ const main = async () => {
     {
       // M0: zff_usage now reads the shared runtime/tool-usage.json written by the tool core.
       writeRt('tool-usage.json', {
-        version: 1,
+        version: 2,
         startedAt: Date.now() - 1000,
         total: 7,
         counts: { get_state: 5, tool_usage: 2 },
@@ -544,7 +544,7 @@ const main = async () => {
     // ── M0 130 + M1 3 个游戏工具，插件原生注册（名字仍是 zff__*）──
     const toolFiles = readdirSync(join(ROOT, 'src', 'tool-core', 'tools'), { recursive: true })
       .filter((f) => String(f).endsWith('.mjs') && !String(f).includes('_context') && !String(f).endsWith('index.mjs'))
-    eq('tool-core 有 132 个工具源文件（memory 已移到插件）', toolFiles.length, 132)
+    eq('tool-core 有 129 个工具源文件（memory 已移到插件）', toolFiles.length, 129)
     ok('index.js 不再 import mcp-control（不会启动 server/daemon）', !/mcp-control\.mjs/.test(idx) && !/mcp-control\.mjs/.test(impl))
     ok('plugin main 使用 tool-core runtime', /tool-core\/runtime\.mjs/.test(impl))
     ok('zff-mc CLI 入口存在', existsSync(join(ROOT, 'src', 'cli.mjs')))
@@ -552,10 +552,18 @@ const main = async () => {
     {
       const { p: gp, tools: gt } = mkPlugin({ config: { offlineEnv: false, workspaceDir: WS } })
       const gameNames = gt.registered.filter((x) => String(x.name).startsWith('zff__'))
-      eq('注册了 132 个 zff__* 游戏工具 + root', gameNames.length, 143)
+      eq('注册了 129 个 zff__* 游戏工具 + root', gameNames.length, 140)
       ok('游戏工具参数是 JSON Schema', gameNames[0]?.parameters?.type === 'object')
       ok('游戏工具保留名字（chat_turn）', gameNames.some((x) => x.name === 'zff__chat_turn'))
       gp.stop()
+    }
+    {
+      const { p: cp, tools: ct } = mkPlugin({ config: { clientOnly: true, offlineEnv: false, workspaceDir: WS } })
+      const names = ct.registered.map((x) => String(x.name))
+      ok('CLI-only：只暴露 cli 游戏入口', names.includes('cli'))
+      ok('CLI-only：不暴露 zff_client', !names.includes('zff_client'))
+      ok('CLI-only：不暴露 zff__* 游戏工具', !names.some((n) => n.startsWith('zff__')))
+      cp.stop()
     }
   }
 
