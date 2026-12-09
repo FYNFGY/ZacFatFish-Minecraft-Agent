@@ -59,7 +59,7 @@ DSH 插件（本仓库 src/plugin/zff-mc）
 infoTxt
 weather, gameTime, realTime
 health, food, saturation
-reachability    16x16 可达性（reachable_synthese）
+localTerrain    5×9×9 ASCII（local_terrain）
 scanSurface     表面扫描
 entities        64x64 实体列表
 inventory       背包占用 + 主物品栏

@@ -29,7 +29,7 @@ const SUITES = [
   { name: 'team panel data', file: `${ROOT}/test/zff-team.mjs` },
   { name: 'interrupt engine', file: `${ROOT}/test/zff-interrupts.mjs` },
   { name: 'emergency / InfoTxt', file: `${ROOT}/test/zff-emergency.mjs` },
-  { name: 'reachable_synthese algorithm', file: `${ROOT}/test/zff-reachability.mjs` },
+  { name: 'reachability library', file: `${ROOT}/test/zff-reachability.mjs` },
   { name: 'chat sanitize', file: `${ROOT}/test/zff-chat-sanitize.mjs` },
   { name: 'preset / patch YAML', file: `${ROOT}/scripts/check-zff-yaml.mjs` },
   { name: 'loop runtime (execute/observe/task/script/memory)', file: `${ROOT}/test/loop-runtime.mjs` },

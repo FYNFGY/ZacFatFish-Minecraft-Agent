@@ -90,3 +90,4 @@ cli {command:"chat_turn message=hello"}
 - `cli {command:"scan_eye x y z"}`：8×8 射线 ASCII，格子形如 `D[12]`；`D` 见 legend。
 - `cli {command:"query_layer y=64"}`：返回 15×15 ASCII `map` 和 `legend`，不再返回 ids 数组。
 - `cli {command:"mine_block x y z --force"}`：强制尝试挖掘，跳过工具等级/耐久/脚下方块等预检，不再因 `wrong_tool` 提前结束。
+- `cli {command:"local_terrain"}`：5 层 9×9 地形图，~0 为脚下方块；空格空气、`+`可穿过、`~`静止流体、8 箭头流向、`.`上流、`x`下流、`*`实体方块。

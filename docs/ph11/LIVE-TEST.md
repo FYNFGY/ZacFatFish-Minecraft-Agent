@@ -151,6 +151,46 @@ water = [[-85,196..199,-24],[-84,196..199,-25], ...]
 
 `pitHazards` 不再为空，且能识别本地体积内新放置的流体。
 
+### local_terrain 实测
+
+真实调用：
+
+```text
+local_terrain
+```
+
+返回：
+
+```json
+{
+  "y": -40,
+  "offsets": [2,1,0,-1,-2],
+  "origin": [-85,-28],
+  "size": 9,
+  "layers": [ "5×9 行" ]
+}
+```
+
+在附近放置：
+
+```text
+/setblock -80 -40 -22 minecraft:water
+/setblock -79 -40 -21 minecraft:lava
+/setblock -78 -40 -24 minecraft:oak_slab
+```
+
+`y=-40` 层出现：
+
+```text
+***  **+  # 半砖 +
+*** *~*** # 流体 ~
+*** **~** # 流体 ~
+```
+
+证明空气/实体/可穿过非完整方块/不流动流体四类字符生效。流动箭头需要水流真正铺开时才能观察到。
+
+
+
 ### drop_item 修复后实测
 
 旧实现用 `player.drop(stack.copy(), false)`，job 报 `cleared` 但槽位仍是 58 个 cobblestone，是假成功。

@@ -33,6 +33,7 @@ public final class Tools {
                 return scanCoarse(args);
             });
             case "scan_surface" -> sync("scan_surface", requestedTimeout, 4, () -> scanCoarse(args));
+            case "local_terrain" -> sync("local_terrain", requestedTimeout, 3, LocalTerrain::snapshot);
             case "block_query", "block_at" -> sync("block_query", requestedTimeout, 3, () -> Perception.blockQuery(args));
             case "entity_query" -> sync("entity_query", requestedTimeout, 3, () -> Perception.entityQuery(args));
             case "collision_query" -> sync("collision_query", requestedTimeout, 3, () -> Perception.collisionQuery(args));

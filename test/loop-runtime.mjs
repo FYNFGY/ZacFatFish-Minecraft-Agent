@@ -26,7 +26,7 @@ const fake = {
     if (name === 'mine_block') { invCount = 2; return { ok: true, value: { ok: true } } }
     if (name === 'dig_shaft') return { ok: true, value: { ok: true, jobId: 'j-shaft', state: 'queued' } }
     if (name === 'inventory_slots') return { ok: true, value: { slots: [{ id: 'stone', count: invCount }], selected: 0 } }
-    if (name === 'reachable_synthese') return { ok: true, value: { grid: ['o'], legend: { o: 'reachable' } } }
+    if (name === 'local_terrain') return { ok: true, value: { grid: ['o'], legend: { o: 'reachable' } } }
     if (name === 'wait_events') return { ok: true, value: { events: [], infoTxt: [] } }
     if (name === 'job_cancel') return { ok: true, value: { ok: true, jobId: args.jobId } }
     if (name === 'thirst_query') return { ok: true, value: { level: 7 } }

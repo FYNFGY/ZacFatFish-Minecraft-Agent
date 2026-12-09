@@ -182,16 +182,19 @@ public final class TunnelJob implements Jobs.TickTask {
                 // how a "slope" test dropped the player several blocks below the path and then failed
                 // with "could not walk into step".
                 if (!DigUtil.solid(level, target.below())) {
+                    attachTerrain(job);
                     job.fail(Errors.BLOCKED, "no solid floor under tunnel cell " + target.toShortString()
                             + " (would fall); stop and bridge/stairs first");
                     return;
                 }
                 for (BlockPos p : pending) {
                     if (DigUtil.fluid(level, p)) {
+                        attachTerrain(job);
                         job.fail(Errors.WATER_RISK, "water/lava at " + p.toShortString() + " - stopped before flooding the tunnel");
                         return;
                     }
                     if (DigUtil.unbreakable(level, p)) {
+                        attachTerrain(job);
                         job.fail(Errors.UNBREAKABLE, "unbreakable block at " + p.toShortString());
                         return;
                     }
@@ -228,7 +231,10 @@ public final class TunnelJob implements Jobs.TickTask {
                         pendingIndex++;
                         miner = null;
                     }
-                    case FAILED -> job.fail(miner.code(), miner.detail());
+                    case FAILED -> {
+                        attachTerrain(job);
+                        job.fail(miner.code(), miner.detail());
+                    }
                     case WORKING -> {
                     }
                 }
@@ -283,6 +289,7 @@ public final class TunnelJob implements Jobs.TickTask {
         if (watch.tick(player, mined + (back ? 0 : index))) {
             watch.reportStall(job.id);
             job.metric("watchdog", watch.toJson());
+            attachTerrain(job);
             job.fail(Errors.STALLED, "dig_tunnel could not reach " + target.toShortString()
                     + " from " + player.blockPosition().toShortString() + " (distance " + MathUtil.round2(dist) + ")");
             return;
@@ -306,6 +313,7 @@ public final class TunnelJob implements Jobs.TickTask {
         }
         stall++;
         if (walkTicks > 120) {
+            attachTerrain(job);
             job.fail(Errors.BLOCKED, "could not walk into " + target.toShortString()
                     + " from " + player.blockPosition().toShortString());
             return;
@@ -356,5 +364,13 @@ public final class TunnelJob implements Jobs.TickTask {
     /** Path cells of the last tunnel (for tests/evidence). */
     public List<BlockPos> path() {
         return path;
+    }
+
+    private static void attachTerrain(Jobs.Job job) {
+        try {
+            job.metric("localTerrain", LocalTerrain.snapshot());
+        } catch (Throwable ignored) {
+            // A terrain snapshot must never mask the original tunnel failure.
+        }
     }
 }
