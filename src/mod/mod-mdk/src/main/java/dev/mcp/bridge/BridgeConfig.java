@@ -79,7 +79,10 @@ public final class BridgeConfig {
      */
     public static String chatPushUrl() {
         String explicit = firstNonBlank(System.getProperty("mcp.chat.pushUrl"), System.getenv("MCP_CHAT_PUSH_URL"));
-        return explicit != null ? explicit : "http://127.0.0.1:57611/chat_event";
+        // The old hard-coded 127.0.0.1:57611 daemon no longer exists in the CLI-first/clientOnly
+        // deployment. Without an explicit bridge, stay disabled instead of posting every chat line
+        // into a dead port and reporting a permanent chatPush failure.
+        return explicit != null ? explicit : "";
     }
 
     /** Ph7 M1-3: where edge events are pushed; defaults to the chat URL with a different endpoint. */
