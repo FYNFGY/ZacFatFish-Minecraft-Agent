@@ -1392,14 +1392,16 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           const rawIndex = idxArg ? unquote(String(idxArg).split('=').slice(1).join('=')) : (tokens[1] ? unquote(tokens[1]) : '')
           const index = Number(rawIndex)
           const wantedScope = scopeArg ? unquote(String(scopeArg).split('=').slice(1).join('=')) : null
+          const stateNow = await readState()
           if (rawIndex === '' || !Number.isInteger(index) || index < 0) {
             return buildPlayerView({
-              ok: false, tool: verb, playerState: await readState(),
+              ok: false, tool: verb, playerState: stateNow,
               error: 'missing_index', message: '用法：component_preview index=<slot> [scope=player|container]',
             })
           }
           let scope = wantedScope
           let slot = null
+          let detail = null
           const findIn = (slots, player) => slots.find((s) => Number(player ? (s.invSlot ?? s.index) : (s.index ?? s.invSlot)) === index)
           if (scope !== 'player') {
             try {
@@ -1409,19 +1411,21 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             } catch { /* no container open */ }
           }
           if (!slot && scope !== 'container') {
-            try {
-              const inv = await api.call('inventory_slots', { __internal: true })
-              slot = findIn(slotsOf(inv), true)
-              if (slot) scope = 'player'
-            } catch { /* unavailable */ }
+            slot = findIn(stateNow?.player?.inventory?.slots || [], true)
+            if (slot) scope = 'player'
+            // get_state's hotbar entries still carry full item metadata even when
+            // inventory_slots only emits index/id/count/durability.
+            if (scope === 'player' && index < 9 && Array.isArray(stateNow?.player?.inventory?.hotbar)) {
+              detail = stateNow.player.inventory.hotbar[index] || null
+            }
           }
-          if (!slot) {
+          if (!slot && !detail) {
             return buildPlayerView({
-              ok: false, tool: verb, playerState: await readState(),
+              ok: false, tool: verb, playerState: stateNow,
               error: 'slot_not_found', message: `slot ${index} not found in ${wantedScope || 'container/player'}`,
             })
           }
-          const item = slot.item && typeof slot.item === 'object' ? slot.item : slot
+          const item = detail || (slot.item && typeof slot.item === 'object' ? slot.item : slot)
           const preview = {
             index,
             scope: scope || 'player',
@@ -1434,7 +1438,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           const maxDamage = Number(item.maxDamage) || 0
           if (maxDamage > 0) preview.durability = Number(item.durability ?? item.remaining ?? (maxDamage - (Number(item.damage) || 0)))
           return buildPlayerView({
-            ok: true, tool: verb, raw: preview, playerState: await readState(), freshPlayerOnly: true,
+            ok: true, tool: verb, raw: preview, playerState: stateNow, freshPlayerOnly: true,
           })
         }
         if (verb === 'query_job_status' || verb === 'job_status') {
