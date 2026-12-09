@@ -1360,7 +1360,24 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
         }
         const { api } = await ensureClientApi(ws)
         const readState = async () => {
-          try { return await api.call('get_state', { compact: true, __internal: true }) } catch { return null }
+          try {
+            const state = await api.call('get_state', { compact: true, __internal: true })
+            // compact get_state aggregates inventory by item type; the slot-indexed view
+            // comes from inventory_slots. Add it once at the source so the CLI can keep
+            // exactly one inventory with real indices.
+            try {
+              const inv = await api.call('inventory_slots', { __internal: true })
+              const slots = inv?.slots || inv?.result?.slots
+              if (Array.isArray(slots)) {
+                state.player = state.player && typeof state.player === 'object' ? state.player : {}
+                state.player.inventory = state.player.inventory && typeof state.player.inventory === 'object'
+                  ? state.player.inventory
+                  : {}
+                state.player.inventory.slots = slots
+              }
+            } catch { /* inventory_slots is best-effort */ }
+            return state
+          } catch { return null }
         }
         const jobStateOf = (v) => v?.result?.state || v?.job?.state || v?.state || null
         const jobErrorOf = (v) => v?.result?.error || v?.job?.error || v?.error || null
@@ -1489,7 +1506,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           return buildPlayerView({ ok: false, tool: invocation.tool, error: e?.code || 'cli_error', message: String(e?.message || e) })
         }
         const jobId = result?.jobId || result?.result?.value?.jobId || result?.result?.jobId
-        const playerState = invocation.tool === 'get_state' ? result : await readState()
+        const playerState = await readState()
         return buildPlayerView({
           ok: result?.ok !== false,
           tool: invocation.tool,
