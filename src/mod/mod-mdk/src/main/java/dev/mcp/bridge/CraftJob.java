@@ -52,6 +52,8 @@ public final class CraftJob implements Jobs.TickTask {
     private int manualWait;
     private int manualSrc = -1;
     private int invStart = 10;
+    private int tableAttempts;
+    private int approachTicks;
 
     public CraftJob(String item, int count, BlockPos table, boolean forceManual) {
         this.item = item;
@@ -113,22 +115,19 @@ public final class CraftJob implements Jobs.TickTask {
         this.needsTable = needsTable;
         buildPlan(mc);
         manual = forceManual;
+        baseline = countInInventory(player, item);
         if (needsTable) {
             BlockPos pos = table != null ? table : findTable(mc, player);
             if (pos == null) {
-                throw Errors.unsupported("this recipe needs a crafting table; none within reach (pass table:[x,y,z])");
-            }
-            // 2026-11-02: if the table screen is already open, use it instead of right-clicking it again
-            // (the old code re-opened while a screen was up and then timed out with "menu did not open").
-            if (!(player.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu)) {
-                InteractionResult used = mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND,
-                        new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-                if (used == InteractionResult.FAIL) {
-                    throw Errors.unsupported("the crafting table refused the interaction");
-                }
+                throw Errors.unsupported("this recipe needs a crafting table; none within 8 blocks (pass table:[x,y,z])");
             }
             openTable = pos;
-            openedTable = true;
+            if (player.distanceToSqr(Vec3.atCenterOf(pos)) > 4.0 * 4.0) {
+                phase = -1;
+                job.metric("table", pos.toShortString());
+                return;
+            }
+            openTableAt(mc, player, pos);
         } else if (player.containerMenu != player.inventoryMenu) {
             // A 2x2 recipe cannot use a table menu; close it so phase 1 can see the inventory menu.
             try {
@@ -136,7 +135,6 @@ public final class CraftJob implements Jobs.TickTask {
                 mc.setScreen(null);
             } catch (Throwable ignored) { /* cosmetic */ }
         }
-        baseline = countInInventory(player, item);
         phase = 1;
     }
 
@@ -161,6 +159,10 @@ public final class CraftJob implements Jobs.TickTask {
             tickManual(job, player, menu);
             return;
         }
+        if (phase == -1) {
+            approachTable(job, player);
+            return;
+        }
         switch (phase) {
             case 1 -> {
                 // Wait for the right menu: a 3x3 recipe must go into the table's CraftingMenu, not
@@ -175,9 +177,13 @@ public final class CraftJob implements Jobs.TickTask {
                     containerId = menu.containerId;
                     phase = 2;
                     ticks = 0;
+                } else if (ticks > 20 && needsTable && tableAttempts < 2 && openTable != null) {
+                    tableAttempts++;
+                    ticks = 0;
+                    openTableAt(mc, player, openTable);
                 } else if (++ticks > 60) {
                     job.fail(Errors.TIMEOUT, needsTable
-                            ? "the crafting table menu did not open"
+                            ? "the crafting table menu did not open at " + (openTable == null ? "?" : openTable.toShortString())
                             : "no crafting menu opened");
                 }
             }
@@ -215,6 +221,49 @@ public final class CraftJob implements Jobs.TickTask {
             }
             default -> {
             }
+        }
+    }
+
+    /** Open a table after checking that the player is close enough. */
+    private void openTableAt(Minecraft mc, LocalPlayer player, BlockPos pos) {
+        if (player.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu) {
+            openedTable = true;
+            return;
+        }
+        Actions.faceBlock(player, pos);
+        mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+        openedTable = true;
+    }
+
+    /** CraftJob is started outside the table reach; walk to it instead of failing "none within reach". */
+    private void approachTable(Jobs.Job job, LocalPlayer player) {
+        if (openTable == null) {
+            job.fail(Errors.INTERNAL, "crafting table position was lost");
+            return;
+        }
+        double dx = openTable.getX() + 0.5 - player.getX();
+        double dz = openTable.getZ() + 0.5 - player.getZ();
+        double horizontal = Math.hypot(dx, dz);
+        if (player.distanceToSqr(Vec3.atCenterOf(openTable)) <= 4.0 * 4.0) {
+            openTableAt(Minecraft.getInstance(), player, openTable);
+            phase = 1;
+            ticks = 0;
+            return;
+        }
+        if (++approachTicks > 120 || horizontal < 0.01) {
+            job.fail(Errors.NO_PROGRESS, "could not reach crafting table at "
+                    + openTable.toShortString() + " (distance " + MathUtil.round2(horizontal) + ")");
+            return;
+        }
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        player.setYRot(yaw);
+        player.setYHeadRot(yaw);
+        double speed = 0.24;
+        player.setDeltaMovement(dx / horizontal * speed, player.getDeltaMovement().y, dz / horizontal * speed);
+        player.hurtMarked = true;
+        if (player.onGround() && player.horizontalCollision) {
+            player.jumpFromGround();
         }
     }
 
@@ -315,6 +364,16 @@ public final class CraftJob implements Jobs.TickTask {
                 }
                 ItemStack result = menu.getSlot(0).getItem();
                 if (result.isEmpty()) {
+                    if (!forceManual) {
+                        // The manual layout did not match (common with mirrored/modded recipes).
+                        // Return the grid ingredients and let the recipe book place the canonical layout.
+                        clearGrid(mc, player, menu);
+                        manual = false;
+                        phase = 2;
+                        ticks = 0;
+                        manualWait = 0;
+                        return;
+                    }
                     job.fail(Errors.UNSUPPORTED, "manual placement produced no result, made " + made);
                     return;
                 }
@@ -336,6 +395,15 @@ public final class CraftJob implements Jobs.TickTask {
             }
         }
         return -1;
+    }
+
+    private void clearGrid(Minecraft mc, LocalPlayer player, AbstractContainerMenu menu) {
+        int slots = needsTable ? 9 : 4;
+        for (int i = 1; i <= slots && i < menu.slots.size(); i++) {
+            if (!menu.getSlot(i).getItem().isEmpty()) {
+                mc.gameMode.handleInventoryMouseClick(menu.containerId, i, 0, ClickType.QUICK_MOVE, player);
+            }
+        }
     }
 
     private void finish(Jobs.Job job) {
@@ -374,10 +442,10 @@ public final class CraftJob implements Jobs.TickTask {
     private static BlockPos findTable(Minecraft mc, LocalPlayer player) {
         BlockPos origin = player.blockPosition();
         BlockPos best = null;
-        double bestDistance = 5.0 * 5.0;
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dy = -3; dy <= 3; dy++) {
-                for (int dz = -5; dz <= 5; dz++) {
+        double bestDistance = 8.0 * 8.0;
+        for (int dx = -8; dx <= 8; dx++) {
+            for (int dy = -4; dy <= 4; dy++) {
+                for (int dz = -8; dz <= 8; dz++) {
                     BlockPos pos = origin.offset(dx, dy, dz);
                     if (!mc.level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
                         continue;
