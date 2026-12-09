@@ -92,8 +92,8 @@ map=8 rows × 8 cols, cells like "T[2]"
 
 - 格式、8×8、distance 均成立
 - 没有 air 单元格（射线都命中近处方块）
-- 出现了 24 个 `F`（furnace）单元格，y=-40 处较可疑，下一轮需检查是实际结构还是扫描/图例问题
-- scan_surface 同区域有 sculk，但 scan_eye 没出现 sculk；方向不同可能正常，也需复核
+- 出现了 24 个 `F`（furnace）单元格，但 block 过滤只找到 1 个真实 furnace；这不是 24 个 furnace 方块，而是 24 条射线都命中了同一个近距离 furnace
+- scan_surface 同区域有 sculk，但 scan_eye 没出现 sculk；方向不同可能正常
 
 ### merged scan_surface
 
@@ -110,6 +110,30 @@ raw bytes=221
 ### 状态稳定性
 
 第二次 `state` 与第一次逐字段一致，位置和耐久无漂移。
+
+### drop_item 修复后实测
+
+旧实现用 `player.drop(stack.copy(), false)`，job 报 `cleared` 但槽位仍是 58 个 cobblestone，是假成功。
+
+改为服务端同步流程后：
+
+```text
+SWAP 把源槽移入空快捷栏 -> selectSlot -> player.drop(true)
+-> 等 20 tick -> 检查快捷栏为空 -> 查附近 ItemEntity
+```
+
+实测：
+
+```text
+jobId=j-1-92ecb8
+state=done
+item=minecraft:cobblestone
+count=58
+outcome=dropped
+position=[-79.27,-44,-24.66]
+```
+
+随后背包 used 32→31，cobblestone 从槽位消失；SWAP 会让源槽暂时变成目标快捷栏原物品，这是预期副作用。
 
 ## 5. 测试工具修正
 
@@ -130,6 +154,6 @@ return j.result ?? j
 
 - 当前 DSH 主进程仍可能加载旧插件；需要完全重启 DSH。
 - 测试使用 headful Java + 临时移出 CustomSkinLoader；测试后已恢复。
-- `drop_item` 未做真实整组丢弃测试，避免测试时丢失整组物资。
-- `scan_eye` 的 furnace/sculk 差异待复核。
+- `drop_item` 已在测试世界真实丢弃并验证。
+- `scan_eye` 的 24 个 furnace 符号是 24 条射线命中同一个 furnace，不是 24 个方块。
 - `openness` 地表值、scan merge 危险液体非空场景待验证。
