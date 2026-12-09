@@ -43,6 +43,7 @@ public final class DigJob implements Jobs.TickTask {
     private boolean placeSent;
     private int placeTicks;
     private int placeAttempts;
+    private int placeWalkTicks;
     private String stepItem;
     private boolean afterMinePlan;
     private final java.util.Map<String, Integer> minedById = new java.util.TreeMap<>();
@@ -405,6 +406,26 @@ public final class DigJob implements Jobs.TickTask {
             walkTicks = 0;
             return;
         }
+        // A placed floor is often 3 blocks ahead; vanilla useItemOn can fail at that edge
+        // distance even though the block is theoretically within 4.5. Walk closer first.
+        double stepDx = step.getX() + 0.5 - player.getX();
+        double stepDz = step.getZ() + 0.5 - player.getZ();
+        double stepDist = Math.hypot(stepDx, stepDz);
+        if (stepDist > 2.6) {
+            if (++placeWalkTicks > 50) {
+                job.fail(Errors.NO_PROGRESS, "could not walk close enough to place step at "
+                        + shortPos(step) + " (distance " + MathUtil.round2(stepDist) + ")");
+                return;
+            }
+            float face = (float) Math.toDegrees(Math.atan2(-stepDx, stepDz));
+            player.setYRot(face);
+            player.setYHeadRot(face);
+            DigUtil.walk(player, face, 0.22);
+            if (player.onGround() && player.horizontalCollision) player.jumpFromGround();
+            job.metric("placeApproach", MathUtil.round2(stepDist));
+            return;
+        }
+        placeWalkTicks = 0;
         if (!placeSent) {
             if (placeAttempts >= 3) {
                 job.fail(Errors.NO_PROGRESS, "could not place a step block at " + shortPos(step)
