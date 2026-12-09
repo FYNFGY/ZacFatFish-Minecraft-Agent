@@ -45,6 +45,7 @@ public final class BlockMiner {
     private final boolean strict;
     private final boolean force;
     private int fetchWaitTicks;
+    private int ghostRetries;
 
     public BlockMiner(BlockPos pos) {
         this(pos, true, false);
@@ -164,11 +165,21 @@ public final class BlockMiner {
         // bestToolSlot can silently swap in a spare; CR must decide whether to repair/switch.
         ItemStack held = player.getMainHandItem();
         int heldRemaining = Mining.remaining(held);
+        int forcedSlot = -1;
         if (!force && heldRemaining >= 0 && heldRemaining <= 1) {
-            EventPush.pushToolLow(held, heldRemaining);
-            code = Errors.TOOL_LOW;
-            detail = "current hand tool has " + heldRemaining + " use(s) left; automatic mining stopped";
-            return Outcome.FAILED;
+            int healthier = Mining.healthyToolSlot(player, original, Mining.TOOL_LOW_THRESHOLD);
+            if (healthier >= 0) {
+                Actions.selectSlot(player, healthier);
+                forcedSlot = healthier;
+                held = player.getMainHandItem();
+                heldRemaining = Mining.remaining(held);
+                toolId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
+            } else {
+                EventPush.pushToolLow(held, heldRemaining);
+                code = Errors.TOOL_LOW;
+                detail = "current hand tool has " + heldRemaining + " use(s) left and no healthier tool is available; automatic mining stopped";
+                return Outcome.FAILED;
+            }
         }
         float hardness = original.getDestroySpeed(level, pos);
         if (hardness < 0 && !force) {
@@ -181,7 +192,7 @@ public final class BlockMiner {
             detail = "target is beyond 4.5 blocks from the eyes";
             return Outcome.FAILED;
         }
-        slot = Mining.bestToolSlot(player, original);
+        slot = forcedSlot >= 0 ? forcedSlot : Mining.bestToolSlot(player, original);
         if (slot < 0 && !force) {
             // The pickaxe may simply be in the bag. The menu SWAP is async, so the hotbar does
             // not contain it on this tick; wait for the server sync instead of immediately
@@ -297,9 +308,21 @@ public final class BlockMiner {
             return Outcome.WORKING;
         }
         if (now.equals(original)) {
+            // A single revert can be a stale prediction/tick race. Retry the same block once with
+            // a fresh state snapshot before declaring a ghost block; a real server rejection will
+            // revert again and then fail with the same code.
+            if (ghostRetries == 0) {
+                ghostRetries++;
+                started = false;
+                broke = false;
+                original = null;
+                predicted = null;
+                confirmTicks = 0;
+                return Outcome.WORKING;
+            }
             code = Errors.GHOST_BLOCK;
             detail = "block at " + pos.toShortString()
-                    + " reappeared after mining - the server rejected the break (client/server desync)";
+                    + " reappeared after mining twice - the server rejected the break (client/server desync)";
             Ghosts.report("mined_revert", pos, detail);
             return Outcome.FAILED;
         }
