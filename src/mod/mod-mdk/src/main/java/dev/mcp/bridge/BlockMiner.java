@@ -120,6 +120,11 @@ public final class BlockMiner {
                 }
                 return Outcome.WORKING;
             }
+            if (force) {
+                // --force means "keep trying": continue bare-handed instead of tool_broken.
+                slot = -1;
+                return Outcome.WORKING;
+            }
             code = Errors.TOOL_BROKEN;
             detail = "the tool broke while mining and there is no replacement";
             return Outcome.FAILED;
@@ -166,18 +171,18 @@ public final class BlockMiner {
             return Outcome.FAILED;
         }
         float hardness = original.getDestroySpeed(level, pos);
-        if (hardness < 0) {
+        if (hardness < 0 && !force) {
             code = Errors.UNBREAKABLE;
             detail = "block is unbreakable";
             return Outcome.FAILED;
         }
-        if (!Mining.inReach(player, pos)) {
+        if (!Mining.inReach(player, pos) && !force) {
             code = Errors.OUT_OF_REACH;
             detail = "target is beyond 4.5 blocks from the eyes";
             return Outcome.FAILED;
         }
         slot = Mining.bestToolSlot(player, original);
-        if (slot < 0) {
+        if (slot < 0 && !force) {
             // The pickaxe may simply be in the bag. The menu SWAP is async, so the hotbar does
             // not contain it on this tick; wait for the server sync instead of immediately
             // falling back to hand mining (hand + stone needs >100 ticks and looked like a stall).
@@ -226,7 +231,7 @@ public final class BlockMiner {
             tool = player.getMainHandItem();
             // An empty hand is no tool at all - vanilla lets you punch a log or dirt by hand (slow).
             // Only a *held* tool that is used up counts as broken.
-            if (!tool.isEmpty() && Mining.tooWorn(tool)) {
+            if (!force && !tool.isEmpty() && Mining.tooWorn(tool)) {
                 code = Errors.TOOL_BROKEN;
                 detail = "the held tool is used up and there is no replacement";
                 return Outcome.FAILED;

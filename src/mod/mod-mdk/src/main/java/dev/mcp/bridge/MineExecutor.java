@@ -67,15 +67,16 @@ public final class MineExecutor implements Jobs.TickTask {
             // Mining the support block under your feet cannot succeed from a standing start:
             // vanilla keeps the player supported while the client predicts a break, so the
             // destroy progress resets and the job ends in no_progress (or hops in place).
-            // Refuse it with an actionable error instead.
-            if (player.onGround() && target.equals(player.blockPosition().below())) {
+            // Refuse it with an actionable error instead. --force still attempts it.
+            if (!force && player.onGround() && target.equals(player.blockPosition().below())) {
                 job.fail(Errors.INVALID_TARGET,
                         "target " + target.toShortString() + " is the block under your feet; move aside or use dig_shaft");
                 return;
             }
             // 2026-11-02: mine_block used to fail with out_of_reach for every block >4.5.
-            // Walk toward the target first; once inside reach, mine normally.
-            if (!level.getBlockState(target).isAir() && !withinReach(player, target)) {
+            // Walk toward the target first; once inside reach, mine normally. With --force,
+            // attempt immediately and never replace the operation with an approach refusal.
+            if (!force && !level.getBlockState(target).isAir() && !withinReach(player, target)) {
                 approach(job, player, target);
                 return;
             }
