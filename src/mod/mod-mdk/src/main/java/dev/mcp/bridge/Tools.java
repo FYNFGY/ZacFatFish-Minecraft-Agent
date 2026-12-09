@@ -76,6 +76,7 @@ public final class Tools {
             case "walk" -> walk(args);
 case "walk_to" -> walkTo(args);
             case "look_at" -> sync("look_at", requestedTimeout, 2, () -> Actions.lookAt(args));
+            case "scan_eye" -> sync("scan_eye", requestedTimeout, 3, () -> ScanEye.scan(args));
             case "dump_junk" -> dumpJunk(args);
             case "delete_item" -> deleteItem(args);
             case "drop_junk" -> sync("drop_junk", requestedTimeout, 5, () -> InventoryActions.dropJunk(args));

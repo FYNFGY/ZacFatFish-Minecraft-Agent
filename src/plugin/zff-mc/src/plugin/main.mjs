@@ -1407,6 +1407,27 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             })
           }
         }
+        if (verb === 'scan_eye') {
+          const nums = tokens.slice(1).map((t) => Number(unquote(t))).filter((n) => Number.isFinite(n))
+          if (nums.length < 3) {
+            return buildPlayerView({
+              ok: false, tool: verb, playerState: await readState(),
+              error: 'missing_target', message: '用法：scan_eye x y z',
+            })
+          }
+          try {
+            const rt = await ensureRuntime(ws)
+            const raw = await rt.store.rpc('scan_eye', { x: nums[0], y: nums[1], z: nums[2] }, 3)
+            return buildPlayerView({
+              ok: true, tool: verb, raw, playerState: await readState(), freshPlayerOnly: true,
+            })
+          } catch (e) {
+            return buildPlayerView({
+              ok: false, tool: verb, playerState: await readState(),
+              error: e?.code || 'scan_eye_failed', message: e?.message || String(e),
+            })
+          }
+        }
         if (verb === 'component_preview' || verb === 'container_preview') {
           const idxArg = tokens.slice(1).find((t) => /^index=/i.test(unquote(t)))
           const scopeArg = tokens.slice(1).find((t) => /^scope=/i.test(unquote(t)))
