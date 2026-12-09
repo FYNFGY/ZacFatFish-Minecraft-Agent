@@ -345,21 +345,51 @@ public final class Actions {
      * left wherever the last walk job pointed it).
      */
     static void faceBlock(LocalPlayer player, BlockPos pos) {
-        double dx = pos.getX() + 0.5 - player.getX();
-        double dy = pos.getY() + 0.5 - player.getEyeY();
-        double dz = pos.getZ() + 0.5 - player.getZ();
+        facePoint(player, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        // Keep the crosshair hit result in sync too: the vanilla tick recomputes it from the camera, and
+        // a stale hit result is what used to reset the destroy progress.
+        Minecraft mc = Minecraft.getInstance();
+        Direction face = Direction.getNearest(
+                (float) (pos.getX() + 0.5 - player.getX()),
+                (float) (pos.getY() + 0.5 - player.getEyeY()),
+                (float) (pos.getZ() + 0.5 - player.getZ()));
+        mc.hitResult = new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false);
+    }
+
+    /** Aim the player at an arbitrary world point without changing position. */
+    static void facePoint(LocalPlayer player, double x, double y, double z) {
+        double dx = x - player.getX();
+        double dy = y - player.getEyeY();
+        double dz = z - player.getZ();
         double horizontal = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float pitch = (float) (-Math.toDegrees(Math.atan2(dy, horizontal)));
+        pitch = Math.max(-90.0f, Math.min(90.0f, pitch));
         player.setYRot(yaw);
         player.setXRot(pitch);
         player.setYHeadRot(yaw);
         player.setYBodyRot(yaw);
-        // Keep the crosshair hit result in sync too: the vanilla tick recomputes it from the camera, and
-        // a stale hit result is what used to reset the destroy progress.
+    }
+
+    /** Synchronous look_at tool. */
+    public static JsonObject lookAt(JsonObject args) {
         Minecraft mc = Minecraft.getInstance();
-        Direction face = Direction.getNearest((float) dx, (float) dy, (float) dz);
-        mc.hitResult = new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false);
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null) {
+            throw Errors.notLoaded("the player is not in a world");
+        }
+        double x = Json.d(args, "x", Double.NaN);
+        double y = Json.d(args, "y", Double.NaN);
+        double z = Json.d(args, "z", Double.NaN);
+        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(z)) {
+            throw new Errors.BridgeException(Errors.INTERNAL, "x, y and z are required");
+        }
+        facePoint(player, x, y, z);
+        JsonObject o = Json.ok();
+        o.addProperty("yaw", MathUtil.round2(player.getYRot()));
+        o.addProperty("pitch", MathUtil.round2(player.getXRot()));
+        o.add("target", Json.doubleArray(x, y, z));
+        return o;
     }
 
     static int findToolSlot(LocalPlayer player, BlockState state) {

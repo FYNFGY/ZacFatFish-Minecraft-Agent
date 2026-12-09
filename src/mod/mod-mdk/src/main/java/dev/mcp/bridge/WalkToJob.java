@@ -83,6 +83,7 @@ public final class WalkToJob implements Jobs.TickTask {
         if (player != null) {
             lastX = player.getX();
             lastZ = player.getZ();
+            Actions.facePoint(player, tx, player.getEyeY(), tz);
             watch.reset(player);
             if (allowBreak) {
                 BlockPos obstacle = blockingSolid((ClientLevel) player.level(), player, tx, tz);
