@@ -36,6 +36,7 @@ public final class BatchJob implements Jobs.TickTask {
     private int mined;
     private int used;
     private int failed;
+    private int approachTicks;
     private final Map<Integer, BlockMiner> miners = new HashMap<>();
     private final List<String> errors = new ArrayList<>();
 
@@ -90,6 +91,13 @@ public final class BatchJob implements Jobs.TickTask {
             return;
         }
         Op op = ops.get(index);
+        // Batch points are often spread over more than vanilla reach. Walk to each point instead
+        // of letting every op fail with out_of_reach from the original spot.
+        if (player.distanceToSqr(Vec3.atCenterOf(op.pos)) > 4.2 * 4.2) {
+            approach(player, op);
+            return;
+        }
+        approachTicks = 0;
         switch (op.type) {
             case "place" -> tickPlace(level, player, op);
             case "mine" -> tickMine(level, player, op);
@@ -109,6 +117,30 @@ public final class BatchJob implements Jobs.TickTask {
         job.metric("used", used);
         job.metric("failed", failed);
         job.progress(Math.min(99, (int) Math.round(100.0 * index / Math.max(1, ops.size()))));
+    }
+
+    /** Move toward the next batch target; give up with a per-op out_of_reach instead of failing all. */
+    private void approach(LocalPlayer player, Op op) {
+        double dx = op.pos.getX() + 0.5 - player.getX();
+        double dz = op.pos.getZ() + 0.5 - player.getZ();
+        double horizontal = Math.hypot(dx, dz);
+        if (horizontal < 0.01 || ++approachTicks > 80) {
+            failed++;
+            errors.add("out_of_reach " + shortPos(op.pos) + " (distance "
+                    + MathUtil.round2(Math.sqrt(player.distanceToSqr(Vec3.atCenterOf(op.pos)))) + ")");
+            approachTicks = 0;
+            index++;
+            return;
+        }
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        player.setYRot(yaw);
+        player.setYHeadRot(yaw);
+        double speed = 0.24;
+        player.setDeltaMovement(dx / horizontal * speed, player.getDeltaMovement().y, dz / horizontal * speed);
+        player.hurtMarked = true;
+        if (player.onGround() && player.horizontalCollision) {
+            player.jumpFromGround();
+        }
     }
 
     private void tickPlace(ClientLevel level, LocalPlayer player, Op op) {
