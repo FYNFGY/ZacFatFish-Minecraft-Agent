@@ -65,6 +65,9 @@ public final class LocalTerrain {
         }
         FluidState fluid = state.getFluidState();
         if (!fluid.isEmpty()) {
+            if (fluid.isSource()) {
+                return '~';
+            }
             Vec3 flow = fluid.getFlow(level, pos);
             if (flow.y > 0.10) {
                 return '.';
@@ -83,8 +86,7 @@ public final class LocalTerrain {
         if (shape.isEmpty()) {
             return '+';
         }
-        var box = shape.bounds();
-        boolean full = box.getXsize() >= 0.99 && box.getYsize() >= 0.99 && box.getZsize() >= 0.99;
-        return full ? '*' : '+';
+        // VoxelShape.bounds() is the union box and is full-sized for stairs.
+        return state.isCollisionShapeFullBlock(level, pos) ? '*' : '+';
     }
 }
