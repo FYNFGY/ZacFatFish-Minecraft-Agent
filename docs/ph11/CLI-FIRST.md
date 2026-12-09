@@ -196,4 +196,6 @@ cli {command:"component_preview index=11"}
 - `walk_to targetdistance` 已加入 Bridge 到达判定（默认 0.5，|dy|<2）。
 - `ore_log` 已改为消费一次后清空。
 - Bridge jar 已构建、安装并做过矿洞 openness 实测。
+- `scan_eye` 已加入 Bridge（8×8 射线，`symbol[distance]` ASCII），CLI 特殊命令可调用。
+- `query_layer` 已在 CLI 侧输出 ASCII `legend/map`，不再回传 15×15 ids 数组。
 
