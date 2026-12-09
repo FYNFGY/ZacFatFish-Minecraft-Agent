@@ -82,6 +82,7 @@ public final class BridgeRuntime {
             safe("jobs", manager::tickAll);
         }
         safe("movement", () -> MovementWatch.tick(Minecraft.getInstance().player));
+        safe("pickup", () -> PickupWatch.tick(Minecraft.getInstance().player));
         safe("pause", () -> {
             // 2026-11-02 真机：窗口一失焦，单人游戏就暂停；暂停后 MainThread.submit/StopAll 都不执行，
             // 自动化会看起来"卡住"。客户端由 mod 托管时必须保持运行（玩家自己的实例不走这条路径）。

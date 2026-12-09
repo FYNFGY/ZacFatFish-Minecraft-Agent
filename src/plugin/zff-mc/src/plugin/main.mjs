@@ -1310,30 +1310,6 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     }
   }
 
-  // Ph11 pickup notices: compare slot-indexed inventories between CLI calls.
-  const pickupMemory = new Map()
-  const pickupNotices = (ws, slots) => {
-    const key = String(ws || '')
-    const previous = pickupMemory.get(key)
-    const next = new Map()
-    const notices = []
-    for (const s of Array.isArray(slots) ? slots : []) {
-      const index = Number(s?.invSlot ?? s?.index)
-      if (!Number.isInteger(index)) continue
-      const item = s?.item && typeof s.item === 'object' ? s.item : s
-      const id = String(item?.id ?? 'minecraft:air')
-      const count = Number(item?.count) || 0
-      if (id === 'minecraft:air' || count <= 0) continue
-      next.set(index, { id, count })
-      if (!previous) continue
-      const before = previous.get(index)
-      const delta = count - (before && before.id === id ? before.count : 0)
-      if (delta > 0) notices.push(`${index} ${id} ${delta}`)
-    }
-    pickupMemory.set(key, next)
-    return notices
-  }
-
   const tools = {
     cli: makeTool({
       name: 'cli',
@@ -1398,8 +1374,6 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
                   ? state.player.inventory
                   : {}
                 state.player.inventory.slots = slots
-                const notices = pickupNotices(ws, slots)
-                if (notices.length) state.infoTxt = notices
               }
             } catch { /* inventory_slots is best-effort */ }
             return state
