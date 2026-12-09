@@ -172,6 +172,7 @@ export function runtimeFacts (facts = {}) {
     push('skill', '插件包内 `skills/zff-client/SKILL.md` 与 `AI PLAYER MANUEL.md` 是 CLI 命令参考')
   } else {
     push('游戏工具前缀', '`zff__*`（只有这些工具能操作游戏）')
+    push('传输修正', '当前强制 Harness 原生工具模式：A 段中所有 `cli {command:"..."}` 示例在此模式下改用对应 `zff__*` 工具；`cli` 会被拒绝')
     push('事件规则', '每个工具响应都带 `infoTxt: string[]` 并清零；`zff__query_event` 只拉取。看到 `CHAT` 先 `chat_turn`，看到 `WATCHDOG` 先 `job_cancel`/换方案；`zff__wait_event` 是唯一阻塞调用，最多 30 秒')
     push('记忆', '每个 session 一个文本文件：用 `zff__memory_write` / `zff__memory_read` 读写；游戏端不再保存 AI 记忆')
   }
