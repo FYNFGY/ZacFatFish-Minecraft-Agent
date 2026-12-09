@@ -207,6 +207,7 @@ public final class Actions {
             if (entity == null) {
                 throw Errors.unsupported("entity not found within 6 blocks");
             }
+            facePoint(player, entity.getX(), entity.getEyeY(), entity.getZ());
             int slot = Json.i(args, "itemSlot", -1);
             if (slot >= 0 && slot < 9) {
                 selectSlot(player, slot);
@@ -716,6 +717,7 @@ public final class Actions {
                 }
                 selectedBefore = player.getInventory().selected;
                 selectSlot(player, slot);
+                faceBlock(player, support);
                 clicked = support;
                 direction = hitFace;
                 BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), hitFace, support, false);
