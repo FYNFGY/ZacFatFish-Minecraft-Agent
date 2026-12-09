@@ -189,3 +189,11 @@ cli {command:"component_preview index=11"}
 - `scan_surface/connected` 的完整新语义
 - 服务端拾取 `infoTxt` 事件
 
+## 8. Bridge 进度（Round 0-1）
+
+- `openness` 已由 Bridge 的 8×8×8 射线提供（水不挡/岩浆挡）。
+- `look_at` 已加入 Bridge，并同步到 CLI 特殊命令；只改朝向，不移动玩家。
+- `walk_to targetdistance` 已加入 Bridge 到达判定（默认 0.5，|dy|<2）。
+- `ore_log` 已改为消费一次后清空。
+- Bridge jar 已构建、安装并做过矿洞 openness 实测。
+
