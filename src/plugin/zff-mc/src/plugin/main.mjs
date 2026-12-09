@@ -1428,6 +1428,56 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             })
           }
         }
+        if (verb === 'drop_item') {
+          const stateNow = await readState()
+          const p = stateNow?.player
+          if (!p) {
+            return buildPlayerView({ ok: false, tool: verb, playerState: stateNow, error: 'not_loaded', message: 'player unavailable' })
+          }
+          const coord = (token, base) => {
+            if (token === undefined || token === '~') return base
+            if (/^~/.test(token)) return base + (Number(token.slice(1)) || 0)
+            const n = Number(token)
+            return Number.isFinite(n) ? n : base
+          }
+          const target = [
+            coord(tokens[1], p.x),
+            coord(tokens[2], p.y),
+            coord(tokens[3], p.z),
+          ]
+          const slotArg = tokens.slice(1).find((t) => /^slot=/i.test(unquote(t)))
+          const slot = slotArg ? Number(unquote(String(slotArg).split('=').slice(1).join('='))) : -1
+          try {
+            const rt = await ensureRuntime(ws)
+            const job = await rt.store.rpc('drop_item', {
+              x: target[0], y: target[1], z: target[2],
+              slot: Number.isInteger(slot) ? slot : -1,
+            }, 2)
+            const jobId = job?.jobId || job?.result?.jobId
+            if (!jobId) throw new Error('drop_item returned no job')
+            let status = job
+            for (let i = 0; i < 240; i++) {
+              const st = status?.state || status?.result?.state
+              if (['done', 'failed', 'cancelled'].includes(st)) break
+              await new Promise((r) => setTimeout(r, 250))
+              status = await rt.store.rpc('job_status', { jobId }, 2)
+            }
+            const st = status?.state || status?.result?.state || 'unknown'
+            const raw = status?.result || status?.job?.result || status
+            return buildPlayerView({
+              ok: st === 'done', tool: verb, raw, playerState: await readState(),
+              freshPlayerOnly: true, jobId,
+              jobState: st,
+              error: st === 'done' ? null : status?.error || null,
+              message: st === 'done' ? null : status?.message || null,
+            })
+          } catch (e) {
+            return buildPlayerView({
+              ok: false, tool: verb, playerState: await readState(),
+              error: e?.code || 'drop_item_failed', message: e?.message || String(e),
+            })
+          }
+        }
         if (verb === 'component_preview' || verb === 'container_preview') {
           const idxArg = tokens.slice(1).find((t) => /^index=/i.test(unquote(t)))
           const scopeArg = tokens.slice(1).find((t) => /^scope=/i.test(unquote(t)))
