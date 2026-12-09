@@ -156,6 +156,28 @@ slot 8: andesite x51（恢复原快捷栏物品）
 
 源槽恢复逻辑生效。
 
+### walk_to targetdistance
+
+真实调用：
+
+```text
+walk_to x=-81.48 z=-24.7 targetdistance=2 force=true
+```
+
+结果：
+
+```json
+{"state":"done","result":{"x":-81.48,"y":-40,"z":-24.7,"distance":0,"ticks":0}}
+```
+
+在距离已小于 2 格时立即 done，没有移动。另一次目标点被安全判定拒绝：
+
+```text
+deep_drop_risk: deep drop (>4 blocks) below -81,-40,-26
+```
+
+说明 `walk_to` 的入口安全判定仍生效。
+
 ## 5. 测试工具修正
 
 probe 首次 walk 报：
