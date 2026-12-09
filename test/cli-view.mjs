@@ -154,4 +154,22 @@ const empty = buildPlayerView({ ok: true, tool: 'get_state', playerState: { play
 assert.deepEqual(empty.state, [])
 assert.equal(empty.inventory, null)
 
+const layer = buildPlayerView({
+  ok: true, tool: 'query_layer',
+  raw: {
+    ok: true, y: -40, origin: [-89, -29],
+    ids: [
+      ['minecraft:deepslate', 'minecraft:deepslate', 'minecraft:air'],
+      ['minecraft:tuff', 'minecraft:iron_ore', 'minecraft:air'],
+    ],
+  },
+  playerState: { player, inventory: { used: 1, total: 36 } },
+})
+assert.equal(layer.result.y, -40)
+assert.deepEqual(layer.result.origin, [-89, -29])
+assert.deepEqual(layer.result.map, ['DD.', 'TI.'])
+assert.match(layer.result.legend, /D=deepslate/)
+assert.match(layer.result.legend, /T=tuff/)
+assert.ok(!JSON.stringify(layer).includes('ids'), 'raw ids must not leak')
+
 console.log('CLI view OK: state pairs / one inventory / triples / per-tool result')
