@@ -338,8 +338,23 @@ public final class GameState {
         return b;
     }
 
-    public static JsonObject stack(ItemStack stack) {
-        JsonObject o = new JsonObject();
+    /** Ph11: full detail for one inventory slot (including component preview). */
+    public static JsonObject componentPreview(int index) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null) {
+            throw Errors.notLoaded("the player is not in a world");
+        }
+        if (index < 0 || index > 35) {
+            throw new Errors.BridgeException(Errors.INTERNAL, "index must be an inventory slot 0..35");
+        }
+        JsonObject out = stack(player.getInventory().getItem(index));
+        out.addProperty("index", index);
+        out.addProperty("scope", "player");
+        return out;
+    }
+
+    public static JsonObject stack(ItemStack stack) {        JsonObject o = new JsonObject();
         if (stack == null || stack.isEmpty()) {
             o.addProperty("id", "minecraft:air");
             o.addProperty("count", 0);

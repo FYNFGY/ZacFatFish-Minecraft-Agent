@@ -132,6 +132,8 @@ case "walk_to" -> walkTo(args);
                 }
                 return GameState.slots(player);
             });
+            case "component_preview" -> sync("component_preview", requestedTimeout, 2,
+                    () -> GameState.componentPreview(MathUtil.clamp(Json.i(args, "index", -1), -1, 35)));
             case "hotbar" -> sync("hotbar", requestedTimeout, 5, () -> InventoryActions.hotbar());
             case "villager_trades", "trade_list" -> await(Containers.trades(), timeoutMs(requestedTimeout, 10));
             case "trade_select" -> await(Containers.tradeSelect(args), timeoutMs(requestedTimeout, 10));

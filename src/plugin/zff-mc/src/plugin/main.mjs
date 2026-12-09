@@ -1491,6 +1491,15 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
               error: 'missing_index', message: '用法：component_preview index=<slot> [scope=player|container]',
             })
           }
+          if (wantedScope !== 'container') {
+            try {
+              const rt = await ensureRuntime(ws)
+              const raw = await rt.store.rpc('component_preview', { index }, 2)
+              return buildPlayerView({ ok: true, tool: verb, raw, playerState: stateNow, freshPlayerOnly: true })
+            } catch (e) {
+              // Older/fake bridge: fall back to the slot detail below.
+            }
+          }
           let scope = wantedScope
           let slot = null
           let detail = null
