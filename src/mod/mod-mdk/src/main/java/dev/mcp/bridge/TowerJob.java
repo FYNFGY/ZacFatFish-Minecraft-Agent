@@ -24,6 +24,7 @@ public final class TowerJob implements Jobs.TickTask {
     private int phase;
     private int ticks;
     private BlockPos support;
+    private double startY;
     private final boolean force;
 
     public TowerJob(int blocks, String item) {
@@ -46,6 +47,8 @@ public final class TowerJob implements Jobs.TickTask {
         if (player == null || mc.level == null) {
             throw Errors.notLoaded("the player is not in a world");
         }
+        startY = player.getY();
+        job.metric("startY", MathUtil.round2(startY));
         // Towering only works when the feet rest on a full block: on stairs/slabs the jump window
         // can never clear the next block. Fail fast with the reason instead of spinning to timeout.
         BlockPos below = player.blockPosition().below();
@@ -139,9 +142,20 @@ public final class TowerJob implements Jobs.TickTask {
             return;
         }
         if (placed >= blocks) {
+            double rise = player.getY() - startY;
+            if (rise < blocks - 0.25) {
+                job.metric("placed", placed);
+                job.metric("startY", MathUtil.round2(startY));
+                job.metric("actualY", MathUtil.round2(player.getY()));
+                job.fail(Errors.NO_PROGRESS, "tower placed " + placed + "/" + blocks
+                        + " but only rose " + MathUtil.round2(rise) + " blocks (startY="
+                        + MathUtil.round2(startY) + ", y=" + MathUtil.round2(player.getY()) + ")");
+                return;
+            }
             JsonObject result = new JsonObject();
             result.addProperty("placed", placed);
             result.addProperty("y", MathUtil.round2(player.getY()));
+            result.addProperty("rise", MathUtil.round2(rise));
             job.succeed(result);
             return;
         }
@@ -268,9 +282,22 @@ public final class TowerJob implements Jobs.TickTask {
                     }
                     return;
                 }
+                String placedId = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                        .getKey(placedState.getBlock().asItem()).toString();
+                if (!placedId.equals(item)) {
+                    failPlacement(job, "wrong block at " + support.above().toShortString()
+                            + ": expected " + item + ", found " + placedId);
+                    return;
+                }
                 if (player.onGround()) {
+                    if (player.getY() < support.getY() + 1.80) {
+                        failPlacement(job, "landed at y=" + MathUtil.round2(player.getY())
+                                + " instead of the new block at " + support.above().toShortString());
+                        return;
+                    }
                     placed++;
                     job.metric("placed", placed);
+                    job.metric("y", MathUtil.round2(player.getY()));
                     job.progress(Math.min(99, placed * 100 / Math.max(1, blocks)));
                     phase = 0;
                     ticks = 0;
