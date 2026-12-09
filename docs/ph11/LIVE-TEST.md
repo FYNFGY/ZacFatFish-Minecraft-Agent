@@ -111,6 +111,33 @@ raw bytes=221
 
 第二次 `state` 与第一次逐字段一致，位置和耐久无漂移。
 
+### cheats 世界：地表 openness 与 pitHazards
+
+为了让 `/tp` 生效，复制原世界并修改 `level.dat`：
+
+```text
+allowCommands=1
+LevelName="Ph11 Cheats"
+```
+
+真实结果：
+
+```text
+/gamemode creative
+/effect give @s minecraft:slow_falling 100 1
+/tp -81 200 -24
+```
+
+玩家到 y=184 时：
+
+```json
+{"y":184.24,"openness":1.0,"skyLight":15,"gameMode":"creative"}
+```
+
+地表 openness 为 1.0，验证通过。
+
+放置岩浆/水后 `scan_surface` 的 `pitHazards` 不再为空，返回了本地体积内的 lava/water 坐标数组；此前只从 surface 列表推导，流体会漏掉，已改为额外扫描玩家附近体积。
+
 ### drop_item 修复后实测
 
 旧实现用 `player.drop(stack.copy(), false)`，job 报 `cleared` 但槽位仍是 58 个 cobblestone，是假成功。

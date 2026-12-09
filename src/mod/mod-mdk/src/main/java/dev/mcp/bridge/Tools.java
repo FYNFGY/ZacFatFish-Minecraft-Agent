@@ -3,9 +3,13 @@ package dev.mcp.bridge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModList;
@@ -429,6 +433,7 @@ private static Object dumpJunk(JsonObject args) {
                 }
             }
         }
+        scanFluidHazards(lava, water, MathUtil.clamp(Json.i(args, "radius", 8), 1, 16));
         JsonObject out = Json.ok();
         if (wanted != null && !wanted.isBlank()) {
             out.addProperty("block", wanted);
@@ -441,6 +446,30 @@ private static Object dumpJunk(JsonObject args) {
         hazards.add("water", water);
         out.add("pitHazards", hazards);
         return out;
+    }
+
+    /** Surface entries omit non-colliding fluids; scan a small local volume for hazards. */
+    private static void scanFluidHazards(JsonArray lava, JsonArray water, int radius) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !(player.level() instanceof ClientLevel level)) {
+            return;
+        }
+        BlockPos center = player.blockPosition();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                for (int dy = -4; dy <= 4; dy++) {
+                    BlockPos pos = center.offset(dx, dy, dz);
+                    if (!level.hasChunkAt(pos)) {
+                        continue;
+                    }
+                    if (level.getBlockState(pos).getFluidState().is(FluidTags.LAVA)) {
+                        lava.add(Json.intArray(pos.getX(), pos.getY(), pos.getZ()));
+                    } else if (level.getBlockState(pos).getFluidState().is(FluidTags.WATER)) {
+                        water.add(Json.intArray(pos.getX(), pos.getY(), pos.getZ()));
+                    }
+                }
+            }
+        }
     }
 
     private static JsonObject oreLog(JsonObject args) {
