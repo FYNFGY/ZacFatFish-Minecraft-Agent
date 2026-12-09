@@ -30,7 +30,7 @@ import parallel from './minecraft/base/transaction/parallel.mjs'
 import block_query from './minecraft/perception/environment/block_query.mjs'
 import query_layer from './minecraft/perception/environment/query_layer.mjs'
 import query_layer_foot from './minecraft/perception/environment/query_layer_foot.mjs'
-import reachable_synthese from './minecraft/perception/environment/reachable_synthese.mjs'
+import local_terrain from './minecraft/perception/environment/local_terrain.mjs'
 import entity_query from './minecraft/perception/environment/entity_query.mjs'
 import query_entities from './minecraft/perception/environment/query_entities.mjs'
 import query from './minecraft/perception/environment/query.mjs'
@@ -161,7 +161,7 @@ export default [
   block_query,
   query_layer,
   query_layer_foot,
-  reachable_synthese,
+  local_terrain,
   entity_query,
   query_entities,
   query,

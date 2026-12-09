@@ -44,7 +44,7 @@ const fake = http.createServer(async (req, res) => {
       if (tool === 'scan_surface') return { surface: [] }
       if (tool === 'query_entities') return { entities: [] }
       if (tool === 'inventory_slots') return { slots: [{ id: 'stone', count: 2 }], selected: 0 }
-      if (tool === 'reachable_synthese') return { grid: ['o'] }
+      if (tool === 'local_terrain') return { grid: ['o'] }
       if (tool === 'path_to') return { jobId: 'job-1', state: 'running', tool: 'path_to' }
       if (tool === 'job_cancel') return { ok: true, jobId: 'job-1' }
       if (tool === 'wait_events') return { events: [] }

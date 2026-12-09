@@ -1008,10 +1008,10 @@
       }
     },
     {
-      "name": "reachable_synthese",
-      "description": "以玩家为中心扫描 15x15x4 的可达性，返回 2D 标记网格（o/+/-/=/*/l/u/d/t/%/&）。",
+      "name": "local_terrain",
+      "description": "三维局部地形：以玩家脚下方块为 ~0，返回 ~2/~1/~0/~-1/~-2 五层 9x9 ASCII。空格=空气，+=可穿过非完整方块，~=不流动流体，8 箭头=流体水平流向，.=向上流，x=向下流，*=实体方块。",
       "status": "implemented",
-      "tier": "perception",
+      "tier": "action",
       "async": false,
       "aliases": [],
       "deprecated": null,
@@ -1495,7 +1495,7 @@
     },
     {
       "name": "mine_block",
-      "description": "异步挖掘单个方块或 positions 列表；progress 带 blocksMined/total。立即返回 jobId。",
+      "description": "异步挖掘单个方块或 positions 列表；progress 带 blocksMined/total。force=true 时忽略工具等级/低耐久/脚下方块等预检，仍会尝试执行。立即返回 jobId。",
       "status": "implemented",
       "tier": "action",
       "async": true,

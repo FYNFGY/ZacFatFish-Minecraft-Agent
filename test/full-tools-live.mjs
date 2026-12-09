@@ -73,7 +73,7 @@ const CASES = {
   block_query: { positions: [[x, y - 1, z]] },
   query_layer: { y },
   query_layer_foot: {},
-  reachable_synthese: {},
+  local_terrain: {},
   entity_query: { radius: 16 },
   query_entities: { radius: 16 },
   query: { radius: 8 },

@@ -133,7 +133,7 @@
 - `block_query`
 - `query_layer`
 - `query_layer_foot`
-- `reachable_synthese`
+- `local_terrain`
 - `entity_query`
 - `query_entities`
 - `query`

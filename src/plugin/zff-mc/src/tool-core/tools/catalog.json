@@ -189,8 +189,8 @@
       "category": "minecraft/perception/environment"
     },
     {
-      "name": "reachable_synthese",
-      "path": "minecraft/perception/environment/reachable_synthese.mjs",
+      "name": "local_terrain",
+      "path": "minecraft/perception/environment/local_terrain.mjs",
       "modId": "minecraft",
       "category": "minecraft/perception/environment"
     },
