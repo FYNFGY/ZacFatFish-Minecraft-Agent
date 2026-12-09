@@ -123,20 +123,33 @@ LevelName="Ph11 Cheats"
 真实结果：
 
 ```text
-/gamemode creative
-/effect give @s minecraft:slow_falling 100 1
+/gamemode spectator
 /tp -81 200 -24
 ```
 
-玩家到 y=184 时：
+玩家到 y=200：
 
 ```json
-{"y":184.24,"openness":1.0,"skyLight":15,"gameMode":"creative"}
+{"y":200.0,"openness":1.0,"skyLight":15,"gameMode":"spectator"}
 ```
 
 地表 openness 为 1.0，验证通过。
 
-放置岩浆/水后 `scan_surface` 的 `pitHazards` 不再为空，返回了本地体积内的 lava/water 坐标数组；此前只从 surface 列表推导，流体会漏掉，已改为额外扫描玩家附近体积。
+随后在 y=199 放置：
+
+```text
+/setblock -78 199 -24 minecraft:lava
+/setblock -84 199 -24 minecraft:water
+```
+
+`scan_surface radius=8` 返回：
+
+```text
+lava  = [[-78,198,-24],[-78,199,-24]]
+water = [[-85,196..199,-24],[-84,196..199,-25], ...]
+```
+
+`pitHazards` 不再为空，且能识别本地体积内新放置的流体。
 
 ### drop_item 修复后实测
 
@@ -227,4 +240,4 @@ return j.result ?? j
 - `drop_item` 已在测试世界真实丢弃并验证，源槽恢复也已复测。
 - `component_preview` 已通过 Bridge 直接工具验证 index=10。
 - `scan_eye` 的 24 个 furnace 符号是 24 条射线命中同一个 furnace，不是 24 个方块。
-- `openness` 地表值、scan merge 危险液体非空场景待验证。
+- cheats 世界已验证地表 `openness=1.0` 和本地 `pitHazards` 非空。
