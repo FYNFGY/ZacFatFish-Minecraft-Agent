@@ -5,32 +5,48 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** Ph11 drop_item: drop the selected/specified stack toward a world target and verify the result. */
+/**
+ * Ph11 drop_item: drop a stack using the server-synced vanilla DROP_ALL_ITEMS action, then
+ * verify the hotbar slot is empty or an item entity exists. Client-side stack edits and
+ * {@code player.drop(copy)} were not authoritative in the live test.
+ */
 public final class DropItemJob implements Jobs.TickTask {
     private final double tx;
     private final double ty;
     private final double tz;
-    private final int slot;
+    private final int requestedSlot;
     private final int waitTicks;
     private int ticks;
     private int wait;
+    private int sourceSlot = -1;
+    private int hotbar = -1;
+    private int state; // 0 find, 1 wait swap, 2 dropped/wait verify, 3 done
     private String itemId;
     private int count;
     private boolean done;
-    private boolean dropped;
 
     public DropItemJob(double tx, double ty, double tz, int slot, int waitTicks) {
         this.tx = tx;
         this.ty = ty;
         this.tz = tz;
-        this.slot = slot;
+        this.requestedSlot = slot;
         this.waitTicks = MathUtil.clamp(waitTicks, 1, 100);
+    }
+
+    private int menuSlot(int invSlot) {
+        return invSlot < 9 ? 36 + invSlot : invSlot;
+    }
+
+    private static String idOf(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? "minecraft:air"
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
     @Override
@@ -40,21 +56,43 @@ public final class DropItemJob implements Jobs.TickTask {
             job.fail(Errors.NOT_LOADED, "the player is not in a world");
             return;
         }
-        ItemStack stack = slot >= 0 && slot <= 35
-                ? player.getInventory().getItem(slot)
-                : player.getInventory().getItem(player.getInventory().selected);
+        sourceSlot = requestedSlot >= 0 && requestedSlot <= 35
+                ? requestedSlot
+                : player.getInventory().selected;
+        ItemStack stack = player.getInventory().getItem(sourceSlot);
         if (stack == null || stack.isEmpty()) {
             job.fail(Errors.BLOCKED, "no item in the selected drop slot");
             return;
         }
-        itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        itemId = idOf(stack);
         count = stack.getCount();
         Actions.facePoint(player, tx, ty, tz);
-        player.drop(stack.copy(), false);
-        dropped = true;
         job.metric("item", itemId);
         job.metric("count", count);
         job.metric("target", Json.doubleArray(tx, ty, tz));
+
+        // Prefer an empty hotbar slot, otherwise use slot 8 as the swap target.
+        hotbar = 8;
+        for (int h = 8; h >= 0; h--) {
+            if (player.getInventory().getItem(h).isEmpty()) {
+                hotbar = h;
+                break;
+            }
+        }
+        if (sourceSlot == hotbar) {
+            Actions.selectSlot(player, hotbar);
+            player.drop(true);
+            state = 2;
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gameMode == null) {
+            job.fail(Errors.NOT_LOADED, "the game mode is not ready");
+            return;
+        }
+        mc.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId,
+                menuSlot(sourceSlot), hotbar, ClickType.SWAP, player);
+        state = 1;
     }
 
     @Override
@@ -69,34 +107,52 @@ public final class DropItemJob implements Jobs.TickTask {
             done = true;
             return;
         }
-        if (!dropped) {
-            job.fail(Errors.BLOCKED, "the item was not dropped");
+        if (state == 1) {
+            if (++wait < 5) {
+                return;
+            }
+            if (!idOf(player.getInventory().getItem(hotbar)).equals(itemId)) {
+                job.fail(Errors.SERVER_REJECTED, "the SWAP click did not move " + itemId
+                        + " into hotbar slot " + hotbar);
+                done = true;
+                return;
+            }
+            Actions.selectSlot(player, hotbar);
+            player.drop(true);
+            wait = 0;
+            state = 2;
+            return;
+        }
+        if (state == 2) {
+            if (++wait < waitTicks) {
+                return;
+            }
+            boolean stillHeld = !player.getInventory().getItem(hotbar).isEmpty();
+            Vec3 target = new Vec3(tx, ty, tz);
+            List<ItemEntity> found = level.getEntitiesOfClass(
+                    ItemEntity.class, new AABB(target, target).inflate(6.0), e -> {
+                        ItemStack s = e.getItem();
+                        return s != null && !s.isEmpty() && itemId != null && idOf(s).equals(itemId);
+                    });
+            JsonObject out = Json.ok();
+            out.addProperty("item", itemId == null ? "" : itemId);
+            out.addProperty("count", count);
+            if (stillHeld) {
+                done = true;
+                job.fail(Errors.SERVER_REJECTED, "the item is still in hotbar slot " + hotbar
+                        + " after the drop");
+                return;
+            }
+            if (!found.isEmpty()) {
+                ItemEntity e = found.get(0);
+                out.addProperty("outcome", "dropped");
+                out.add("position", Json.doubleArray(
+                        MathUtil.round2(e.getX()), MathUtil.round2(e.getY()), MathUtil.round2(e.getZ())));
+            } else {
+                out.addProperty("outcome", "cleared");
+            }
             done = true;
-            return;
+            job.succeed(out);
         }
-        if (++wait < waitTicks) {
-            return;
-        }
-        Vec3 target = new Vec3(tx, ty, tz);
-        List<ItemEntity> found = level.getEntitiesOfClass(
-                ItemEntity.class, new AABB(target, target).inflate(6.0), e -> {
-                    ItemStack s = e.getItem();
-                    return s != null && !s.isEmpty() && itemId != null
-                            && net.minecraft.core.registries.BuiltInRegistries.ITEM
-                            .getKey(s.getItem()).toString().equals(itemId);
-                });
-        JsonObject out = Json.ok();
-        out.addProperty("item", itemId == null ? "" : itemId);
-        out.addProperty("count", count);
-        if (!found.isEmpty()) {
-            ItemEntity e = found.get(0);
-            out.addProperty("outcome", "dropped");
-            out.add("position", Json.doubleArray(
-                    MathUtil.round2(e.getX()), MathUtil.round2(e.getY()), MathUtil.round2(e.getZ())));
-        } else {
-            out.addProperty("outcome", "cleared");
-        }
-        done = true;
-        job.succeed(out);
     }
 }
