@@ -196,23 +196,29 @@ slot 8: andesite x51（恢复原快捷栏物品）
 
 源槽恢复逻辑生效。
 
-### infoTxt 拾取测试（未通过）
+### infoTxt 拾取测试（已通过）
 
-cheats 世界内召唤并自动拾取：
+在 cheats 世界内召唤并自动拾取：
 
 ```text
 /summon minecraft:item ~ ~ ~ {Item:{id:"minecraft:emerald",Count:1b}}
 ```
 
-背包确实出现：
+背包从 1 个变成 2 个：
 
 ```json
-{"invSlot":3,"id":"minecraft:emerald","count":1}
+{"invSlot":3,"id":"minecraft:emerald","count":2}
 ```
 
-但随后 `get_state.infoTxt` 仍为空。说明当前 `PickupWatch` 还没有可靠捕获这种快速拾取，infoTxt 拾取行仍未验收通过。
+随后 `get_state.infoTxt` 返回：
 
-之后又增加了 `get_state` 时按背包快照对比的 fallback；再次召唤 emerald（背包从 1 变 2）后 `infoTxt` 仍为空，fallback 也没有生效。问题仍需继续定位，不能视为已完成。
+```json
+["3 minecraft:emerald 1"]
+```
+
+证明拾取三元组 `index id delta` 已在真实游戏生效。
+
+早期一次为空，是因为测试前没有先建立背包基线；修正后的快照 fallback 在建立基线后通过。
 
 
 
@@ -253,9 +259,10 @@ return j.result ?? j
 
 ## 6. 遗留
 
-- 当前 DSH 主进程仍可能加载旧插件；需要完全重启 DSH。
+- DSH 已重启；当前会话处于 standard mode，未启动 ZFF 插件，真实模型 CLI 仍需切到 ZFF MC 模式并点 ▶。
 - 测试使用 headful Java + 临时移出 CustomSkinLoader；测试后已恢复。
 - `drop_item` 已在测试世界真实丢弃并验证，源槽恢复也已复测。
 - `component_preview` 已通过 Bridge 直接工具验证 index=10。
 - `scan_eye` 的 24 个 furnace 符号是 24 条射线命中同一个 furnace，不是 24 个方块。
 - cheats 世界已验证地表 `openness=1.0` 和本地 `pitHazards` 非空。
+- `infoTxt` 拾取已真实验证：`["3 minecraft:emerald 1"]`。
