@@ -9,6 +9,7 @@ reg('scan_connected', '连通空间扫描（P1-1）：从玩家所在空腔做 f
     maxVisitedCells: z.number().int().min(1000).max(2000000).optional(),
     timeBudgetMs: z.number().int().min(50).max(5000).optional(),
     includeEntities: z.boolean().optional(),
+    block: z.string().optional(),
     timeoutSeconds: t,
   }, async (a) => store.rpc('scan_connected', a, a.timeoutSeconds || 5))
 }
