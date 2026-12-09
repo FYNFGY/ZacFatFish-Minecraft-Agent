@@ -85,3 +85,4 @@ cli {command:"chat_turn message=hello"}
 - 未知命令先 `cli {command:"tools"}`，不要猜。
 - 不要用 `wait` 等 job；轮询 `query_job_status`。只有 `wait_event` 可短暂等待游戏事件。
 - 插件只操作自己的游戏角色，不操作人类玩家客户端。
+- `cli {command:"look_at x y z"}`：只改朝向，不移动。`walk_to` 支持 `targetdistance`（默认 0.5）。
