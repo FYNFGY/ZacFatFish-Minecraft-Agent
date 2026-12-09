@@ -135,6 +135,27 @@ position=[-79.27,-44,-24.66]
 
 随后背包 used 32→31，cobblestone 从槽位消失；SWAP 会让源槽暂时变成目标快捷栏原物品，这是预期副作用。
 
+### 源槽恢复 / component_preview 复测
+
+修复后再测：
+
+```text
+component_preview index=10
+{"id":"minecraft:gravel","count":16,"name":"Gravier","index":10,"scope":"player"}
+
+drop_item slot=6
+{"outcome":"dropped","sourceSlot":6,"hotbarSlot":8,"position":[-79.2,-44,-24.76]}
+```
+
+丢弃后：
+
+```text
+slot 6: air
+slot 8: andesite x51（恢复原快捷栏物品）
+```
+
+源槽恢复逻辑生效。
+
 ## 5. 测试工具修正
 
 probe 首次 walk 报：
@@ -154,6 +175,7 @@ return j.result ?? j
 
 - 当前 DSH 主进程仍可能加载旧插件；需要完全重启 DSH。
 - 测试使用 headful Java + 临时移出 CustomSkinLoader；测试后已恢复。
-- `drop_item` 已在测试世界真实丢弃并验证。
+- `drop_item` 已在测试世界真实丢弃并验证，源槽恢复也已复测。
+- `component_preview` 已通过 Bridge 直接工具验证 index=10。
 - `scan_eye` 的 24 个 furnace 符号是 24 条射线命中同一个 furnace，不是 24 个方块。
 - `openness` 地表值、scan merge 危险液体非空场景待验证。
