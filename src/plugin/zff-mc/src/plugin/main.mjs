@@ -373,6 +373,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   }
 
   /** One loop runtime per session/workspace. */
+  const loops = new Map()
   const getLoop = async (agent, ws) => {
     const rt = await ensureRuntime(ws)
     const sid = sessionIdOf(agent) || 'default'
