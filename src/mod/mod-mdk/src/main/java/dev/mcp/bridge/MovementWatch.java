@@ -17,11 +17,11 @@ public final class MovementWatch {
     private static final long MAX_STILL_MS = 3_000L;
     private static final double MIN_DISPLACEMENT = 0.35;
     private static final Set<String> MOVEMENT_TOOLS = Set.of(
-            "path_to", "path_open", "path_open_ex",
+            // path_* has its own 120-tick ProgressWatch; collect/tower have per-job watchdogs.
+            // Keeping them here let the global 3 s watchdog fail all movement jobs during path
+            // planning or a legitimate mining pause.
             "walk", "walk_to", "walk_dir",
-            "boat_sail", "mlg_water",
-            "collect_item", "collect_drops",
-            "tower"
+            "boat_sail", "mlg_water"
     );
 
     private static long stillSince;
