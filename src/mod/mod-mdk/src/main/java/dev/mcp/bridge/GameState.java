@@ -34,6 +34,7 @@ public final class GameState {
         }
         JsonObject out = Json.ok();
         out.add("player", player(mc, player, level));
+        PickupWatch.snapshot(player);
         out.add("infoTxt", PickupWatch.drain());
         out.add("world", world(mc, player, level));
         out.add("screen", screen(mc, player));
