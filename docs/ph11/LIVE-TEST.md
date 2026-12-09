@@ -196,7 +196,23 @@ slot 8: andesite x51（恢复原快捷栏物品）
 
 源槽恢复逻辑生效。
 
-### walk_to targetdistance
+### infoTxt 拾取测试（未通过）
+
+cheats 世界内召唤并自动拾取：
+
+```text
+/summon minecraft:item ~ ~ ~ {Item:{id:"minecraft:emerald",Count:1b}}
+```
+
+背包确实出现：
+
+```json
+{"invSlot":3,"id":"minecraft:emerald","count":1}
+```
+
+但随后 `get_state.infoTxt` 仍为空。说明当前 `PickupWatch` 还没有可靠捕获这种快速拾取，infoTxt 拾取行仍未验收通过。
+
+
 
 真实调用：
 
