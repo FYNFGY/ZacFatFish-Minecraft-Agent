@@ -178,7 +178,14 @@ public final class BranchMineJob implements Jobs.TickTask {
                 // a few steps so the job does not wander into a large cavern.
                 boolean floorSolid = DigUtil.solid(level, front.below());
                 if (!floorSolid) {
-                    job.fail(Errors.BLOCKED, "drop ahead at " + shortPos(front) + " (no floor)");
+                    if (placeFloor(player, level, front)) {
+                        job.metric("bridged", shortPos(front.below()));
+                        pending.clear();
+                        state = 2;
+                        walkTicks = 0;
+                        return;
+                    }
+                    job.fail(Errors.BLOCKED, "drop ahead at " + shortPos(front) + " (no floor and no block to bridge)");
                     return;
                 }
                 freeSteps++;
@@ -239,6 +246,34 @@ public final class BranchMineJob implements Jobs.TickTask {
         }
     }
 
+    private boolean placeFloor(LocalPlayer player, ClientLevel level, BlockPos front) {
+        BlockPos target = front.below();
+        BlockPos support = target.below();
+        if (!DigUtil.solid(level, support)) {
+            return false;
+        }
+        int slot = Actions.findItemSlot(player, "minecraft:cobblestone");
+        if (slot < 0) slot = Actions.findItemSlot(player, "minecraft:dirt");
+        if (slot < 0) {
+            for (int i = 0; i < 9; i++) {
+                var stack = player.getInventory().getItem(i);
+                if (!stack.isEmpty() && stack.getItem() instanceof net.minecraft.world.item.BlockItem) {
+                    slot = i;
+                    break;
+                }
+            }
+        }
+        if (slot < 0) {
+            return false;
+        }
+        Actions.selectSlot(player, slot);
+        Actions.faceBlock(player, support);
+        Minecraft.getInstance().gameMode.useItemOn(player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(support), Direction.UP, support, false));
+        player.swing(InteractionHand.MAIN_HAND);
+        return DigUtil.solid(level, target);
+    }
+
     private void walkStep(Jobs.Job job, LocalPlayer player) {
         // Falling gravel can refill the head cell after mineStep finished. If the next cell is no
         // longer clear, go back to mining instead of walking into it for 3 seconds (no_progress).
@@ -258,13 +293,16 @@ public final class BranchMineJob implements Jobs.TickTask {
         }
         walkTicks++;
         double moved = Math.hypot(player.getX() - startX, player.getZ() - startZ);
-        // In cramped spots (village rooms, rubble) the player must hop over a one-block lip.
-        if (walkTicks > 6 && moved < 0.2 && player.onGround() && player.horizontalCollision) {
+        // In cramped spots (village rooms, rubble) the player must hop over a one-block lip. A pure
+        // 1-block step often reports no horizontalCollision, so also hop when displacement stalls.
+        if (walkTicks > 6 && moved < 0.2 && player.onGround()
+                && !level.getBlockState(player.blockPosition().above(2)).isSolid()) {
             player.jumpFromGround();
         }
-        if (moved >= 0.85 || walkTicks > 25) {
+        if (moved >= 0.85 || walkTicks > 40) {
             if (moved < 0.3) {
-                job.fail(Errors.NO_PROGRESS, "walk step made no progress at " + shortPos(player.blockPosition()));
+                job.fail(Errors.NO_PROGRESS, "walk step made no progress at " + shortPos(player.blockPosition())
+                        + " (moved " + MathUtil.round2(moved) + ")");
                 return;
             }
             remaining--;
