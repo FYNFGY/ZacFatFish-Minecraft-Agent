@@ -259,6 +259,7 @@ public final class EntityActions {
             // jumping at the same spot. Fail immediately instead of hopping until the timeout.
             if (horizontal < 0.5 && delta.y < -0.5) {
                 CombatUtil.stopMove();
+                attachTerrain(job);
                 job.fail(Errors.NO_PROGRESS, "drop is below pickup reach at "
                         + nearest.blockPosition().toShortString() + "; move away/dig the floor");
                 return;
@@ -374,6 +375,7 @@ public final class EntityActions {
             noMoveTicks = playerMoved >= 0.20 ? 0 : noMoveTicks + 1;
             if (noMoveTicks > 60) {
                 CombatUtil.stopMove();
+                attachTerrain(job);
                 job.fail(Errors.NO_PROGRESS, "no significant player movement for 3s while collecting " + itemId);
                 return;
             }
@@ -448,6 +450,7 @@ public final class EntityActions {
                     BaritoneControl.Status path = BaritoneControl.status();
                     if (path.error != null) {
                         BaritoneControl.cancel();
+                        attachTerrain(job);
                         job.fail(Errors.NO_PATH, "collect_item pathfinding failed: " + path.error);
                         return;
                     }
@@ -461,6 +464,7 @@ public final class EntityActions {
                     if (pathStaleTicks > 60 || (pathTicks > 30 && !path.pathing && !path.active && !path.hasPath)) {
                         BaritoneControl.cancel();
                         CombatUtil.stopMove();
+                        attachTerrain(job);
                         job.fail(Errors.NO_PATH, "collect_item found no safe route to " + nearest.blockPosition().toShortString()
                                 + " (path blocked after " + pathTicks + " ticks)");
                         return;
@@ -486,6 +490,7 @@ public final class EntityActions {
             lastDist = distance;
             if (stuckTicks > 60) {
                 CombatUtil.stopMove();
+                attachTerrain(job);
                 job.fail(Errors.NO_PROGRESS, "item target did not get closer for 3s; path is blocked");
                 return;
             }
@@ -495,6 +500,7 @@ public final class EntityActions {
             // jumping at the same spot. Fail immediately instead of hopping until the timeout.
             if (horizontal < 0.5 && delta.y < -0.5) {
                 CombatUtil.stopMove();
+                attachTerrain(job);
                 job.fail(Errors.NO_PROGRESS, "drop is below pickup reach at "
                         + nearest.blockPosition().toShortString() + "; move away/dig the floor");
                 return;
@@ -564,6 +570,14 @@ public final class EntityActions {
             r.addProperty("ticks", ticks);
             r.addProperty("reason", reason);
             job.succeed(r);
+        }
+    }
+
+    private static void attachTerrain(Jobs.Job job) {
+        try {
+            job.metric("localTerrain", LocalTerrain.snapshot());
+        } catch (Throwable ignored) {
+            // Never hide the original collect failure behind terrain sampling.
         }
     }
 }
