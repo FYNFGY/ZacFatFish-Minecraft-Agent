@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class WalkToJob implements Jobs.TickTask {
     private final double tx;
     private final double tz;
+    private final double targetY;
     private final double range;
     private final int maxTicks;
     private final boolean allowBreak;
@@ -50,8 +51,13 @@ public final class WalkToJob implements Jobs.TickTask {
     }
 
     public WalkToJob(double tx, double tz, double range, int maxTicks, boolean allowBreak, boolean force) {
+        this(tx, tz, Double.NaN, range, maxTicks, allowBreak, force);
+    }
+
+    public WalkToJob(double tx, double tz, double targetY, double range, int maxTicks, boolean allowBreak, boolean force) {
         this.tx = tx;
         this.tz = tz;
+        this.targetY = targetY;
         this.range = Math.max(0.5, range);
         this.maxTicks = MathUtil.clamp(maxTicks, 10, 1200);
         this.allowBreak = allowBreak;
@@ -203,7 +209,8 @@ public final class WalkToJob implements Jobs.TickTask {
         double dx = tx - player.getX();
         double dz = tz - player.getZ();
         double dist = Math.hypot(dx, dz);
-        if (dist <= range) {
+        boolean yOk = Double.isNaN(targetY) || Math.abs(player.getY() - targetY) < 2.0;
+        if (dist <= range && yOk) {
             JsonObject r = new JsonObject();
             r.addProperty("x", MathUtil.round2(player.getX()));
             r.addProperty("y", MathUtil.round2(player.getY()));

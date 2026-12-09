@@ -107,6 +107,7 @@ public final class GameState {
         p.add("toolStatus", toolStatus(player));
         GameType mode = mc.gameMode == null ? null : mc.gameMode.getPlayerMode();
         p.addProperty("gameMode", mode == null ? "unknown" : mode.getName());
+        p.addProperty("openness", Openness.compute(player, level));
         p.add("inventory", inventory(player));
         return p;
     }
