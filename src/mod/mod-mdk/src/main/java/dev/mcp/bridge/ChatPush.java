@@ -46,6 +46,7 @@ public final class ChatPush {
 
     private static volatile BlockingQueue<JsonObject> queue;
     private static volatile String url;
+    private static volatile boolean disabled;
     private static volatile String token;
     private static volatile Thread worker;
     private static volatile HttpClient http;
@@ -57,6 +58,13 @@ public final class ChatPush {
     /** Idempotent; called once from {@link BridgeRuntime#start()} on the client. */
     public static void start(String pushUrl, String bearerToken) {
         synchronized (START_LOCK) {
+            if (pushUrl == null || pushUrl.isBlank()) {
+                disabled = true;
+                url = null;
+                queue = null;
+                return;
+            }
+            disabled = false;
             if (worker != null && worker.isAlive()) {
                 url = pushUrl;
                 token = bearerToken;
@@ -185,6 +193,8 @@ public final class ChatPush {
     public static JsonObject stats() {
         JsonObject o = new JsonObject();
         o.addProperty("url", url == null ? "" : url);
+        o.addProperty("enabled", !disabled);
+        o.addProperty("status", disabled ? "disabled_no_push_url" : "enabled");
         o.addProperty("queued", queue == null ? 0 : queue.size());
         o.addProperty("sent", SENT.get());
         o.addProperty("failed", FAILED.get());
