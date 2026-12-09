@@ -81,6 +81,7 @@ export function applySettings (cfg, settings) {
     else cfg[k] = numOr(settings[k], cfg[k])
   }
   if ('adminPlayers' in settings) cfg.adminPlayers = arrStr(settings.adminPlayers, cfg.adminPlayers)
+  if ('forceHarnessTools' in settings) cfg.forceHarnessTools = settings.forceHarnessTools === true
   if ('modePresets' in settings) {
     const list = arrStr(settings.modePresets, cfg.modePresets)
     if (list.length) cfg.modePresets = list          // 空数组会让"什么都不是 ZFF 模式"，拒绝
@@ -114,6 +115,7 @@ export function settingsView (cfg, homeDir, extra = {}) {
     },
     adminPlayers: Array.isArray(cfg.adminPlayers) ? cfg.adminPlayers.slice() : [],
     modePresets: Array.isArray(cfg.modePresets) ? cfg.modePresets.slice() : ['zff-mc'],
+    forceHarnessTools: cfg.forceHarnessTools === true,
   }
 }
 
@@ -136,6 +138,7 @@ export function sanitizeSettingsPatch (body) {
     }
   }
   if ('adminPlayers' in body) out.adminPlayers = arrStr(body.adminPlayers, [])
+  if ('forceHarnessTools' in body) out.forceHarnessTools = body.forceHarnessTools === true
   if ('modePresets' in body) {
     const list = arrStr(body.modePresets, [])
     if (list.length) out.modePresets = list
@@ -150,6 +153,7 @@ export function mergeSettings (prev, patch) {
   if (isObj(patch.connection)) next.connection = { ...(isObj(base.connection) ? base.connection : {}), ...patch.connection }
   for (const k of RESUME_KEYS) if (k in patch) next[k] = patch[k]
   if ('adminPlayers' in patch) next.adminPlayers = patch.adminPlayers
+  if ('forceHarnessTools' in patch) next.forceHarnessTools = patch.forceHarnessTools
   if ('modePresets' in patch) next.modePresets = patch.modePresets
   return next
 }
