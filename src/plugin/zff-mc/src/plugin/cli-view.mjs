@@ -271,8 +271,38 @@ const movementView = (raw) => {
   return Object.keys(out).length ? out : null
 }
 
+const asciiLayerView = (raw) => {
+  const v = candidate(raw)
+  if (!v || !Array.isArray(v.ids)) return null
+  const symbolById = new Map()
+  const idBySymbol = new Map()
+  const symbolFor = (id) => {
+    if (!id || id === 'minecraft:air' || id.endsWith(':air')) return '.'
+    if (symbolById.has(id)) return symbolById.get(id)
+    const path = String(id).includes(':') ? String(id).split(':').pop() : String(id)
+    const base = (path.match(/[a-z]/i)?.[0] || 'X').toUpperCase()
+    let symbol = base
+    let n = 2
+    while (idBySymbol.has(symbol) && idBySymbol.get(symbol) !== id) symbol = base + n++
+    symbolById.set(id, symbol)
+    idBySymbol.set(symbol, id)
+    return symbol
+  }
+  const map = v.ids.map((row) => (Array.isArray(row) ? row : []).map(symbolFor).join(''))
+  const legend = [...idBySymbol.entries()]
+    .map(([symbol, id]) => `${symbol}=${String(id).replace(/^minecraft:/, '')}`)
+    .join(' ')
+  return {
+    y: number(v.y) ?? null,
+    origin: Array.isArray(v.origin) ? v.origin.slice(0, 2) : null,
+    legend,
+    map,
+  }
+}
+
 const compactResult = (raw, tool = null) => {
   if (!tool || tool === 'get_state') return null
+  if (tool === 'query_layer' || tool === 'query_layer_foot') return asciiLayerView(raw)
   if (['container_move', 'container_open', 'container_read', 'inventory_slots'].includes(tool)) {
     return containerView(raw, tool)
   }
