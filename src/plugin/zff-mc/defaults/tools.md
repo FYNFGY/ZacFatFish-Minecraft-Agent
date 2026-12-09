@@ -87,3 +87,5 @@ cli {command:"chat_turn message=hello"}
 - 插件只操作自己的游戏角色，不操作人类玩家客户端。
 - `cli {command:"look_at x y z"}`：只改朝向，不移动。`walk_to` 支持 `targetdistance`（默认 0.5）。
 - `cli {command:"drop_item ~ ~ ~ slot=5"}`：按 Minecraft `~` 坐标丢出物品，返回 dropped 或 cleared。
+- `cli {command:"scan_eye x y z"}`：8×8 射线 ASCII，格子形如 `D[12]`；`D` 见 legend。
+- `cli {command:"query_layer y=64"}`：返回 15×15 ASCII `map` 和 `legend`，不再返回 ids 数组。
