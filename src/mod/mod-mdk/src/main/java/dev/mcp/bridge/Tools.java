@@ -380,8 +380,11 @@ private static Object dumpJunk(JsonObject args) {
 
     private static JsonObject oreLog(JsonObject args) {
         JsonObject o = Json.ok();
-        o.add("ores", OreProbe.recent(MathUtil.clamp(Json.i(args, "limit", 20), 1, 100)));
+        int limit = MathUtil.clamp(Json.i(args, "limit", 20), 1, 100);
+        o.add("ores", OreProbe.recent(limit));
         o.addProperty("total", OreProbe.total());
+        // Ph11: the log is consumed once; the next call must not replay old ore.
+        OreProbe.clear();
         return o;
     }
 
@@ -426,15 +429,19 @@ private static Object walkTo(JsonObject args) {
         if (Double.isNaN(x) || Double.isNaN(z)) {
             throw new Errors.BridgeException(Errors.INTERNAL, "x and z are required");
         }
-        double range = Json.d(args, "range", 1.0);
+        double targetdistance = Json.d(args, "targetdistance", Json.d(args, "range", 0.5));
+        if (targetdistance <= 0) {
+            targetdistance = 0.5;
+        }
+        double targetY = Json.d(args, "y", Double.NaN);
         int maxTicks = MathUtil.clamp(Json.i(args, "maxTicks", 300), 10, 1200);
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 60), 1, 600);
         boolean allowBreak = Json.b(args, "allowBreak", true);
         boolean force = Json.b(args, "force", false);
         LocalPlayer player = Minecraft.getInstance().player;
-        int y = player == null ? 64 : player.blockPosition().getY();
+        int y = Double.isNaN(targetY) ? (player == null ? 64 : player.blockPosition().getY()) : (int) Math.floor(targetY);
         MovementSafety.requireSafe(player, x, y, z, force);
-        return BridgeRuntime.jobs.create("walk_to", timeout, new WalkToJob(x, z, range, maxTicks, allowBreak, force));
+        return BridgeRuntime.jobs.create("walk_to", timeout, new WalkToJob(x, z, targetY, targetdistance, maxTicks, allowBreak, force));
     }
 
     private static Object walk(JsonObject args) {
