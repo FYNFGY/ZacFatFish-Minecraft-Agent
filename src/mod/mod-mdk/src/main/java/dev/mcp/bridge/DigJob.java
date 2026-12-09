@@ -44,6 +44,7 @@ public final class DigJob implements Jobs.TickTask {
     private int placeTicks;
     private int placeAttempts;
     private int placeWalkTicks;
+    private int turnAttempts;
     private String stepItem;
     private boolean afterMinePlan;
     private final java.util.Map<String, Integer> minedById = new java.util.TreeMap<>();
@@ -354,6 +355,7 @@ public final class DigJob implements Jobs.TickTask {
         if (feet.getY() > startY && player.onGround()) {
             steps++;
             stall = 0;
+            turnAttempts = 0;
             walkTicks = 0;
             jumpSent = false;
             state = 0;
@@ -372,8 +374,8 @@ public final class DigJob implements Jobs.TickTask {
                 stall++;
                 walkTicks = 0;
                 if (stall >= 3) {
-                    job.fail(Errors.NO_PROGRESS, "could not reach the step face at "
-                            + shortPos(step) + " (distance " + MathUtil.round2(dist) + ")");
+                    if (tryTurn(job, "could not reach the step face at "
+                            + shortPos(step) + " (distance " + MathUtil.round2(dist) + ")")) return;
                 }
             }
             return;
@@ -389,9 +391,29 @@ public final class DigJob implements Jobs.TickTask {
             jumpSent = false;
             walkTicks = 0;
             if (stall >= 3) {
-                job.fail(Errors.NO_PROGRESS, "could not climb onto the step at " + shortPos(step));
+                if (tryTurn(job, "could not climb onto the step at " + shortPos(step))) return;
             }
         }
+    }
+
+    /**
+     * Cave staircases sometimes have a genuinely unclimbable lip in one direction. Rotate the
+     * staircase up to two times instead of failing immediately; the next plan re-probes the
+     * ceiling/floor and can find a climbable step.
+     */
+    private boolean tryTurn(Jobs.Job job, String why) {
+        if (turnAttempts >= 2) {
+            job.fail(Errors.NO_PROGRESS, why);
+            return false;
+        }
+        turnAttempts++;
+        yaw = (yaw + 90.0f) % 360.0f;
+        stall = 0;
+        walkTicks = 0;
+        jumpSent = false;
+        state = 0;
+        job.metric("turnedTo", Math.round(yaw));
+        return true;
     }
 
     /** Places one block as the next stair step, then hops onto it. */
