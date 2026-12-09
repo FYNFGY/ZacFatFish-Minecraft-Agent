@@ -63,6 +63,9 @@ public final class LocalTerrain {
         if (state.isAir()) {
             return ' ';
         }
+        if (state.getBlock() instanceof net.minecraft.world.level.block.BubbleColumnBlock) {
+            return state.getValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN) ? 'x' : '.';
+        }
         FluidState fluid = state.getFluidState();
         if (!fluid.isEmpty()) {
             if (fluid.isSource()) {
