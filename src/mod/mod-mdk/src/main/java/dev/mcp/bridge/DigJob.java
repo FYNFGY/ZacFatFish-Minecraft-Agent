@@ -401,6 +401,17 @@ public final class DigJob implements Jobs.TickTask {
             job.fail(Errors.INTERNAL, "no step position");
             return;
         }
+        // The player can fall/step down while clearing headroom. An old step position then points
+        // below the current feet and walkUp can never climb it; replan from the current feet.
+        if (step.getY() != player.blockPosition().getY()) {
+            state = 0;
+            placeSent = false;
+            placeAttempts = 0;
+            placeTicks = 0;
+            placeWalkTicks = 0;
+            stepPos = null;
+            return;
+        }
         if (DigUtil.solid(level, step)) {
             state = 2;
             walkTicks = 0;
