@@ -10,7 +10,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModList;
 
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /** Tool dispatch. Synchronous tools still wait on a future completed by the client thread. */
 public final class Tools {
@@ -24,9 +26,9 @@ public final class Tools {
             case "scan_area" -> sync("scan_area", requestedTimeout, 3, () -> Perception.scanArea(args));
             case "scan_connected" -> sync("scan_connected", requestedTimeout, 5, () -> {
                 args.addProperty("mode", "connected");
-                return ScanSurface.scan(args);
+                return scanCoarse(args);
             });
-            case "scan_surface" -> sync("scan_surface", requestedTimeout, 4, () -> ScanSurface.scan(args));
+            case "scan_surface" -> sync("scan_surface", requestedTimeout, 4, () -> scanCoarse(args));
             case "block_query", "block_at" -> sync("block_query", requestedTimeout, 3, () -> Perception.blockQuery(args));
             case "entity_query" -> sync("entity_query", requestedTimeout, 3, () -> Perception.entityQuery(args));
             case "collision_query" -> sync("collision_query", requestedTimeout, 3, () -> Perception.collisionQuery(args));
@@ -393,6 +395,50 @@ private static Object dumpJunk(JsonObject args) {
             throw new Errors.BridgeException(Errors.INTERNAL, "give item (id) or slot (0..35)");
         }
         return BridgeRuntime.jobs.create("delete_item", timeout, new DeleteItemJob(item, slot, run));
+    }
+
+    /** Ph11 coarse scan: types only, or positions of one block id, plus lava/water hazards. */
+    private static JsonObject scanCoarse(JsonObject args) {
+        JsonObject raw = ScanSurface.scan(args);
+        String wanted = Json.str(args, "block", Json.str(args, "blockId", null));
+        JsonArray surface = raw.getAsJsonArray("surface");
+        Set<String> types = new LinkedHashSet<>();
+        JsonArray positions = new JsonArray();
+        JsonArray lava = new JsonArray();
+        JsonArray water = new JsonArray();
+        if (surface != null) {
+            for (int i = 0; i < surface.size(); i++) {
+                JsonArray e = surface.get(i).getAsJsonArray();
+                if (e == null || e.size() < 4) {
+                    continue;
+                }
+                String id = e.get(3).getAsString();
+                int x = e.get(0).getAsInt();
+                int y = e.get(1).getAsInt();
+                int z = e.get(2).getAsInt();
+                types.add(id);
+                if (wanted != null && !wanted.isBlank() && wanted.equals(id)) {
+                    positions.add(Json.intArray(x, y, z));
+                }
+                if (id.contains("lava")) {
+                    lava.add(Json.intArray(x, y, z));
+                } else if (id.contains("water")) {
+                    water.add(Json.intArray(x, y, z));
+                }
+            }
+        }
+        JsonObject out = Json.ok();
+        if (wanted != null && !wanted.isBlank()) {
+            out.addProperty("block", wanted);
+            out.add("positions", positions);
+        } else {
+            out.add("types", Json.GSON.toJsonTree(types));
+        }
+        JsonObject hazards = new JsonObject();
+        hazards.add("lava", lava);
+        hazards.add("water", water);
+        out.add("pitHazards", hazards);
+        return out;
     }
 
     private static JsonObject oreLog(JsonObject args) {
