@@ -42,6 +42,8 @@ public final class DigJob implements Jobs.TickTask {
     private BlockPos stepPos;
     private boolean placeSent;
     private int placeTicks;
+    private int placeAttempts;
+    private String stepItem;
     private boolean afterMinePlan;
     private final java.util.Map<String, Integer> minedById = new java.util.TreeMap<>();
     private final ProgressWatch watch = new ProgressWatch("dig_shaft", 70, 1.0);
@@ -404,26 +406,63 @@ public final class DigJob implements Jobs.TickTask {
             return;
         }
         if (!placeSent) {
-            int slot = Actions.findItemSlot(player, "minecraft:dirt");
-            if (slot < 0) {
-                slot = Actions.findItemSlot(player, "minecraft:cobblestone");
+            if (placeAttempts >= 3) {
+                job.fail(Errors.NO_PROGRESS, "could not place a step block at " + shortPos(step)
+                        + " after " + placeAttempts + " attempts with " + (stepItem == null ? "no item" : stepItem));
+                return;
             }
+            if (stepItem == null) {
+                int slot = Actions.findItemSlot(player, "minecraft:dirt");
+                if (slot < 0) slot = Actions.findItemSlot(player, "minecraft:cobblestone");
+                if (slot < 0) {
+                    for (int i = 0; i < 9; i++) {
+                        var stack = player.getInventory().getItem(i);
+                        if (!stack.isEmpty() && stack.getItem() instanceof net.minecraft.world.item.BlockItem) {
+                            slot = i;
+                            stepItem = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                                    .getKey(stack.getItem()).toString();
+                            break;
+                        }
+                    }
+                } else {
+                    stepItem = slot == Actions.findItemSlot(player, "minecraft:dirt")
+                            ? "minecraft:dirt" : "minecraft:cobblestone";
+                }
+                if (slot < 0 || stepItem == null) {
+                    job.fail(Errors.UNSUPPORTED, "no building block in the hotbar for a stair step");
+                    return;
+                }
+                job.metric("stepItem", stepItem);
+            }
+            int slot = Actions.findItemSlot(player, stepItem);
             if (slot < 0) {
-                job.fail(Errors.UNSUPPORTED, "no building block in the hotbar for a stair step");
+                job.fail(Errors.UNSUPPORTED, "stair step item disappeared from the hotbar: " + stepItem);
                 return;
             }
             Actions.selectSlot(player, slot);
             BlockPos support = step.below();
+            Actions.faceBlock(player, support);
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), Direction.UP, support, false);
             Minecraft.getInstance().gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
             player.swing(InteractionHand.MAIN_HAND);
+            placeAttempts++;
             placeSent = true;
             placeTicks = 0;
             return;
         }
         placeTicks++;
-        if (placeTicks > 12) {
-            job.fail(Errors.NO_PROGRESS, "could not place a step block at " + shortPos(step));
+        if (placeTicks > 8) {
+            if (DigUtil.solid(level, step)) {
+                state = 2;
+                walkTicks = 0;
+                return;
+            }
+            placeSent = false;
+            placeTicks = 0;
+            if (placeAttempts >= 3) {
+                job.fail(Errors.NO_PROGRESS, "could not place a step block at " + shortPos(step)
+                        + " after " + placeAttempts + " attempts with " + stepItem);
+            }
         }
     }
 
