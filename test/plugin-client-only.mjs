@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** CLI-only plugin: one `cli` game entry; zff_client/native game tools are hidden. */
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -34,7 +35,8 @@ process.env.ZFF_CLIENT_HOME = home
 
 const registered = []
 const tools = { register (t) { registered.push(t); return () => {} }, guard () { return () => {} }, restrict () { return () => {} } }
-const webServer = { register () { return () => {} } }
+let apiRoute = null
+const webServer = { register (route) { apiRoute = route; return () => {} } }
 const ctx = {
   get (k) {
     if (k === 'dshHomePath') return home
@@ -56,6 +58,22 @@ const plugin = createZffPlugin({
 })
 plugin.start()
 try {
+  const callApi = (method, pathName, body) => new Promise((resolve) => {
+    const req = new EventEmitter()
+    req.method = method
+    req.url = pathName
+    req.headers = { host: '127.0.0.1:1' }
+    let status = 0
+    let payload = ''
+    const res = {
+      writeHead (code) { status = code; return res },
+      end (text) { payload = String(text ?? ''); resolve({ status, json: JSON.parse(payload || '{}') }); return res },
+    }
+    assert.ok(apiRoute?.handler, 'HTTP API route must be registered')
+    apiRoute.handler(req, res)
+    if (body !== undefined) req.emit('data', Buffer.from(JSON.stringify(body)))
+    req.emit('end')
+  })
   const names = registered.map((t) => t.name)
   assert.ok(names.includes('cli'), 'CLI entry must be registered')
   assert.ok(!names.includes('zff_client'), 'zff_client must be hidden in CLI-only mode')
@@ -88,7 +106,18 @@ try {
   assert.equal(polled.ok, 1, JSON.stringify(polled))
   assert.equal(polled.jobState, 'done', JSON.stringify(polled))
   assert.equal(Object.fromEntries(polled.state).health, 20, JSON.stringify(polled))
-  console.log('plugin CLI-only OK: cli entry, no zff_client/native game tools, command routes to client')
+  const h0 = await callApi('GET', '/api/zff-mc/harness')
+  assert.equal(h0.json.ok, true, JSON.stringify(h0.json))
+  assert.equal(h0.json.enabled, false, JSON.stringify(h0.json))
+  const h1 = await callApi('POST', '/api/zff-mc/harness', { enabled: true })
+  assert.equal(h1.json.ok, true, JSON.stringify(h1.json))
+  assert.equal(h1.json.enabled, true, JSON.stringify(h1.json))
+  assert.equal(h1.json.registered, true, JSON.stringify(h1.json))
+  assert.ok(registered.some((t) => t.name === 'zff__get_state'), 'native get_state must be registered')
+  const h2 = await callApi('POST', '/api/zff-mc/harness', { enabled: false })
+  assert.equal(h2.json.ok, true, JSON.stringify(h2.json))
+  assert.equal(h2.json.enabled, false, JSON.stringify(h2.json))
+  console.log('plugin CLI-only OK: cli entry, no zff_client/native game tools, command routes to client; harness toggle OK')
 } finally {
   plugin.stop()
   await new Promise((r) => fake.close(r))

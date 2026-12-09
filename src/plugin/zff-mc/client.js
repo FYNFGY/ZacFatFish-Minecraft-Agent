@@ -657,6 +657,8 @@
       const [run, setRun] = React.useState(null)      // { state, game }
       const [busy, setBusy] = React.useState(false)
       const [note, setNote] = React.useState(null)
+      const [harness, setHarness] = React.useState(null) // { enabled, registered, count }
+      const [harnessBusy, setHarnessBusy] = React.useState(false)
       // P7-6：按钮必须按**自己所属会话**读状态。宿主在标题条/输入区都会给 sessionId；
       // 第一次 POST 后服务端也会把它回传，后续 GET 一直带着，不再靠"最近活跃的 agent"猜。
       const sidRef = React.useRef(props?.sessionId ?? props?.session?.id ?? null)
@@ -684,6 +686,30 @@
         const t = setInterval(refresh, 5000)
         return () => clearInterval(t)
       }, [refresh])
+
+      const loadHarness = React.useCallback(async () => {
+        try {
+          const j = await jsonFetch(`${API}/harness`)
+          if (j?.ok) setHarness(j)
+        } catch { /* 旧宿主没有这个路由：按钮保持未知 */ }
+      }, [])
+      React.useEffect(() => { loadHarness() }, [loadHarness])
+
+      const toggleHarness = async () => {
+        const next = harness?.enabled !== true
+        setHarnessBusy(true); setNote(null)
+        try {
+          const j = await jsonFetch(`${API}/harness`, { method: 'POST', body: JSON.stringify({ enabled: next, sessionId: sidRef.current ?? null }) })
+          if (j?.ok) {
+            setHarness(j)
+            setNote({ kind: 'muted', text: next ? '已切换 Harness 原生工具：cli 已隐藏' : '已恢复 cli' })
+          } else {
+            setNote({ kind: 'err', text: String(j?.error ?? '切换 Harness 工具失败') })
+          }
+        } catch (e) {
+          setNote({ kind: 'err', text: `切换 Harness 工具失败：${e?.message ?? e}` })
+        } finally { setHarnessBusy(false) }
+      }
 
       const toggle = async () => {
         const next = run?.state === 'running' ? 'idle' : 'running'
@@ -728,6 +754,8 @@
 
       const running = run?.state === 'running'
       const waiting = running && run?.game && !run.game.instance
+      const harnessOn = harness?.enabled === true
+      const harnessLabel = harness === null ? 'Harness：…' : (harnessOn ? 'Harness：开' : 'Harness：关')
       const label = run === null ? '…' : (running ? '⏸ 进行中' : '▶ 开始游戏')
       return h(React.Fragment, null,
         h('button', {
@@ -746,6 +774,16 @@
           title: '编辑 ZFF MC 的设置（提示词 / 游戏 / 续跑 / 管理员 / 聊天规则）',
           onClick: () => setOpen(true),
         }, '设置'),
+        h('button', {
+          type: 'button',
+          style: harnessOn ? styles.btnPrimary : styles.btn,
+          'data-zff-harness': harnessOn ? 'on' : 'off',
+          disabled: harnessBusy,
+          title: harnessOn
+            ? '当前强制使用 Harness 原生 zff__* 工具；点击恢复 cli'
+            : '点击强制 AI 使用 Harness 原生 zff__* 工具，并隐藏 cli',
+          onClick: toggleHarness,
+        }, harnessBusy ? '切换中…' : harnessLabel),
         h('button', {
           type: 'button', style: styles.btn, 'data-zff-team-btn': '',
           title: '看 SR / AR / CR / ESRA / ESRC 各自现在在干什么',

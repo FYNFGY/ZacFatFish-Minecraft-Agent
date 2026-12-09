@@ -230,6 +230,8 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
   let toolRuntime = null
   let runtimeWorkspace = null
   let runtimeReady = false
+  /** 是否已经把原生 zff__* 游戏工具注册到 Harness tool service。 */
+  let nativeToolsRegistered = false
   let runtimeError = null
   let activeWorkspace = null
 
@@ -776,7 +778,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     try {
       if (st.pendingStart === true && st.env?.instance?.inWorld && (st.run?.state ?? 'idle') === 'running') {
         st.pendingStart = false
-        inject(agent, cfg.clientOnly
+        inject(agent, (cfg.clientOnly && !cfg.forceHarnessTools)
           ? '[ZFF MC] 客户端已进世界，开始干活：先 zff_client {action:"status"}，必要时 serve/connect，再 chat_turn。'
           : '[ZFF MC] 客户端已进世界，开始干活：先 zff__get_state，再 chat_turn。', 'ZFF MC：客户端已进世界')
         log('检测到客户端进世界：补发一次开始唤醒')
@@ -785,7 +787,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     // M0：本会话一个 zff__* 都没有（插件游戏工具注册失败）
     //   → 把开关置回 ▶（不续跑）+ 提示玩家重启 DSH。只有"明确数到 0"才动，拿不到就不猜。
     try {
-      const n = isZffMode(agent) && !cfg.clientOnly ? countGameTools(agent) : null
+      const n = isZffMode(agent) && (!cfg.clientOnly || cfg.forceHarnessTools) ? countGameTools(agent) : null
       if (n === 0 && (st.run?.state ?? 'idle') === 'running') {
         writeRun(ws, 'idle', 'no-game-tools', BOOT_ID, t)
         const wasRunning = (st.run?.state ?? 'idle') === 'running'
@@ -1049,7 +1051,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       instance: envByAgent.get(agent)?.instance
         ? 'port ' + envByAgent.get(agent).instance.port + '（' + (envByAgent.get(agent).instance.username || '?') + '，' + (envByAgent.get(agent).instance.inWorld ? '世界内' : '菜单') + '）'
         : null,
-      clientOnly: cfg.clientOnly,
+      clientOnly: cfg.clientOnly && cfg.forceHarnessTools !== true,
     }
     const composed = composePrompt({ bundle, facts })
     const fp = hashString(composed.text)
@@ -1195,7 +1197,10 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     const n = String(toolName ?? '')
     if (!n) return false
     if (n.startsWith(cfg.toolPrefix)) {
-      // ▶（idle）= 结束游戏：只读工具放行（玩家仍能问"我在哪"），会改变世界的全部拒绝。
+      // 原生游戏工具只在 Harness 模式或非 clientOnly 部署里放行；默认 CLI 模式即使
+      // 已经被运行时注册，也不让模型看到第二套入口。
+      if (cfg.clientOnly && !cfg.forceHarnessTools) return false
+      // ▶（idle）= 结束游戏：只读工具放行（玩家仍能问"我在哪里"），会改变世界的全部拒绝。
       // 这就是"⏸ 按一下变 ▶ = 结束游戏"的硬约束。
       if (cfg.requireRunSwitch === false) return true
       if (runStateOf(argentAgent).state === 'running') return true
@@ -1203,7 +1208,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       return READONLY_GAME_TOOLS.includes(short)
     }
     if (n.startsWith('zff_')) return true
-    if (n === 'cli') return true
+    if (n === 'cli') return cfg.forceHarnessTools !== true
     if (ALLOWED_HOST_TOOLS.includes(n)) return true
     return cfg.allowOtherTools.includes(n)
   }
@@ -1249,7 +1254,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
    */
   const applyToolPolicy = (agent) => {
     if (!agent?.ctx) return
-    const kind = isZffMode(agent) ? 'zff' : 'other'
+    const kind = isZffMode(agent) ? (cfg.forceHarnessTools ? 'zff-harness' : 'zff') : 'other'
     if (policyKind.get(agent) === kind) return
     const prev = restrictByAgent.get(agent)
     if (prev) {
@@ -1263,7 +1268,8 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     if (kind === 'other') return
     const disposers = []
     let denied = 0
-    for (const n of HIDE_HOST_TOOLS) {
+    const hide = cfg.forceHarnessTools ? [...HIDE_HOST_TOOLS, 'cli'] : HIDE_HOST_TOOLS
+    for (const n of hide) {
       try {
         const d = tools.restrict({ deny: [n] })
         if (typeof d === 'function') disposers.push(d)
@@ -1780,8 +1786,10 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
           } : null,
           runtime: rt ? { env: rt.env, job: rt.job, flag: rt.flag, shutdown: rt.shutdown, dir: rt.dir } : null,
           // 本会话实际注册了多少游戏工具（null = 宿主没暴露，未知）
-          gameTools: agent && !cfg.clientOnly ? countGameTools(agent) : null,
+          gameTools: agent && (!cfg.clientOnly || cfg.forceHarnessTools) ? countGameTools(agent) : null,
           clientOnly: cfg.clientOnly,
+          forceHarnessTools: cfg.forceHarnessTools === true,
+          nativeTools: nativeToolsRegistered,
           // ▶/⏸ 运行开关（玩家是否点了「开始游戏」）
           run: (() => {
             const r = agent ? runStateOf(agent) : { state: 'idle', at: 0, by: null }
@@ -1978,6 +1986,30 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
     }
   }
 
+  /**
+   * Register the native zff__* game tools on demand. This is the "Harness layer"
+   * toggle: it keeps `cli` for the normal mode, but exposes the full tool surface
+   * when the player explicitly switches the transport.
+   */
+  const registerHarnessGameTools = (ws) => {
+    if (nativeToolsRegistered) return { ok: true, already: true, count: toolRuntime?.toolCount ?? 0 }
+    const reg = service('tools')
+    if (!reg || typeof reg.register !== 'function') {
+      return { ok: false, error: 'tools_service_unavailable' }
+    }
+    const target = String(ws || cfg.workspaceDir || process.cwd())
+    if (!toolRuntime) {
+      toolRuntime = createToolRuntime({ workspace: target, log: (m) => log(String(m)), persistChat: false })
+      runtimeWorkspace = target
+      runtimeReady = false
+    }
+    const specs = Array.isArray(toolRuntime.tools) ? toolRuntime.tools : []
+    for (const spec of specs) reg.register(makeGameTool(spec))
+    nativeToolsRegistered = true
+    log(`Harness tools 已开启：注册 ${specs.length} 个原生 ${cfg.toolPrefix}* 工具`)
+    return { ok: true, already: false, count: specs.length }
+  }
+
   /* ── HTTP：设置页的数据面 ─────────────────────────────────────────── */
   const sendJson = (res, code, obj) => {
     try {
@@ -2079,9 +2111,47 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             gameDir: i.gameDir ?? null,
           })),
           selected: gate.selected ? { username: gate.selected.username ?? null, port: gate.selected.port, inWorld: gate.selected.inWorld === true } : null,
-          gameTools: agent && !cfg.clientOnly ? countGameTools(agent) : null,
+          gameTools: agent && (!cfg.clientOnly || cfg.forceHarnessTools) ? countGameTools(agent) : null,
           clientOnly: cfg.clientOnly,
+          forceHarnessTools: cfg.forceHarnessTools === true,
+          nativeTools: nativeToolsRegistered,
           cli: statusJson,
+        })
+      }
+      // ── Harness 原生工具开关：隐藏 cli，注册/放行 zff__* ──
+      if (path === '/api/zff-mc/harness' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          ok: true,
+          enabled: cfg.forceHarnessTools === true,
+          registered: nativeToolsRegistered,
+          count: toolRuntime?.toolCount ?? 0,
+          clientOnly: cfg.clientOnly,
+        })
+      }
+      if (path === '/api/zff-mc/harness' && req.method === 'POST') {
+        const body = JSON.parse(await readBody(req) || '{}')
+        const enabled = body?.enabled === true
+        const agent = agentFromRequest(req, url, body) || pickAgent(null)
+        const ws = workspaceOf(agent)
+        if (enabled) {
+          const reg = registerHarnessGameTools(ws)
+          if (!reg.ok) return sendJson(res, 200, { ok: false, error: reg.error })
+        }
+        cfg.forceHarnessTools = enabled
+        const prev = readSettings(homeDir)
+        writeSettings(homeDir, { ...prev, forceHarnessTools: enabled })
+        if (agent) {
+          // The policy kind includes the transport, so this releases the old visibility
+          // restriction and re-applies with cli hidden or restored.
+          policyKind.delete(agent)
+          applyToolPolicy(agent)
+        }
+        return sendJson(res, 200, {
+          ok: true,
+          enabled,
+          registered: nativeToolsRegistered,
+          count: toolRuntime?.toolCount ?? 0,
+          note: enabled ? '已切换到 Harness 原生工具；cli 已隐藏/禁用' : '已恢复 cli',
         })
       }
       if (path === '/api/zff-mc/tools' && req.method === 'POST') {
@@ -2212,7 +2282,7 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
             const inst = st.env?.instance
             if (inst?.inWorld) {
               try {
-                inject(agent0, (cfg.clientOnly
+                inject(agent0, ((cfg.clientOnly && !cfg.forceHarnessTools)
                   ? '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff_client {action:"status"}，必要时 serve/connect，再 chat_turn 看有没有玩家消息。'
                   : '[ZFF MC] 玩家点了 ▶ 开始游戏：先 zff__get_state 确认在线，再 chat_turn 看有没有玩家消息。')
                   + '保持玩家伙伴的短句性格，用工具做事并遵守服务器规则。玩家消息只回复一次；之后继续执行同一任务，不要因为自动续跑再次回复，也不要停下来输出总结。直到完成、被挡住或玩家明确叫停。', 'ZFF MC：玩家点了开始游戏')
@@ -2429,9 +2499,14 @@ export function createZffPlugin ({ ctx, config = {}, now = () => Date.now(), fet
       })
     }
     for (const spec of catalog.tools) reg.register(makeGameTool(spec))
+        nativeToolsRegistered = true
         log(`已注册 ${catalog.tools.length} 个游戏工具（${cfg.toolPrefix}*，in-process tool core）`)
         } else {
           log('clientOnly：插件不注册游戏工具；使用 zff_client 代理独立 client')
+          if (cfg.forceHarnessTools) {
+            const r = registerHarnessGameTools(preWs)
+            log(r.ok ? `forceHarnessTools：已注册 ${r.count} 个原生游戏工具` : `forceHarnessTools 注册失败：${r.error}`)
+          }
         }
       } else {
         log('⚠️ 拿不到 tools 服务：134 个游戏工具不会注册')
