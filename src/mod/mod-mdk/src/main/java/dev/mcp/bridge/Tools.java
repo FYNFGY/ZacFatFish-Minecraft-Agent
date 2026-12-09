@@ -79,6 +79,7 @@ case "walk_to" -> walkTo(args);
             case "scan_eye" -> sync("scan_eye", requestedTimeout, 3, () -> ScanEye.scan(args));
             case "dump_junk" -> dumpJunk(args);
             case "delete_item" -> deleteItem(args);
+            case "drop_item" -> dropItem(args);
             case "drop_junk" -> sync("drop_junk", requestedTimeout, 5, () -> InventoryActions.dropJunk(args));
             case "ore_log" -> oreLog(args);
             case "ghosts" -> ghostLog(args);
@@ -366,6 +367,20 @@ private static Object dumpJunk(JsonObject args) {
         int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 120), 1, 600);
         boolean all = Json.b(args, "all", false);
         return BridgeRuntime.jobs.create("dump_junk", timeout, new DumpJob(target, run, all));
+    }
+
+    /** Ph11: drop toward an absolute target, verify the item entity or report cleared. */
+    private static Object dropItem(JsonObject args) {
+        double x = Json.d(args, "x", Double.NaN);
+        double y = Json.d(args, "y", Double.NaN);
+        double z = Json.d(args, "z", Double.NaN);
+        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(z)) {
+            throw new Errors.BridgeException(Errors.INTERNAL, "x, y and z are required");
+        }
+        int slot = MathUtil.clamp(Json.i(args, "slot", -1), -1, 35);
+        int waitTicks = MathUtil.clamp(Json.i(args, "waitTicks", 20), 1, 100);
+        int timeout = MathUtil.clamp(Json.i(args, "timeoutSeconds", 10), 1, 60);
+        return BridgeRuntime.jobs.create("drop_item", timeout, new DropItemJob(x, y, z, slot, waitTicks));
     }
 
     /** Ph4 P1-6: server-synced deletion (menu SWAP + DROP_ALL_ITEMS + verification). */
