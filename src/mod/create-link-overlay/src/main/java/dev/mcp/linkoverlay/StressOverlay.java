@@ -68,6 +68,14 @@ public final class StressOverlay {
                     enqueueNeighbors(member);
                 }
             }
+            // Sources can be present even when the member map has not been rebuilt yet.
+            for (Map.Entry<KineticBlockEntity, Float> entry : network.sources.entrySet()) {
+                KineticBlockEntity member = entry.getKey();
+                if (member != null) {
+                    addNode(member, network.members.get(member));
+                    enqueueNeighbors(member);
+                }
+            }
         }
         scanning = !frontier.isEmpty();
         refresh();
