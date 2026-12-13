@@ -76,8 +76,10 @@ public final class LinkOverlayRenderer {
     }
 
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        // AFTER_ENTITIES has a stable, non-null PoseStack in NeoForge 21.1.
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+        // AFTER_BLOCK_ENTITIES is after mechanical arms/belts have been submitted, and it still
+        // provides a non-null PoseStack. The depth-independent overlay therefore cannot be
+        // covered by those block entities.
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
 
@@ -205,11 +207,12 @@ public final class LinkOverlayRenderer {
             }
 
             // Consumer load points are yellow; providers get a green marker.
-            for (StressOverlay.Endpoint consumer : StressOverlay.consumers()) {
-                drawDot(pose, lines, faces, consumer.center(), 1.0F, 1.0F, 0.0F);
+            // Individual nodes keep their own dot; only the numeric labels are aggregated.
+            for (Vec3 consumer : StressOverlay.consumerDots()) {
+                drawDot(pose, lines, faces, consumer, 1.0F, 1.0F, 0.0F);
             }
-            for (StressOverlay.Endpoint provider : StressOverlay.providers()) {
-                drawDot(pose, lines, faces, provider.center(), 0.0F, 1.0F, 0.0F);
+            for (Vec3 provider : StressOverlay.providerDots()) {
+                drawDot(pose, lines, faces, provider, 0.0F, 1.0F, 0.0F);
             }
 
             buffers.endBatch(SELECTION_FACES);

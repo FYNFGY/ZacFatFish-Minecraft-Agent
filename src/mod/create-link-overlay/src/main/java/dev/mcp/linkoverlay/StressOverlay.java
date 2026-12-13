@@ -51,6 +51,8 @@ public final class StressOverlay {
     private static List<Edge> edges = List.of();
     private static List<Endpoint> providers = List.of();
     private static List<Endpoint> consumers = List.of();
+    private static List<Vec3> providerDots = List.of();
+    private static List<Vec3> consumerDots = List.of();
 
     private StressOverlay() {
     }
@@ -67,22 +69,9 @@ public final class StressOverlay {
 
         addNode(selected, null);
         enqueueNeighbors(selected);
-        if (network != null) {
-            for (Map.Entry<KineticBlockEntity, Float> entry : network.members.entrySet()) {
-                KineticBlockEntity member = entry.getKey();
-                if (member != null) {
-                    addNode(member, entry.getValue());
-                    enqueueNeighbors(member);
-                }
-            }
-            for (Map.Entry<KineticBlockEntity, Float> entry : network.sources.entrySet()) {
-                KineticBlockEntity member = entry.getKey();
-                if (member != null) {
-                    addNode(member, network.members.get(member));
-                    enqueueNeighbors(member);
-                }
-            }
-        }
+        // Do not inject all network.members/map sources here: the client map may contain both
+        // sides of an open clutch (or an erroneous network index). Only physically reachable
+        // members may enter the displayed network; the BFS below performs that validation.
         scanning = !frontier.isEmpty();
         refresh();
         return active;
@@ -262,13 +251,17 @@ public final class StressOverlay {
         List<BlockPos> memberList = new ArrayList<>(nodes.keySet());
         List<Endpoint> rawProviders = new ArrayList<>();
         List<Endpoint> rawConsumers = new ArrayList<>();
+        List<Vec3> providerCenters = new ArrayList<>();
+        List<Vec3> consumerCenters = new ArrayList<>();
         for (Node node : nodes.values()) {
             Vec3 center = Vec3.atCenterOf(node.pos);
             if (node.provider) {
+                providerCenters.add(center);
                 rawProviders.add(new Endpoint(center, "+" + Math.round(node.value) + " SU",
                         PROVIDER_COLOR, node.value));
             }
             if (!node.provider && node.loadLike) {
+                consumerCenters.add(center);
                 rawConsumers.add(new Endpoint(center,
                         "-" + Math.round(node.consumerValue) + " SU", CONSUMER_COLOR,
                         node.consumerValue));
@@ -277,6 +270,8 @@ public final class StressOverlay {
         members = List.copyOf(memberList);
         providers = groupAdjacent(rawProviders, '+');
         consumers = groupAdjacent(rawConsumers, '-');
+        providerDots = List.copyOf(providerCenters);
+        consumerDots = List.copyOf(consumerCenters);
         edges = List.copyOf(discoveredEdges.values());
     }
 
@@ -346,6 +341,8 @@ public final class StressOverlay {
         edges = List.of();
         providers = List.of();
         consumers = List.of();
+        providerDots = List.of();
+        consumerDots = List.of();
     }
 
     public static boolean active() {
@@ -374,6 +371,14 @@ public final class StressOverlay {
 
     public static List<Endpoint> consumers() {
         return consumers;
+    }
+
+    public static List<Vec3> providerDots() {
+        return providerDots;
+    }
+
+    public static List<Vec3> consumerDots() {
+        return consumerDots;
     }
 
     public record Endpoint(Vec3 center, String text, int color, float amount) {
