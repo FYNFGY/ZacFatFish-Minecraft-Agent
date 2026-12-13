@@ -76,10 +76,9 @@ public final class LinkOverlayRenderer {
     }
 
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        // AFTER_BLOCK_ENTITIES is after mechanical arms/belts have been submitted, and it still
-        // provides a non-null PoseStack. The depth-independent overlay therefore cannot be
-        // covered by those block entities.
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+        // After particles/block entities, labels and geometry are above mechanical arms, belts and
+        // their particles. The depth-independent text is then drawn last within this method.
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
 

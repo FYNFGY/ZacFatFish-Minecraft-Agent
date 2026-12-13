@@ -234,6 +234,10 @@ public final class StressOverlay {
             if (provided <= 0.0F) {
                 provided = member.calculateAddedStressCapacity();
             }
+            // Boiler-powered shafts and other generators compute a large effective capacity in
+            // calculateAddedStressCapacity(). The client-side source map can hold a much smaller
+            // stale value, so never display less than the native calculated capacity.
+            provided = Math.max(provided, member.calculateAddedStressCapacity());
         }
         float consumed;
         if (networkStress != null) {
