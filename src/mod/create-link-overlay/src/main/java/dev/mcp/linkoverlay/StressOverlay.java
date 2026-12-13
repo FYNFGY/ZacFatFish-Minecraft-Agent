@@ -63,7 +63,8 @@ public final class StressOverlay {
             return false;
         }
         KineticNetwork selectedNetwork = selected.getOrCreateNetwork();
-        Long id = selected.network;
+        Long id = selected.network != null ? selected.network
+                : (selectedNetwork == null ? null : selectedNetwork.id);
         if (selectedNetwork == null || id == null) {
             return false;
         }
@@ -121,9 +122,23 @@ public final class StressOverlay {
                 continue;
             }
             for (BlockEntity entity : chunk.getBlockEntities().values()) {
-                if (entity instanceof KineticBlockEntity member && member.network != null
-                        && networkId.equals(member.network)) {
-                    addNode(member, network == null ? null : network.members.get(member));
+                if (entity instanceof KineticBlockEntity member) {
+                    boolean sameNetwork = member.network != null && networkId.equals(member.network);
+                    if (!sameNetwork) {
+                        // Some load blocks do not have their network id populated on the client.
+                        // If they touch a known member they belong to the same physical kinetic
+                        // network, so include them in the fallback snapshot.
+                        for (net.minecraft.core.Direction direction
+                                : net.minecraft.core.Direction.values()) {
+                            if (nodes.containsKey(member.getBlockPos().relative(direction))) {
+                                sameNetwork = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (sameNetwork) {
+                        addNode(member, network == null ? null : network.members.get(member));
+                    }
                 }
                 if (nodes.size() >= MAX_MEMBERS) {
                     pendingChunks.clear();
