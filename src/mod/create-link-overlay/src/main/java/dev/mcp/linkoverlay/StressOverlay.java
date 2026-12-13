@@ -238,26 +238,20 @@ public final class StressOverlay {
                 || (network != null && network.sources.containsKey(member));
         float provided = 0.0F;
         if (provider) {
-            Float source = network == null ? null : network.sources.get(member);
-            if (source != null) {
-                provided = source * Math.abs(member.getGeneratedSpeed());
+            if (network != null && network.sources.containsKey(member)) {
+                // Exact Create calculation: stored capacity * |generatedSpeed|.
+                provided = network.getActualCapacityOf(member);
             } else {
-                provided = (float) BlockStressValues.getCapacity(block)
+                provided = member.calculateAddedStressCapacity()
                         * Math.abs(member.getGeneratedSpeed());
             }
-            if (provided <= 0.0F) {
-                provided = member.calculateAddedStressCapacity();
-            }
-            // Boiler-powered shafts and other generators compute a large effective capacity in
-            // calculateAddedStressCapacity(). The client-side source map can hold a much smaller
-            // stale value, so never display less than the native calculated capacity.
-            provided = Math.max(provided, member.calculateAddedStressCapacity());
         }
         float consumed;
-        if (networkStress != null) {
-            consumed = networkStress * Math.abs(member.getTheoreticalSpeed());
+        if (network != null && network.members.containsKey(member)) {
+            // Exact Create calculation: stored stress * |theoreticalSpeed|.
+            consumed = network.getActualStressOf(member);
         } else {
-            consumed = (float) BlockStressValues.getImpact(block)
+            consumed = member.calculateStressApplied()
                     * Math.abs(member.getTheoreticalSpeed());
         }
         nodes.put(pos, new Node(pos, provider, provided, Math.max(0.0F, consumed),
