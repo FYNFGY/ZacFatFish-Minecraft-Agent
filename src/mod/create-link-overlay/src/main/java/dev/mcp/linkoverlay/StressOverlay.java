@@ -5,7 +5,6 @@ import com.simibubi.create.api.stress.BlockStressValues;
 import com.simibubi.create.content.kinetics.KineticNetwork;
 import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
-import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
 import com.simibubi.create.content.kinetics.chainDrive.ChainDriveBlock;
 import com.simibubi.create.content.kinetics.transmission.ClutchBlockEntity;
 import com.simibubi.create.content.kinetics.transmission.GearshiftBlock;
@@ -171,21 +170,9 @@ public final class StressOverlay {
             return false;
         }
 
-        // The network id is the authoritative direct-link index. Two adjacent shafts from
-        // different networks must not be merged just because their blocks touch.
-        Long fromNetwork = from.network;
-        Long toNetwork = to.network;
-        if (fromNetwork != null && toNetwork != null && !fromNetwork.equals(toNetwork)) {
-            return false;
-        }
-
-        if (from instanceof BeltBlockEntity first && to instanceof BeltBlockEntity second) {
-            BlockPos firstController = first.getController();
-            BlockPos secondController = second.getController();
-            if (firstController != null && secondController != null) {
-                return firstController.equals(secondController);
-            }
-        }
+        // The candidate's native KineticNetwork is checked separately in tick(). Do not add
+        // block-specific belt/controller heuristics here: two belt parts of the same native
+        // network must stay connected even when their block-level controllers differ.
         return true;
     }
 

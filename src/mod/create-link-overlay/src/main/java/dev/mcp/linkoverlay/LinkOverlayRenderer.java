@@ -254,7 +254,7 @@ public final class LinkOverlayRenderer {
 
     private static void drawLabel(PoseStack pose, MultiBufferSource.BufferSource buffers,
                                   Minecraft mc, Vec3 camera, StressOverlay.Endpoint label) {
-        Vec3 at = label.center().add(0.0, 1.35, 0.0);
+        Vec3 at = label.center().add(0.0, 2.2, 0.0);
         pose.pushPose();
         // The caller already translated the world pose by -camera. Do not subtract it twice.
         pose.translate(at.x, at.y, at.z);
