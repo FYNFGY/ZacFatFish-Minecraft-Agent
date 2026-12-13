@@ -3,12 +3,17 @@ package dev.mcp.linkoverlay;
 import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
 import com.simibubi.create.content.kinetics.fan.EncasedFanBlockEntity;
 import com.simibubi.create.content.logistics.chute.ChuteBlockEntity;
+import com.simibubi.create.content.logistics.funnel.FunnelBlock;
 import com.simibubi.create.content.logistics.funnel.FunnelBlockEntity;
+import com.simibubi.create.content.logistics.vault.ItemVaultBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -16,6 +21,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -59,31 +65,45 @@ public final class ItemPathOverlay {
         List<Edge> foundEdges = new ArrayList<>();
         ArrayDeque<Node> queue = new ArrayDeque<>();
 
-        Node root = new Node(source, 0);
-        found.put(source, root);
+        BlockPos rootPos = canonical(level, source);
+        Node root = new Node(rootPos, 0);
+        found.put(rootPos, root);
         queue.add(root);
         int depth = 0;
 
         while (!queue.isEmpty() && found.size() < MAX_NODES) {
             Node current = queue.poll();
             depth = Math.max(depth, current.depth());
-            for (Direction direction : Direction.values()) {
-                BlockPos neighbor = current.pos().relative(direction);
-                if (!level.isLoaded(neighbor)) {
-                    continue;
-                }
-                if (!isPathNode(level, neighbor)) {
-                    continue;
-                }
-                Node next = found.get(neighbor);
-                if (next == null) {
-                    next = new Node(neighbor, current.depth() + 1);
-                    found.put(neighbor, next);
-                    queue.add(next);
-                }
-                EdgeKey key = new EdgeKey(current.pos(), neighbor);
-                if (edgeKeys.add(key)) {
-                    foundEdges.add(new Edge(current.pos(), neighbor, current.depth()));
+            boolean currentTransport = isTransportNode(level, current.pos());
+            for (BlockPos base : expansionPositions(level, current.pos())) {
+                for (Direction direction : Direction.values()) {
+                    BlockPos neighbor = canonical(level, base.relative(direction));
+                    if (neighbor.equals(current.pos()) || !level.isLoaded(neighbor)) {
+                        continue;
+                    }
+                    if (!isPathNode(level, neighbor)) {
+                        continue;
+                    }
+                    // A passive container does not push into another passive container. From a
+                    // chest/vault we only follow actual transport nodes (funnel, chute, belt,
+                    // hopper, fan, flowing water). From a transport node we can reach the next
+                    // inventory again.
+                    if (!currentTransport && !isTransportNode(level, neighbor)) {
+                        continue;
+                    }
+                    if (!currentTransport && !canBeOutputFrom(level, base, neighbor)) {
+                        continue;
+                    }
+                    Node next = found.get(neighbor);
+                    if (next == null) {
+                        next = new Node(neighbor, current.depth() + 1);
+                        found.put(neighbor, next);
+                        queue.add(next);
+                    }
+                    EdgeKey key = new EdgeKey(current.pos(), neighbor);
+                    if (edgeKeys.add(key)) {
+                        foundEdges.add(new Edge(current.pos(), neighbor, current.depth()));
+                    }
                 }
             }
 
@@ -164,6 +184,45 @@ public final class ItemPathOverlay {
         return true;
     }
 
+    private static BlockPos canonical(Level level, BlockPos pos) {
+        BlockEntity entity = level.getBlockEntity(pos);
+        if (entity instanceof ItemVaultBlockEntity vault) {
+            BlockPos controller = vault.getController();
+            if (controller != null && level.isLoaded(controller)) {
+                return controller;
+            }
+        }
+        return pos;
+    }
+
+    /**
+     * A multi-block vault is one logical node. Expansion still has to inspect every vault block,
+     * otherwise a funnel attached to a non-controller segment would be missed.
+     */
+    private static List<BlockPos> expansionPositions(Level level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof ItemVaultBlockEntity)) {
+            return List.of(pos);
+        }
+        Set<BlockPos> seen = new HashSet<>();
+        List<BlockPos> result = new ArrayList<>();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        queue.add(pos);
+        while (!queue.isEmpty() && result.size() < 64) {
+            BlockPos current = queue.poll();
+            if (!seen.add(current)) {
+                continue;
+            }
+            result.add(current);
+            for (Direction direction : Direction.values()) {
+                BlockPos neighbor = current.relative(direction);
+                if (!neighbor.equals(pos) && level.getBlockEntity(neighbor) instanceof ItemVaultBlockEntity) {
+                    queue.add(neighbor);
+                }
+            }
+        }
+        return result;
+    }
+
     private static IItemHandler handlerAt(Level level, BlockPos pos) {
         if (!level.isLoaded(pos)) {
             return null;
@@ -185,14 +244,43 @@ public final class ItemPathOverlay {
      * Funnels, chutes and belts do not always expose an IItemHandler on the block itself; they are
      * item-transport nodes and must still participate in the downstream path.
      */
+    /**
+     * Avoid treating every adjacent belt/funnel as an output. Directional transport nodes must
+     * actually point away from the container; an inserting funnel or a belt moving toward the
+     * container is an input and must not be highlighted as a downstream path.
+     */
+    private static boolean canBeOutputFrom(Level level, BlockPos container, BlockPos transport) {
+        BlockEntity entity = level.getBlockEntity(transport);
+        if (entity instanceof BeltBlockEntity belt) {
+            Vec3i movement = belt.getMovementDirection(true);
+            int dx = transport.getX() - container.getX();
+            int dz = transport.getZ() - container.getZ();
+            return movement.getX() * dx + movement.getZ() * dz > 0;
+        }
+        if (entity instanceof FunnelBlockEntity) {
+            BlockState state = level.getBlockState(transport);
+            return state.hasProperty(FunnelBlock.EXTRACTING)
+                    && state.getValue(FunnelBlock.EXTRACTING);
+        }
+        if (entity instanceof HopperBlockEntity) {
+            return transport.getY() < container.getY();
+        }
+        return true;
+    }
+
     private static boolean isPathNode(Level level, BlockPos pos) {
-        if (handlerAt(level, pos) != null) {
-            return true;
+        return handlerAt(level, pos) != null || isTransportNode(level, pos);
+    }
+
+    private static boolean isTransportNode(Level level, BlockPos pos) {
+        if (!level.isLoaded(pos)) {
+            return false;
         }
         BlockEntity entity = level.getBlockEntity(pos);
         return entity instanceof FunnelBlockEntity
                 || entity instanceof ChuteBlockEntity
                 || entity instanceof BeltBlockEntity
+                || entity instanceof HopperBlockEntity
                 || entity instanceof EncasedFanBlockEntity
                 || level.getFluidState(pos).is(FluidTags.WATER);
     }
@@ -226,8 +314,10 @@ public final class ItemPathOverlay {
         if (!active) {
             return 0.0F;
         }
-        long durationMs = Math.max(1, simulationSeconds) * 1000L;
-        return Math.min(1.0F, (System.currentTimeMillis() - startedAt) / (float) durationMs);
+        // The graph is computed immediately. Keep the reveal animation short so a large vault does
+        // not look like a 30-second BFS crawl; simulating_time remains the configured budget.
+        long revealMs = Math.min(2_000L, Math.max(250L, simulationSeconds * 1_000L));
+        return Math.min(1.0F, (System.currentTimeMillis() - startedAt) / (float) revealMs);
     }
 
     public static int maxDepth() {

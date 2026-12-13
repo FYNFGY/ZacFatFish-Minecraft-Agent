@@ -122,15 +122,12 @@ public final class StressOverlay {
         float provided = 0.0F;
         if (provider) {
             Float source = network.sources.get(member);
-            provided = source == null ? network.getActualCapacityOf(member) : source;
+            provided = source == null ? member.calculateAddedStressCapacity() : source;
             if (provided <= 0.0F) {
                 provided = member.calculateAddedStressCapacity();
             }
         }
-        float consumed = networkStress == null ? 0.0F : networkStress;
-        if (consumed <= 0.0F) {
-            consumed = network.getActualStressOf(member);
-        }
+        float consumed = networkStress == null ? member.calculateStressApplied() : networkStress;
         if (consumed <= 0.0F) {
             consumed = member.calculateStressApplied();
         }
