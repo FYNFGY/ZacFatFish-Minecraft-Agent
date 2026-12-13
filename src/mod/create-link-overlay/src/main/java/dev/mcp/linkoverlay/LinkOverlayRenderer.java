@@ -207,6 +207,10 @@ public final class LinkOverlayRenderer {
             }
 
             // Consumer load points are yellow; providers get a green marker.
+            // Chain drive: two endpoints plus the connecting line, not a dot on every chain block.
+            for (Vec3 chain : StressOverlay.chainDots()) {
+                drawDot(pose, lines, faces, chain, 0.15F, 0.45F, 1.0F);
+            }
             // Individual nodes keep their own dot; only the numeric labels are aggregated.
             for (Vec3 consumer : StressOverlay.consumerDots()) {
                 drawDot(pose, lines, faces, consumer, 1.0F, 1.0F, 0.0F);

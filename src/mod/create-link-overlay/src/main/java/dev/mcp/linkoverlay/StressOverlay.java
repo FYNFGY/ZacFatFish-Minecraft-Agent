@@ -1,10 +1,12 @@
 package dev.mcp.linkoverlay;
 
+import com.simibubi.create.Create;
 import com.simibubi.create.api.stress.BlockStressValues;
 import com.simibubi.create.content.kinetics.KineticNetwork;
 import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
+import com.simibubi.create.content.kinetics.chainDrive.ChainDriveBlock;
 import com.simibubi.create.content.kinetics.transmission.ClutchBlockEntity;
 import com.simibubi.create.content.kinetics.transmission.GearshiftBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -31,7 +33,7 @@ import java.util.Set;
  * networks) from being drawn as connected.</p>
  */
 public final class StressOverlay {
-    public static final int PROVIDER_COLOR = 0x00FF00;
+    public static final int PROVIDER_COLOR = 0x3399FF;
     public static final int CONSUMER_COLOR = 0xFF5555;
     private static final int MAX_MEMBERS = 2048;
     private static final int POSITIONS_PER_TICK = 512;
@@ -53,6 +55,7 @@ public final class StressOverlay {
     private static List<Endpoint> consumers = List.of();
     private static List<Vec3> providerDots = List.of();
     private static List<Vec3> consumerDots = List.of();
+    private static List<Vec3> chainDots = List.of();
 
     private StressOverlay() {
     }
@@ -64,7 +67,10 @@ public final class StressOverlay {
         }
         level = clientLevel;
         selectedPos = selected.getBlockPos();
-        network = selected.getOrCreateNetwork();
+        network = Create.TORQUE_PROPAGATOR.getOrCreateNetworkFor(selected);
+        if (network == null) {
+            return false;
+        }
         active = true;
 
         addNode(selected, null);
@@ -106,6 +112,9 @@ public final class StressOverlay {
                 // checked: another valid parent may reach it later.
                 continue;
             }
+            if (!belongsToSelectedNetwork(member)) {
+                continue;
+            }
 
             checked.add(step.pos());
             addNode(member, network == null ? null : network.members.get(member));
@@ -123,6 +132,18 @@ public final class StressOverlay {
             scanning = false;
         }
         refresh();
+    }
+
+    private static boolean belongsToSelectedNetwork(KineticBlockEntity member) {
+        if (network == null) {
+            return false;
+        }
+        KineticNetwork candidate = Create.TORQUE_PROPAGATOR.getOrCreateNetworkFor(member);
+        if (candidate == null) {
+            return false;
+        }
+        return candidate == network
+                || (candidate.id != null && network.id != null && candidate.id.equals(network.id));
     }
 
     private static boolean isConnected(KineticBlockEntity from, KineticBlockEntity to) {
@@ -235,7 +256,7 @@ public final class StressOverlay {
                     * Math.abs(member.getTheoreticalSpeed());
         }
         nodes.put(pos, new Node(pos, provider, provided, Math.max(0.0F, consumed),
-                isLoadLike(member), isCog(member)));
+                isLoadLike(member), isCog(member), member.getBlockState().getBlock() instanceof ChainDriveBlock));
     }
 
     private static boolean isLoadLike(KineticBlockEntity member) {
@@ -272,7 +293,94 @@ public final class StressOverlay {
         consumers = groupAdjacent(rawConsumers, '-');
         providerDots = List.copyOf(providerCenters);
         consumerDots = List.copyOf(consumerCenters);
-        edges = List.copyOf(discoveredEdges.values());
+
+        List<Edge> edgeList = new ArrayList<>();
+        Set<EdgeKey> edgeKeys = new HashSet<>();
+        List<Vec3> chainCenters = new ArrayList<>();
+        for (Edge edge : discoveredEdges.values()) {
+            Node from = nodes.get(edge.from());
+            Node to = nodes.get(edge.to());
+            if (from != null && to != null && (from.chain || to.chain)) {
+                continue;
+            }
+            addEdge(edgeKeys, edgeList, edge.from(), edge.to());
+        }
+        addChainEdges(edgeKeys, edgeList, chainCenters);
+        edges = List.copyOf(edgeList);
+        chainDots = List.copyOf(chainCenters);
+    }
+
+    /**
+     * A Create chain drive alternates START / MIDDLE / END blocks. Draw one line between the two
+     * physical endpoints instead of one segment per chain block.
+     */
+    private static void addChainEdges(Set<EdgeKey> keys, List<Edge> edgeList,
+                                      List<Vec3> chainCenters) {
+        Set<BlockPos> visited = new HashSet<>();
+        for (Node node : nodes.values()) {
+            if (!node.chain || visited.contains(node.pos)) {
+                continue;
+            }
+            List<BlockPos> component = new ArrayList<>();
+            ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+            queue.add(node.pos);
+            visited.add(node.pos);
+            List<BlockPos> boundaries = new ArrayList<>();
+            while (!queue.isEmpty()) {
+                BlockPos current = queue.poll();
+                component.add(current);
+                for (Direction direction : Direction.values()) {
+                    BlockPos neighbor = current.relative(direction);
+                    Node other = nodes.get(neighbor);
+                    if (other == null) {
+                        continue;
+                    }
+                    if (other.chain) {
+                        if (visited.add(neighbor)) {
+                            queue.add(neighbor);
+                        }
+                    } else if (!boundaries.contains(neighbor)) {
+                        boundaries.add(neighbor);
+                    }
+                }
+            }
+            List<BlockPos> candidates = boundaries.size() >= 2 ? boundaries : component;
+            if (candidates.size() < 2) {
+                continue;
+            }
+            BlockPos[] pair = farthestPair(candidates);
+            addEdge(keys, edgeList, pair[0], pair[1]);
+            chainCenters.add(Vec3.atCenterOf(pair[0]));
+            chainCenters.add(Vec3.atCenterOf(pair[1]));
+        }
+    }
+
+    private static boolean addEdge(Set<EdgeKey> keys, List<Edge> edges, BlockPos a, BlockPos b) {
+        EdgeKey key = a.asLong() <= b.asLong()
+                ? new EdgeKey(a, b)
+                : new EdgeKey(b, a);
+        if (!keys.add(key)) {
+            return false;
+        }
+        edges.add(new Edge(a, b));
+        return true;
+    }
+
+    private static BlockPos[] farthestPair(List<BlockPos> positions) {
+        BlockPos first = positions.getFirst();
+        BlockPos second = positions.get(1);
+        double best = -1.0;
+        for (int i = 0; i < positions.size(); i++) {
+            for (int j = i + 1; j < positions.size(); j++) {
+                double distance = positions.get(i).distSqr(positions.get(j));
+                if (distance > best) {
+                    best = distance;
+                    first = positions.get(i);
+                    second = positions.get(j);
+                }
+            }
+        }
+        return new BlockPos[]{first, second};
     }
 
     /**
@@ -343,6 +451,7 @@ public final class StressOverlay {
         consumers = List.of();
         providerDots = List.of();
         consumerDots = List.of();
+        chainDots = List.of();
     }
 
     public static boolean active() {
@@ -381,6 +490,10 @@ public final class StressOverlay {
         return consumerDots;
     }
 
+    public static List<Vec3> chainDots() {
+        return chainDots;
+    }
+
     public record Endpoint(Vec3 center, String text, int color, float amount) {
     }
 
@@ -391,7 +504,7 @@ public final class StressOverlay {
     }
 
     private record Node(BlockPos pos, boolean provider, float value, float consumerValue,
-                        boolean loadLike, boolean cog) {
+                        boolean loadLike, boolean cog, boolean chain) {
     }
 
     private record EdgeKey(BlockPos a, BlockPos b) {
