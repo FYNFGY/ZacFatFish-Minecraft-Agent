@@ -5,6 +5,8 @@ import com.simibubi.create.content.kinetics.KineticNetwork;
 import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
+import com.simibubi.create.content.kinetics.transmission.ClutchBlockEntity;
+import com.simibubi.create.content.kinetics.transmission.GearshiftBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -138,8 +140,35 @@ public final class StressOverlay {
         if (from == to) {
             return false;
         }
-        // Belts are the one common case where two blocks can be face-adjacent but belong to two
-        // independent belt lines. A belt part only connects along its own controller chain.
+
+        // A powered clutch isolates both directions of its shaft.
+        if (clutchDisengaged(from) || clutchDisengaged(to)) {
+            return false;
+        }
+
+        // Clutches physically join two networks but isolate them while powered. Ask the clutch
+        // itself whether rotation can pass in this direction instead of relying on network ids.
+        Direction direction = Direction.getNearest(
+                to.getBlockPos().getX() - from.getBlockPos().getX(),
+                to.getBlockPos().getY() - from.getBlockPos().getY(),
+                to.getBlockPos().getZ() - from.getBlockPos().getZ());
+        if (from instanceof ClutchBlockEntity clutch
+                && clutch.getRotationSpeedModifier(direction) == 0.0F) {
+            return false;
+        }
+        if (to instanceof ClutchBlockEntity clutch
+                && clutch.getRotationSpeedModifier(direction.getOpposite()) == 0.0F) {
+            return false;
+        }
+
+        // The network id is the authoritative direct-link index. Two adjacent shafts from
+        // different networks must not be merged just because their blocks touch.
+        Long fromNetwork = from.network;
+        Long toNetwork = to.network;
+        if (fromNetwork != null && toNetwork != null && !fromNetwork.equals(toNetwork)) {
+            return false;
+        }
+
         if (from instanceof BeltBlockEntity first && to instanceof BeltBlockEntity second) {
             BlockPos firstController = first.getController();
             BlockPos secondController = second.getController();
@@ -153,6 +182,11 @@ public final class StressOverlay {
     private static boolean isProvider(KineticBlockEntity member) {
         return member instanceof GeneratingKineticBlockEntity
                 || BlockStressValues.getCapacity(member.getBlockState().getBlock()) > 0.0;
+    }
+
+    private static boolean clutchDisengaged(KineticBlockEntity member) {
+        return member instanceof ClutchBlockEntity
+                && member.getBlockState().getValue(GearshiftBlock.POWERED);
     }
 
     private static void enqueueNeighbors(KineticBlockEntity member) {
