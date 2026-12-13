@@ -66,7 +66,6 @@ public final class LinkOverlayClient {
         modBus.addListener(LinkOverlayClient::registerKeys);
         NeoForge.EVENT_BUS.addListener(LinkOverlayClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(LinkOverlayRenderer::onRenderLevel);
-        NeoForge.EVENT_BUS.addListener(DebugCommand::register);
     }
 
     private static void registerKeys(RegisterKeyMappingsEvent event) {
@@ -79,6 +78,7 @@ public final class LinkOverlayClient {
             clear();
             return;
         }
+        StressOverlay.tick();
         while (SCAN_KEY.consumeClick()) {
             handleDebugKey(mc);
         }
@@ -92,7 +92,6 @@ public final class LinkOverlayClient {
             // The same key is the cancel gesture when no terminal is targeted.
             clear();
             StressOverlay.clear();
-            ItemPathOverlay.clear();
             return;
         }
 
@@ -103,22 +102,19 @@ public final class LinkOverlayClient {
         if (entity instanceof StressGaugeBlockEntity) {
             if (StressOverlay.active()) {
                 StressOverlay.clear();
-                ItemPathOverlay.clear();
                 return;
             }
         }
 
         if (isSignalTarget(mc, pos)) {
             StressOverlay.clear();
-            ItemPathOverlay.clear();
             scan(mc);
             return;
         }
 
         if (entity instanceof KineticBlockEntity kinetic) {
             clear();
-            ItemPathOverlay.clear();
-            if (StressOverlay.show(kinetic)) {
+            if (StressOverlay.begin(kinetic)) {
                 message(mc, "message.create_debuger.stress_found", ChatFormatting.AQUA);
             } else {
                 message(mc, "message.create_debuger.stress_none", ChatFormatting.GRAY);
@@ -126,26 +122,9 @@ public final class LinkOverlayClient {
             return;
         }
 
-        if (ItemPathOverlay.isItemContainer(mc.level, pos)) {
-            clear();
-            StressOverlay.clear();
-            if (ItemPathOverlay.active() && pos.equals(ItemPathOverlay.start())) {
-                ItemPathOverlay.clear();
-                return;
-            }
-            if (ItemPathOverlay.show(mc.level, pos)) {
-                message(mc, "message.create_debuger.item_found", ChatFormatting.AQUA);
-            } else {
-                ItemPathOverlay.clear();
-                message(mc, "message.create_debuger.item_none", ChatFormatting.GRAY);
-            }
-            return;
-        }
-
         // No debug target under the crosshair: the key cancels any active overlay.
         clear();
         StressOverlay.clear();
-        ItemPathOverlay.clear();
     }
 
     public static boolean isSignalTarget(Minecraft mc, BlockPos pos) {

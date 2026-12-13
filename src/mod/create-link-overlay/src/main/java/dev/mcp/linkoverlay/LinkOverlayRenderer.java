@@ -34,7 +34,7 @@ import java.util.OptionalDouble;
  * boxes and connection endpoints follow moving structures.</p>
  */
 public final class LinkOverlayRenderer {
-    private static final float LINE_WIDTH = 3.0F;
+    private static final float LINE_WIDTH = 6.0F;
     private static final float FACE_ALPHA = 0.30F;
 
     /** Depth-independent line type for box edges and connection lines. */
@@ -83,11 +83,6 @@ public final class LinkOverlayRenderer {
 
         if (StressOverlay.active()) {
             renderStress(event);
-            return;
-        }
-
-        if (ItemPathOverlay.active()) {
-            renderItemPath(event);
             return;
         }
 
@@ -228,64 +223,6 @@ public final class LinkOverlayRenderer {
             }
         } finally {
             // The batches above were already flushed before text; endBatch is idempotent.
-            buffers.endBatch(SELECTION_FACES);
-            buffers.endBatch(OVERLAY_LINES);
-            pose.popPose();
-            RenderSystem.lineWidth(1.0F);
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
-            RenderSystem.depthMask(true);
-            RenderSystem.enableDepthTest();
-        }
-    }
-
-    private static void renderItemPath(RenderLevelStageEvent event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            return;
-        }
-        PoseStack pose = event.getPoseStack();
-        if (pose == null) {
-            return;
-        }
-
-        float progress = ItemPathOverlay.progress();
-        float revealedDepth = ItemPathOverlay.maxDepth() * progress;
-        Vec3 camera = event.getCamera().getPosition();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer lines = buffers.getBuffer(OVERLAY_LINES);
-        VertexConsumer faces = buffers.getBuffer(SELECTION_FACES);
-
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.lineWidth(LINE_WIDTH);
-        try {
-            pose.pushPose();
-            pose.translate(-camera.x, -camera.y, -camera.z);
-
-            // Yellow simulation trail; branches are independent and appear together by depth.
-            for (ItemPathOverlay.Edge edge : ItemPathOverlay.edges()) {
-                if (edge.depth() > revealedDepth) {
-                    continue;
-                }
-                Vec3 from = Vec3.atCenterOf(edge.from());
-                Vec3 to = Vec3.atCenterOf(edge.to());
-                drawLine(pose, lines, from, to, 1.0F, 0.85F, 0.1F);
-            }
-
-            // Blue node dots at every visited handler.
-            for (ItemPathOverlay.Node node : ItemPathOverlay.nodes()) {
-                if (node.depth() > revealedDepth) {
-                    continue;
-                }
-                AABB dot = new AABB(node.pos()).inflate(-0.38);
-                LevelRenderer.renderLineBox(pose, lines, dot, 0.2F, 0.55F, 1.0F, 1.0F);
-                drawFaces(pose, faces, dot, 0.2F, 0.55F, 1.0F);
-            }
-        } finally {
             buffers.endBatch(SELECTION_FACES);
             buffers.endBatch(OVERLAY_LINES);
             pose.popPose();

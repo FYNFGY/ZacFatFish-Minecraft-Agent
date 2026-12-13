@@ -27,30 +27,13 @@ Aim at a kinetic shaft and press the key.
 - The whole network is drawn as a **blue thick connection tree** (no filled blocks).
 - Providers get green dots and green `+N SU` labels.
 - Consumers get **yellow dots** and red `-N SU` labels.
-- Values use the network's actual stress/capacity maps, so an overstressed network still
-  reports both the source capacity and the load.
+- Values use the network's known stress/capacity maps and raw block calculations, so an
+  overstressed network still reports both the source capacity and the load.
+- Network chunks are loaded **incrementally**: the initial network map is shown
+  immediately, then 8 chunks are scanned per client tick with a 1.5 ms budget. The game
+  does not freeze while a large network is being completed.
 - Aim at a **Stressometer** and press the key to clear the stress display.
 - Labels use `SEE_THROUGH` text rendering.
-
-## Item path simulation
-
-Aim at a container such as a chest or Item Vault and press the key.
-
-- A hypothetical item is traced through adjacent item-handler blocks.
-- Funnels (andesite/brass), chutes, belts, fans and water streams are treated as transport
-  nodes; filters are assumed to accept the item.
-- Yellow lines show the path; blue dots mark visited handlers.
-- The graph is revealed over the configured simulation time (default 30 s).
-- Press the key on the same container again to toggle the display off.
-
-Command:
-
-```text
-/create_debuger itempath simulating_time set 30
-/create_debuger itempath simulating_time get
-```
-
-The unit is seconds, range 1–600.
 
 ## Aeronautics / Sable
 

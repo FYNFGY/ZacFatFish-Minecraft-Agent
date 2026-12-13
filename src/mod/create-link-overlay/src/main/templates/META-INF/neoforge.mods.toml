@@ -11,8 +11,7 @@ authors = "MCP"
 description = '''
 Client-side Create debugging overlay.
 - Redstone Links: same-frequency boxes, live redstone state, connection lines.
-- Kinetic networks: blue network tree, provider/consumer SU labels.
-- Item paths: capability-based downstream simulation with a reveal timer.
+- Kinetic networks: blue network tree with incremental chunk loading, provider/consumer SU labels.
 - Sable/Aeronautics sub-level transforms for moving structures.
 '''
 

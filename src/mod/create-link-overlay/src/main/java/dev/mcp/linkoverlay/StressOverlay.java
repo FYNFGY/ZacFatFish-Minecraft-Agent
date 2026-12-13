@@ -2,34 +2,44 @@ package dev.mcp.linkoverlay;
 
 import com.simibubi.create.content.kinetics.KineticNetwork;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.ChunkPos;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
- * Snapshot of one Create kinetic/stress network.
+ * Incremental snapshot of a Create kinetic/stress network.
  *
- * <p>The network is rendered as a blue connection tree. Consumers get a yellow dot and a red
- * {@code -SU} label; providers get a green dot and a green {@code +SU} label. Values are taken from
- * the network's actual stress/capacity maps first, so overstressed networks still report both
- * sides instead of silently dropping the load.</p>
+ * <p>The initial network map is used immediately. Additional loaded chunks are scanned 8 at a time
+ * with a 1.5 ms tick budget, so pressing the key never blocks the client on a large network.</p>
+ *
+ * <p>Blue lines show the network tree; consumers have yellow dots and red {@code -SU} labels,
+ * providers have green dots and green {@code +SU} labels.</p>
  */
 public final class StressOverlay {
     public static final int PROVIDER_COLOR = 0x55FF55;
     public static final int CONSUMER_COLOR = 0xFF5555;
     private static final int MAX_MEMBERS = 1024;
+    private static final int CHUNKS_PER_TICK = 8;
+    private static final long TICK_BUDGET_NANOS = 1_500_000L;
 
     private static boolean active;
+    private static boolean scanning;
+    private static ClientLevel level;
+    private static Long networkId;
+    private static KineticNetwork network;
     private static BlockPos selectedPos = BlockPos.ZERO;
+    private static final Map<BlockPos, Node> nodes = new LinkedHashMap<>();
+    private static final ArrayDeque<ChunkPos> pendingChunks = new ArrayDeque<>();
+
     private static List<BlockPos> members = List.of();
     private static List<Edge> edges = List.of();
     private static List<Endpoint> providers = List.of();
@@ -38,61 +48,127 @@ public final class StressOverlay {
     private StressOverlay() {
     }
 
-    public static boolean show(KineticBlockEntity selected) {
-        KineticNetwork network = selected.getOrCreateNetwork();
-        Long networkId = selected.network;
-        if (network == null || networkId == null
-                || !(selected.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel level)) {
+    /**
+     * Starts displaying a stress network. This method is intentionally cheap: it only consumes the
+     * already-synced network map and queues the fallback chunk scan.
+     */
+    public static boolean begin(KineticBlockEntity selected) {
+        clear();
+
+        if (!(selected.getLevel() instanceof ClientLevel clientLevel)) {
+            return false;
+        }
+        KineticNetwork selectedNetwork = selected.getOrCreateNetwork();
+        Long id = selected.network;
+        if (selectedNetwork == null || id == null) {
             return false;
         }
 
-        Map<BlockPos, Node> byPos = new LinkedHashMap<>();
+        level = clientLevel;
+        networkId = id;
+        network = selectedNetwork;
+        selectedPos = selected.getBlockPos();
+        active = true;
 
-        // The network maps are the authoritative source when the client has a populated network.
-        for (Map.Entry<KineticBlockEntity, Float> entry : network.members.entrySet()) {
-            addNode(byPos, entry.getKey(), entry.getValue(), network);
+        // Fast path: all members already known by the client network.
+        addNode(selected, selectedNetwork.members.get(selected));
+        for (Map.Entry<KineticBlockEntity, Float> entry : selectedNetwork.members.entrySet()) {
+            addNode(entry.getKey(), entry.getValue());
         }
-        addNode(byPos, selected, network.members.get(selected), network);
+        addNode(selected, selectedNetwork.members.get(selected));
 
-        // Fallback for clients where the network map is partial: find all loaded blocks that carry
-        // the same network id. This also keeps the overlay useful when a network is overstressed
-        // and Create has not rebuilt the full map yet.
-        int simulationBlocks = Math.max(32, level.getServerSimulationDistance() * 16);
+        // Slow path: fill in members missing from the client map, a few chunks per tick.
+        int simulationBlocks = Math.max(32, clientLevel.getServerSimulationDistance() * 16);
         int chunkRadius = Math.max(1, (simulationBlocks + 15) >> 4);
-        int centerChunkX = selected.getBlockPos().getX() >> 4;
-        int centerChunkZ = selected.getBlockPos().getZ() >> 4;
+        int centerChunkX = selectedPos.getX() >> 4;
+        int centerChunkZ = selectedPos.getZ() >> 4;
         for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
             for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
-                if (!level.hasChunk(chunkX, chunkZ)) {
-                    continue;
+                if (clientLevel.hasChunk(chunkX, chunkZ)) {
+                    pendingChunks.add(new ChunkPos(chunkX, chunkZ));
                 }
-                LevelChunk chunk = level.getChunkSource()
-                        .getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
-                if (chunk == null) {
-                    continue;
+            }
+        }
+        scanning = !pendingChunks.isEmpty();
+        refresh();
+        return active;
+    }
+
+    /** Called once per client tick while a stress network is displayed. */
+    public static void tick() {
+        if (!active || !scanning || level == null || networkId == null) {
+            return;
+        }
+
+        long deadline = System.nanoTime() + TICK_BUDGET_NANOS;
+        int processed = 0;
+        while (!pendingChunks.isEmpty() && processed < CHUNKS_PER_TICK && System.nanoTime() < deadline) {
+            ChunkPos chunkPos = pendingChunks.poll();
+            LevelChunk chunk = level.getChunkSource()
+                    .getChunk(chunkPos.x, chunkPos.z, ChunkStatus.FULL, false);
+            processed++;
+            if (chunk == null) {
+                continue;
+            }
+            for (BlockEntity entity : chunk.getBlockEntities().values()) {
+                if (entity instanceof KineticBlockEntity member && member.network != null
+                        && networkId.equals(member.network)) {
+                    addNode(member, network == null ? null : network.members.get(member));
                 }
-                for (BlockEntity entity : chunk.getBlockEntities().values()) {
-                    if (entity instanceof KineticBlockEntity member && member.network != null
-                            && networkId.equals(member.network)) {
-                        addNode(byPos, member, network.members.get(member), network);
-                    }
-                    if (byPos.size() >= MAX_MEMBERS) {
-                        break;
-                    }
+                if (nodes.size() >= MAX_MEMBERS) {
+                    pendingChunks.clear();
+                    break;
                 }
             }
         }
 
-        if (byPos.size() <= 1) {
-            return false;
+        if (pendingChunks.isEmpty()) {
+            scanning = false;
         }
+        refresh();
+    }
 
-        selectedPos = selected.getBlockPos();
-        members = List.copyOf(byPos.keySet());
+    private static void addNode(KineticBlockEntity member, Float networkStress) {
+        if (member == null || nodes.size() >= MAX_MEMBERS) {
+            return;
+        }
+        BlockPos pos = member.getBlockPos();
+        if (nodes.containsKey(pos)) {
+            return;
+        }
+        boolean provider = member.isSource()
+                || (network != null && network.sources.containsKey(member));
+        float provided = 0.0F;
+        if (provider) {
+            Float source = network == null ? null : network.sources.get(member);
+            if (source != null) {
+                // Create's getActualCapacityOf applies the generated-speed multiplier.
+                provided = source * Math.abs(member.getGeneratedSpeed());
+            } else {
+                provided = member.calculateAddedStressCapacity();
+            }
+        }
+        float consumed;
+        if (networkStress != null) {
+            // Create's getActualStressOf applies the theoretical-speed multiplier.
+            consumed = networkStress * Math.abs(member.getTheoreticalSpeed());
+        } else {
+            consumed = member.calculateStressApplied();
+        }
+        nodes.put(pos, new Node(pos, provider, provided, Math.max(0.0F, consumed)));
+    }
 
+    private static void refresh() {
+        List<BlockPos> memberList = new ArrayList<>(nodes.keySet());
         List<Endpoint> providerList = new ArrayList<>();
         List<Endpoint> consumerList = new ArrayList<>();
-        for (Node node : byPos.values()) {
+        List<Edge> edgeList = new ArrayList<>();
+        BlockPos root = nodes.containsKey(selectedPos) ? selectedPos : memberList.getFirst();
+
+        for (Node node : nodes.values()) {
+            if (!node.pos.equals(root)) {
+                edgeList.add(new Edge(root, node.pos));
+            }
             if (node.provider) {
                 providerList.add(new Endpoint(node.pos, "+" + Math.round(node.value) + " SU",
                         PROVIDER_COLOR));
@@ -102,75 +178,21 @@ public final class StressOverlay {
                         CONSUMER_COLOR));
             }
         }
+        members = List.copyOf(memberList);
         providers = List.copyOf(providerList);
         consumers = List.copyOf(consumerList);
-
-        // A compact connection tree (Prim from the selected shaft) shows the network shape without
-        // drawing a full block for every shaft.
-        edges = buildTree(members, selectedPos);
-        active = members.size() > 1;
-        return active;
-    }
-
-    private static void addNode(Map<BlockPos, Node> byPos, KineticBlockEntity member,
-                                Float networkStress, KineticNetwork network) {
-        BlockPos pos = member.getBlockPos();
-        if (byPos.containsKey(pos)) {
-            return;
-        }
-        boolean provider = member.isSource() || network.sources.containsKey(member);
-        float provided = 0.0F;
-        if (provider) {
-            Float source = network.sources.get(member);
-            provided = source == null ? member.calculateAddedStressCapacity() : source;
-            if (provided <= 0.0F) {
-                provided = member.calculateAddedStressCapacity();
-            }
-        }
-        float consumed = networkStress == null ? member.calculateStressApplied() : networkStress;
-        if (consumed <= 0.0F) {
-            consumed = member.calculateStressApplied();
-        }
-        byPos.put(pos, new Node(pos, provider, provided, Math.max(0.0F, consumed)));
-    }
-
-    private static List<Edge> buildTree(List<BlockPos> positions, BlockPos start) {
-        if (positions.size() < 2) {
-            return List.of();
-        }
-        List<BlockPos> connected = new ArrayList<>();
-        BlockPos root = positions.contains(start) ? start : positions.getFirst();
-        connected.add(root);
-        List<BlockPos> remaining = new ArrayList<>(positions);
-        remaining.remove(root);
-        List<Edge> result = new ArrayList<>();
-        while (!remaining.isEmpty()) {
-            BlockPos best = null;
-            BlockPos parent = null;
-            double bestDistance = Double.MAX_VALUE;
-            for (BlockPos candidate : remaining) {
-                for (BlockPos attached : connected) {
-                    double distance = candidate.distSqr(attached);
-                    if (distance < bestDistance) {
-                        bestDistance = distance;
-                        best = candidate;
-                        parent = attached;
-                    }
-                }
-            }
-            if (best == null) {
-                break;
-            }
-            result.add(new Edge(parent, best));
-            connected.add(best);
-            remaining.remove(best);
-        }
-        return List.copyOf(result);
+        edges = List.copyOf(edgeList);
     }
 
     public static void clear() {
         active = false;
+        scanning = false;
+        level = null;
+        networkId = null;
+        network = null;
         selectedPos = BlockPos.ZERO;
+        nodes.clear();
+        pendingChunks.clear();
         members = List.of();
         edges = List.of();
         providers = List.of();
@@ -179,6 +201,10 @@ public final class StressOverlay {
 
     public static boolean active() {
         return active;
+    }
+
+    public static boolean scanning() {
+        return scanning;
     }
 
     public static BlockPos selectedPos() {
