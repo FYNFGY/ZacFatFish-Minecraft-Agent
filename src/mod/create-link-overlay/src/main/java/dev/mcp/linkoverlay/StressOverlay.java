@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -225,22 +226,76 @@ public final class StressOverlay {
 
     private static void refresh() {
         List<BlockPos> memberList = new ArrayList<>(nodes.keySet());
-        List<Endpoint> providerList = new ArrayList<>();
-        List<Endpoint> consumerList = new ArrayList<>();
+        List<Endpoint> rawProviders = new ArrayList<>();
+        List<Endpoint> rawConsumers = new ArrayList<>();
         for (Node node : nodes.values()) {
+            Vec3 center = Vec3.atCenterOf(node.pos);
             if (node.provider) {
-                providerList.add(new Endpoint(node.pos, "+" + Math.round(node.value) + " SU",
-                        PROVIDER_COLOR));
+                rawProviders.add(new Endpoint(center, "+" + Math.round(node.value) + " SU",
+                        PROVIDER_COLOR, node.value));
             }
             if (!node.provider && node.loadLike) {
-                consumerList.add(new Endpoint(node.pos,
-                        "-" + Math.round(node.consumerValue) + " SU", CONSUMER_COLOR));
+                rawConsumers.add(new Endpoint(center,
+                        "-" + Math.round(node.consumerValue) + " SU", CONSUMER_COLOR,
+                        node.consumerValue));
             }
         }
         members = List.copyOf(memberList);
-        providers = List.copyOf(providerList);
-        consumers = List.copyOf(consumerList);
+        providers = groupAdjacent(rawProviders, '+');
+        consumers = groupAdjacent(rawConsumers, '-');
         edges = List.copyOf(discoveredEdges.values());
+    }
+
+    /**
+     * Merge same-type nodes whose block positions are in each other's 3x3x3 neighbourhood
+     * (including diagonals). The aggregate value is shown at the arithmetic centroid of the
+     * grouped block centres. Provider and consumer lists are grouped independently.
+     */
+    private static List<Endpoint> groupAdjacent(List<Endpoint> raw, char sign) {
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+        boolean[] used = new boolean[raw.size()];
+        List<Endpoint> result = new ArrayList<>();
+        for (int i = 0; i < raw.size(); i++) {
+            if (used[i]) {
+                continue;
+            }
+            List<Integer> group = new ArrayList<>();
+            ArrayDeque<Integer> queue = new ArrayDeque<>();
+            used[i] = true;
+            queue.add(i);
+            while (!queue.isEmpty()) {
+                int index = queue.poll();
+                group.add(index);
+                BlockPos current = BlockPos.containing(raw.get(index).center());
+                for (int j = 0; j < raw.size(); j++) {
+                    if (used[j]) {
+                        continue;
+                    }
+                    BlockPos other = BlockPos.containing(raw.get(j).center());
+                    if (Math.abs(current.getX() - other.getX()) <= 1
+                            && Math.abs(current.getY() - other.getY()) <= 1
+                            && Math.abs(current.getZ() - other.getZ()) <= 1) {
+                        used[j] = true;
+                        queue.add(j);
+                    }
+                }
+            }
+
+            Vec3 sum = Vec3.ZERO;
+            float amount = 0.0F;
+            for (int index : group) {
+                Endpoint endpoint = raw.get(index);
+                sum = sum.add(endpoint.center());
+                amount += endpoint.amount();
+            }
+            Vec3 centroid = sum.scale(1.0 / group.size());
+            result.add(new Endpoint(centroid,
+                    sign + "" + Math.round(amount) + " SU",
+                    raw.get(group.getFirst()).color(), amount));
+        }
+        return List.copyOf(result);
     }
 
     public static void clear() {
@@ -287,7 +342,7 @@ public final class StressOverlay {
         return consumers;
     }
 
-    public record Endpoint(BlockPos pos, String text, int color) {
+    public record Endpoint(Vec3 center, String text, int color, float amount) {
     }
 
     public record Edge(BlockPos from, BlockPos to) {

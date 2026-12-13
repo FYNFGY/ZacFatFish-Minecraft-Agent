@@ -206,10 +206,10 @@ public final class LinkOverlayRenderer {
 
             // Consumer load points are yellow; providers get a green marker.
             for (StressOverlay.Endpoint consumer : StressOverlay.consumers()) {
-                drawDot(pose, lines, faces, consumer.pos(), 1.0F, 1.0F, 0.0F);
+                drawDot(pose, lines, faces, consumer.center(), 1.0F, 1.0F, 0.0F);
             }
             for (StressOverlay.Endpoint provider : StressOverlay.providers()) {
-                drawDot(pose, lines, faces, provider.pos(), 0.0F, 1.0F, 0.0F);
+                drawDot(pose, lines, faces, provider.center(), 0.0F, 1.0F, 0.0F);
             }
 
             buffers.endBatch(SELECTION_FACES);
@@ -237,16 +237,17 @@ public final class LinkOverlayRenderer {
     }
 
     private static void drawDot(PoseStack pose, VertexConsumer lines, VertexConsumer faces,
-                                net.minecraft.core.BlockPos pos,
-                                float red, float green, float blue) {
-        AABB dot = new AABB(pos).inflate(-0.24);
+                                Vec3 center, float red, float green, float blue) {
+        AABB dot = new AABB(
+                center.x - 0.26, center.y - 0.26, center.z - 0.26,
+                center.x + 0.26, center.y + 0.26, center.z + 0.26);
         drawFaces(pose, faces, dot, red, green, blue, 1.0F);
         LevelRenderer.renderLineBox(pose, lines, dot.inflate(0.012), red, green, blue, 1.0F);
     }
 
     private static void drawLabel(PoseStack pose, MultiBufferSource.BufferSource buffers,
                                   Minecraft mc, Vec3 camera, StressOverlay.Endpoint label) {
-        Vec3 at = Vec3.atCenterOf(label.pos()).add(0.0, 1.35, 0.0);
+        Vec3 at = label.center().add(0.0, 1.35, 0.0);
         pose.pushPose();
         // The caller already translated the world pose by -camera. Do not subtract it twice.
         pose.translate(at.x, at.y, at.z);
