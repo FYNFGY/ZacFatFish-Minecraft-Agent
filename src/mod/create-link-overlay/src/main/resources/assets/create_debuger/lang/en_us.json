@@ -1,0 +1,12 @@
+{
+  "key.categories.create_debuger": "Create: Debuger",
+  "key.create_debuger.scan": "Create Debugger / Scan",
+  "message.create_debuger.no_target": "Aim at a debug target first",
+  "message.create_debuger.no_channel": "This Redstone Link has no frequency",
+  "message.create_debuger.found": "Highlighted %s same-channel Redstone Links",
+  "message.create_debuger.none": "No same-channel Redstone Links within simulation distance",
+  "message.create_debuger.stress_found": "Stress network highlighted; use a Stressometer to clear",
+  "message.create_debuger.stress_none": "No stress network at this shaft",
+  "message.create_debuger.item_found": "Simulating downstream item paths",
+  "message.create_debuger.item_none": "No downstream item handler found"
+}

@@ -1,8 +1,0 @@
-{
-  "key.categories.create_link_overlay": "机械动力：红石终端辅助",
-  "key.create_link_overlay.scan": "扫描无线红石信号终端",
-  "message.create_link_overlay.no_target": "请先瞄准无线红石信号终端",
-  "message.create_link_overlay.no_channel": "该终端没有设置频率",
-  "message.create_link_overlay.found": "已高亮 %s 个同频道无线红石信号终端",
-  "message.create_link_overlay.none": "32 格内没有同频道终端"
-}

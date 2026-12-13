@@ -1,33 +1,62 @@
-# Create Link Overlay
+# Create: Debuger
 
-A small **client-only** Create addon for the *假期增援计划* modpack (Minecraft 1.21.1 / NeoForge 21.1.228 / Create 6.0.10).
+A **client-only** Create diagnostics addon for the *假期增援计划* pack
+(Minecraft 1.21.1 / NeoForge 21.1.228 / Create 6.0.10).
 
-## What it does
+Key: `=` by default. The key is also the cancel gesture.
 
-Aim the crosshair at a Create **Redstone Link** (`create:redstone_link`, Chinese: 无线红石信号终端) and press the configured key (default: `=`).
+## Redstone Link network
 
-The addon scans a 32×32×32 area around the aimed link and outlines every link with the same frequency:
+Aim at a **Redstone Link** (`create:redstone_link`, 无线红石信号终端) and press the key.
 
-- **Green** — receiver / input side (`RECEIVER=true`)
-- **Red** — transmitter / output side (`RECEIVER=false`)
+- Same-channel links in the **entire simulation distance** are outlined.
+- Receiver/idle: green; transmitter/idle: red.
+- Receiver with a live network input: **yellow**.
+- Transmitter with a live redstone input: **purple**.
+- Signal state is cached at first display and refreshed while the overlay is open.
+- A line is drawn from the selected link to each other link; the line takes the other
+  endpoint's current colour.
+- Outlines and lines use a no-depth render type, so they are visible through walls.
+- Choose another channel to replace the display; press the key while not aimed at a
+  terminal to clear it.
 
-The outlines use a custom no-depth-test line render type, so they are visible through walls and solid blocks. The line width is 3× the normal debug-line width.
+## Stress network
 
-## Controls
+Aim at a kinetic shaft and press the key.
 
-The key is registered as:
+- The whole network is drawn as a **blue thick connection tree** (no filled blocks).
+- Providers get green dots and green `+N SU` labels.
+- Consumers get **yellow dots** and red `-N SU` labels.
+- Values use the network's actual stress/capacity maps, so an overstressed network still
+  reports both the source capacity and the load.
+- Aim at a **Stressometer** and press the key to clear the stress display.
+- Labels use `SEE_THROUGH` text rendering.
+
+## Item path simulation
+
+Aim at a container such as a chest or Item Vault and press the key.
+
+- A hypothetical item is traced through adjacent item-handler blocks.
+- Funnels (andesite/brass), chutes, belts, fans and water streams are treated as transport
+  nodes; filters are assumed to accept the item.
+- Yellow lines show the path; blue dots mark visited handlers.
+- The graph is revealed over the configured simulation time (default 30 s).
+- Press the key on the same container again to toggle the display off.
+
+Command:
 
 ```text
-key.create_link_overlay.scan
+/create_debuger itempath simulating_time set 30
+/create_debuger itempath simulating_time get
 ```
 
-Default key: `=`.
+The unit is seconds, range 1–600.
 
-You can change it in **Options → Controls → Key Binds**, category:
+## Aeronautics / Sable
 
-```text
-机械动力：红石终端辅助
-```
+For links on a Sable sub-level, the scan uses the sub-level's block entities and the
+renderer applies the sub-level render pose, so the boxes and connection lines follow a
+moving structure.
 
 ## Build
 
@@ -36,33 +65,15 @@ cd src/mod/create-link-overlay
 gradlew.bat jar
 ```
 
-The build uses these local compile-only jars:
+Compile-only jars in `libs/`:
 
-```text
-libs/create-1.21.1-6.0.10.jar
-libs/ponder-neoforge-1.0.82+mc1.21.1.jar
-```
+- `create-1.21.1-6.0.10.jar`
+- `ponder-neoforge-1.0.82+mc1.21.1.jar`
+- `sable-neoforge-1.21.1-2.0.3.jar`
+- `sable-companion-common-1.21.1-1.6.0.jar`
 
-They are not embedded in the output jar; the pack supplies Create/Ponder at runtime.
+They are not embedded in the output jar.
 
-Output:
+Output: `build/libs/create_debuger-1.0.0.jar`.
 
-```text
-build/libs/create_link_overlay-1.0.0.jar
-```
-
-## Install
-
-Copy the output jar into the target instance's `mods/` directory. For the test pack:
-
-```text
-...\.minecraft\versions\假期增援计划（人类用户）\mods\
-```
-
-Restart Minecraft after installing.
-
-## Notes
-
-- The frequency key is read from Create's `LinkBehaviour` via reflection so the addon does not need a compile-time Catnip dependency.
-- Only links whose chunks are loaded can be scanned.
-- Receiver/transmitter mapping follows Create's `RedstoneLinkBlock.RECEIVER` property. If the visual mapping is inverted for a specific Create version, adjust the two colors in `LinkOverlayRenderer`.
+Install into the target instance's `mods/` directory and restart Minecraft.

@@ -119,6 +119,8 @@ dependencies {
     // Create is present in the target pack at compile time; no runtime embedding.
     compileOnly files("libs/create-1.21.1-6.0.10.jar")
     compileOnly files("libs/ponder-neoforge-1.0.82+mc1.21.1.jar")
+    compileOnly files("libs/sable-neoforge-1.21.1-2.0.3.jar")
+    compileOnly files("libs/sable-companion-common-1.21.1-1.6.0.jar")
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

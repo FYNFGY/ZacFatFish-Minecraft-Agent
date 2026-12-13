@@ -1,0 +1,12 @@
+{
+  "key.categories.create_debuger": "机械动力：调试器",
+  "key.create_debuger.scan": "创建调试器 / 扫描",
+  "message.create_debuger.no_target": "请先瞄准一个调试目标",
+  "message.create_debuger.no_channel": "该无线红石信号终端没有设置频率",
+  "message.create_debuger.found": "已高亮 %s 个同频道无线红石信号终端",
+  "message.create_debuger.none": "模拟距离内没有同频道终端",
+  "message.create_debuger.stress_found": "已高亮应力网络；瞄准应力表按同一按键解除",
+  "message.create_debuger.stress_none": "这个传动杆不在应力网络中",
+  "message.create_debuger.item_found": "正在仿真下游物品路径",
+  "message.create_debuger.item_none": "没有找到下游物品容器"
+}

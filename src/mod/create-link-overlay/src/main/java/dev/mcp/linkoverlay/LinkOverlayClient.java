@@ -1,18 +1,25 @@
 package dev.mcp.linkoverlay;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.content.kinetics.gauge.StressGaugeBlockEntity;
 import com.simibubi.create.content.redstone.link.LinkBehaviour;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
+import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -21,11 +28,17 @@ import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Client-side scan state and key handling.
+ *
+ * <p>The scan iterates loaded block-entity chunks instead of every block in a cube. This makes it
+ * practical to cover the full server simulation distance, including links on Sable/Aeronautics
+ * sub-levels.</p>
  *
  * <p>The frequency key is read reflectively because Create's {@code Couple} type lives in a
  * separate Catnip artifact. We only need equality, so avoiding a compile-time Catnip dependency
@@ -33,16 +46,16 @@ import java.util.Objects;
  */
 public final class LinkOverlayClient {
     public static final String MODID = LinkOverlayMod.MODID;
-    private static final int RADIUS = 16;
     private static final long HIGHLIGHT_MS = 30_000L;
 
     public static final KeyMapping SCAN_KEY = new KeyMapping(
-            "key.create_link_overlay.scan",
+            "key.create_debuger.scan",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_EQUAL,
-            "key.categories.create_link_overlay");
+            "key.categories.create_debuger");
 
-    private static final List<Highlight> HIGHLIGHTS = new ArrayList<>();
+    private static List<LinkRef> highlights = List.of();
+    private static LinkRef target;
     private static long expiresAt;
     private static Method networkKeyMethod;
 
@@ -53,6 +66,7 @@ public final class LinkOverlayClient {
         modBus.addListener(LinkOverlayClient::registerKeys);
         NeoForge.EVENT_BUS.addListener(LinkOverlayClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(LinkOverlayRenderer::onRenderLevel);
+        NeoForge.EVENT_BUS.addListener(DebugCommand::register);
     }
 
     private static void registerKeys(RegisterKeyMappingsEvent event) {
@@ -62,74 +76,255 @@ public final class LinkOverlayClient {
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
-            HIGHLIGHTS.clear();
+            clear();
             return;
         }
         while (SCAN_KEY.consumeClick()) {
-            scan(mc);
+            handleDebugKey(mc);
         }
         if (System.currentTimeMillis() > expiresAt) {
-            HIGHLIGHTS.clear();
+            clear();
         }
     }
 
+    private static void handleDebugKey(Minecraft mc) {
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+            // The same key is the cancel gesture when no terminal is targeted.
+            clear();
+            StressOverlay.clear();
+            ItemPathOverlay.clear();
+            return;
+        }
+
+        BlockPos pos = hit.getBlockPos();
+        BlockEntity entity = mc.level.getBlockEntity(pos);
+
+        // A stressometer is the explicit cancel target for the stress overlay.
+        if (entity instanceof StressGaugeBlockEntity) {
+            if (StressOverlay.active()) {
+                StressOverlay.clear();
+                ItemPathOverlay.clear();
+                return;
+            }
+        }
+
+        if (isSignalTarget(mc, pos)) {
+            StressOverlay.clear();
+            ItemPathOverlay.clear();
+            scan(mc);
+            return;
+        }
+
+        if (entity instanceof KineticBlockEntity kinetic) {
+            clear();
+            ItemPathOverlay.clear();
+            if (StressOverlay.show(kinetic)) {
+                message(mc, "message.create_debuger.stress_found", ChatFormatting.AQUA);
+            } else {
+                message(mc, "message.create_debuger.stress_none", ChatFormatting.GRAY);
+            }
+            return;
+        }
+
+        if (ItemPathOverlay.isItemContainer(mc.level, pos)) {
+            clear();
+            StressOverlay.clear();
+            if (ItemPathOverlay.active() && pos.equals(ItemPathOverlay.start())) {
+                ItemPathOverlay.clear();
+                return;
+            }
+            if (ItemPathOverlay.show(mc.level, pos)) {
+                message(mc, "message.create_debuger.item_found", ChatFormatting.AQUA);
+            } else {
+                ItemPathOverlay.clear();
+                message(mc, "message.create_debuger.item_none", ChatFormatting.GRAY);
+            }
+            return;
+        }
+
+        // No debug target under the crosshair: the key cancels any active overlay.
+        clear();
+        StressOverlay.clear();
+        ItemPathOverlay.clear();
+    }
+
+    public static boolean isSignalTarget(Minecraft mc, BlockPos pos) {
+        float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        return resolveTarget(mc, pos, partial) != null;
+    }
+
     private static void scan(Minecraft mc) {
-        HIGHLIGHTS.clear();
-        expiresAt = 0L;
+        clear();
 
         if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
-            message(mc, "message.create_link_overlay.no_target", ChatFormatting.YELLOW);
+            message(mc, "message.create_debuger.no_target", ChatFormatting.YELLOW);
             return;
         }
 
-        BlockPos center = hit.getBlockPos();
-        BlockState targetState = mc.level.getBlockState(center);
-        BlockEntity targetEntity = mc.level.getBlockEntity(center);
-        if (!(targetState.getBlock() instanceof RedstoneLinkBlock)
-                || !(targetEntity instanceof RedstoneLinkBlockEntity targetLink)) {
-            message(mc, "message.create_link_overlay.no_target", ChatFormatting.YELLOW);
+        float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        LinkRef selected = resolveTarget(mc, hit.getBlockPos(), partial);
+        if (selected == null) {
+            message(mc, "message.create_debuger.no_target", ChatFormatting.YELLOW);
             return;
         }
 
-        Object targetChannel = channelOf(targetLink);
+        Object targetChannel = channelOf(mc, selected);
         if (targetChannel == null) {
-            message(mc, "message.create_link_overlay.no_channel", ChatFormatting.YELLOW);
+            message(mc, "message.create_debuger.no_channel", ChatFormatting.YELLOW);
             return;
         }
 
-        BlockPos min = center.offset(-RADIUS, -RADIUS, -RADIUS);
-        BlockPos max = center.offset(RADIUS, RADIUS, RADIUS);
-        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-            if (!mc.level.hasChunkAt(pos)) {
-                continue;
-            }
-            BlockState state = mc.level.getBlockState(pos);
-            if (!(state.getBlock() instanceof RedstoneLinkBlock)) {
-                continue;
-            }
-            BlockEntity entity = mc.level.getBlockEntity(pos);
-            if (!(entity instanceof RedstoneLinkBlockEntity linkEntity)) {
-                continue;
-            }
-            Object channel = channelOf(linkEntity);
-            if (!Objects.equals(targetChannel, channel)) {
-                continue;
-            }
-            // Create calls the network-receiving side the "receiver". Treat it as the green
-            // input side; the transmitter is the red output side.
-            boolean receiver = state.getValue(RedstoneLinkBlock.RECEIVER);
-            HIGHLIGHTS.add(new Highlight(pos.immutable(), receiver));
+        Vec3 targetWorld = worldCenter(selected, partial);
+        int simulationBlocks = simulationBlocks(mc);
+        Set<LinkRef> found = new LinkedHashSet<>();
+
+        // The main level.
+        scanLevel(mc.level, null, selected, targetChannel, targetWorld, simulationBlocks, partial, found);
+
+        // Every loaded Sable sub-level (Create Aeronautics moving structures).
+        for (ClientSubLevel subLevel : SableCompat.subLevels(mc.level)) {
+            scanLevel(subLevel.getLevel(), subLevel, selected, targetChannel,
+                    targetWorld, simulationBlocks, partial, found);
         }
 
-        if (HIGHLIGHTS.isEmpty()) {
-            message(mc, "message.create_link_overlay.none", ChatFormatting.GRAY);
+        if (found.isEmpty()) {
+            message(mc, "message.create_debuger.none", ChatFormatting.GRAY);
             return;
         }
+
+        target = selected;
+        highlights = List.copyOf(found);
         expiresAt = System.currentTimeMillis() + HIGHLIGHT_MS;
         mc.player.displayClientMessage(
-                Component.translatable("message.create_link_overlay.found", HIGHLIGHTS.size())
+                Component.translatable("message.create_debuger.found", highlights.size())
                         .withStyle(ChatFormatting.AQUA),
                 true);
+    }
+
+    /**
+     * Locate a Redstone Link under the crosshair. Sable renders sub-level blocks in the main world,
+     * so a hit position can be either a main-level block position or a world position that has to
+     * be inverse-transformed into a sub-level's local space.
+     */
+    private static LinkRef resolveTarget(Minecraft mc, BlockPos hitPos, float partial) {
+        BlockState mainState = mc.level.getBlockState(hitPos);
+        BlockEntity mainEntity = mc.level.getBlockEntity(hitPos);
+        if (mainState.getBlock() instanceof RedstoneLinkBlock
+                && mainEntity instanceof RedstoneLinkBlockEntity) {
+            return new LinkRef(hitPos, mainState.getValue(RedstoneLinkBlock.RECEIVER),
+                    null, hasSignal(mc.level, hitPos, mainState));
+        }
+
+        if (!SableCompat.isLoaded()) {
+            return null;
+        }
+
+        for (ClientSubLevel subLevel : SableCompat.subLevels(mc.level)) {
+            ClientLevel subLevelWorld = subLevel.getLevel();
+
+            // Some Sable hit results already carry a local block position.
+            BlockState localState = subLevelWorld.getBlockState(hitPos);
+            BlockEntity localEntity = subLevelWorld.getBlockEntity(hitPos);
+            if (localState.getBlock() instanceof RedstoneLinkBlock
+                    && localEntity instanceof RedstoneLinkBlockEntity) {
+                return new LinkRef(hitPos, localState.getValue(RedstoneLinkBlock.RECEIVER),
+                        subLevel, hasSignal(subLevelWorld, hitPos, localState));
+            }
+
+            // The common case: a world-space block position.
+            BlockPos localPos = SableCompat.inverseLocal(subLevel, Vec3.atCenterOf(hitPos), partial);
+            BlockState state = subLevelWorld.getBlockState(localPos);
+            BlockEntity entity = subLevelWorld.getBlockEntity(localPos);
+            if (state.getBlock() instanceof RedstoneLinkBlock
+                    && entity instanceof RedstoneLinkBlockEntity) {
+                return new LinkRef(localPos, state.getValue(RedstoneLinkBlock.RECEIVER),
+                        subLevel, hasSignal(subLevelWorld, localPos, state));
+            }
+        }
+        return null;
+    }
+
+    private static void scanLevel(ClientLevel level, ClientSubLevel subLevel, LinkRef selected,
+                                  Object targetChannel, Vec3 targetWorld, int simulationBlocks,
+                                  float partial, Set<LinkRef> found) {
+        BlockPos localCenter;
+        if (subLevel == null) {
+            localCenter = BlockPos.containing(targetWorld);
+        } else if (selected.subLevel() == subLevel) {
+            localCenter = selected.pos();
+        } else {
+            localCenter = SableCompat.inverseLocal(subLevel, targetWorld, partial);
+        }
+
+        int chunkRadius = Math.max(1, (simulationBlocks + 15) >> 4);
+        int centerChunkX = localCenter.getX() >> 4;
+        int centerChunkZ = localCenter.getZ() >> 4;
+        int maxDistanceSq = simulationBlocks * simulationBlocks;
+
+        for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
+            for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
+                if (!level.hasChunk(chunkX, chunkZ)) {
+                    continue;
+                }
+                LevelChunk chunk = level.getChunkSource()
+                        .getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity entity : chunk.getBlockEntities().values()) {
+                    if (!(entity instanceof RedstoneLinkBlockEntity link)) {
+                        continue;
+                    }
+                    BlockPos pos = entity.getBlockPos();
+                    BlockState state = level.getBlockState(pos);
+                    if (!(state.getBlock() instanceof RedstoneLinkBlock)) {
+                        continue;
+                    }
+                    Vec3 world = subLevel == null
+                            ? Vec3.atCenterOf(pos)
+                            : SableCompat.worldCenter(subLevel, pos, partial);
+                    if (world.distanceToSqr(targetWorld) > maxDistanceSq) {
+                        continue;
+                    }
+                    Object channel = channelOf(link);
+                    if (!Objects.equals(targetChannel, channel)) {
+                        continue;
+                    }
+                    found.add(new LinkRef(pos, state.getValue(RedstoneLinkBlock.RECEIVER),
+                            subLevel, hasSignal(level, pos, state)));
+                }
+            }
+        }
+    }
+
+    private static int simulationBlocks(Minecraft mc) {
+        if (mc.level == null) {
+            return 32;
+        }
+        int chunks = mc.level.getServerSimulationDistance();
+        if (chunks <= 0) {
+            chunks = mc.options.simulationDistance().get();
+        }
+        return Math.max(32, chunks * 16);
+    }
+
+    private static boolean hasSignal(ClientLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(RedstoneLinkBlock.RECEIVER)) {
+            // A receiver is powered by the wireless network and exposes that state as POWERED.
+            return state.hasProperty(RedstoneLinkBlock.POWERED)
+                    && state.getValue(RedstoneLinkBlock.POWERED);
+        }
+        // A transmitter is powered by adjacent redstone; it has no POWERED state of its own.
+        return level.getBestNeighborSignal(pos) > 0;
+    }
+
+    private static Object channelOf(Minecraft mc, LinkRef ref) {
+        ClientLevel level = ref.subLevel() == null ? mc.level : ref.subLevel().getLevel();
+        BlockEntity entity = level.getBlockEntity(ref.pos());
+        if (!(entity instanceof RedstoneLinkBlockEntity link)) {
+            return null;
+        }
+        return channelOf(link);
     }
 
     private static Object channelOf(RedstoneLinkBlockEntity entity) {
@@ -147,19 +342,76 @@ public final class LinkOverlayClient {
         }
     }
 
+    public static Vec3 worldCenter(LinkRef ref, float partial) {
+        if (ref.subLevel() == null) {
+            return Vec3.atCenterOf(ref.pos());
+        }
+        return SableCompat.worldCenter(ref.subLevel(), ref.pos(), partial);
+    }
+
+    private static void clear() {
+        highlights = List.of();
+        target = null;
+        expiresAt = 0L;
+    }
+
     private static void message(Minecraft mc, String key, ChatFormatting color) {
         if (mc.player != null) {
             mc.player.displayClientMessage(Component.translatable(key).withStyle(color), true);
         }
     }
 
-    public static List<Highlight> highlights() {
+    public static List<LinkRef> highlights() {
         if (System.currentTimeMillis() > expiresAt) {
-            HIGHLIGHTS.clear();
+            clear();
+            return highlights;
         }
-        return new ArrayList<>(HIGHLIGHTS);
+        if (highlights.isEmpty()) {
+            return highlights;
+        }
+
+        // The frequency list is cached at scan time; only the redstone state is refreshed here so
+        // the border can react to a lever/button changing while the overlay is open.
+        List<LinkRef> updated = null;
+        for (int i = 0; i < highlights.size(); i++) {
+            LinkRef ref = highlights.get(i);
+            ClientLevel level = ref.subLevel() == null
+                    ? Minecraft.getInstance().level
+                    : ref.subLevel().getLevel();
+            if (level == null) {
+                continue;
+            }
+            BlockState state = level.getBlockState(ref.pos());
+            if (!(state.getBlock() instanceof RedstoneLinkBlock)) {
+                continue;
+            }
+            boolean signal = hasSignal(level, ref.pos(), state);
+            if (signal != ref.signalActive()) {
+                if (updated == null) {
+                    updated = new ArrayList<>(highlights);
+                }
+                updated.set(i, new LinkRef(ref.pos(), ref.receiver(), ref.subLevel(), signal));
+            }
+        }
+        if (updated != null) {
+            highlights = List.copyOf(updated);
+            if (target != null) {
+                for (LinkRef ref : highlights) {
+                    if (ref.pos().equals(target.pos()) && Objects.equals(ref.subLevel(), target.subLevel())) {
+                        target = ref;
+                        break;
+                    }
+                }
+            }
+        }
+        return highlights;
     }
 
-    public record Highlight(BlockPos pos, boolean receiver) {
+    public static LinkRef target() {
+        highlights();
+        return target;
+    }
+
+    public record LinkRef(BlockPos pos, boolean receiver, ClientSubLevel subLevel, boolean signalActive) {
     }
 }

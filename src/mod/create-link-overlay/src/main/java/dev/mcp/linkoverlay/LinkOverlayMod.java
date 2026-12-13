@@ -11,7 +11,7 @@ import net.neoforged.fml.loading.FMLEnvironment;
  */
 @Mod(LinkOverlayMod.MODID)
 public final class LinkOverlayMod {
-    public static final String MODID = "create_link_overlay";
+    public static final String MODID = "create_debuger";
 
     public LinkOverlayMod(IEventBus modBus, ModContainer modContainer) {
         if (FMLEnvironment.dist == Dist.CLIENT) {
@@ -19,3 +19,4 @@ public final class LinkOverlayMod {
         }
     }
 }
+
