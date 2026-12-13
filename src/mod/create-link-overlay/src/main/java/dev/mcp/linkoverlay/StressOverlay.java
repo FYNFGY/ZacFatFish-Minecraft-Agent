@@ -26,7 +26,7 @@ import java.util.Set;
  */
 public final class StressOverlay {
     public static final int PROVIDER_COLOR = 0x00FF00;
-    public static final int CONSUMER_COLOR = 0xFF5555;
+    public static final int CONSUMER_COLOR = 0xFFFF00;
     private static final int MAX_MEMBERS = 2048;
     private static final int POSITIONS_PER_TICK = 512;
     private static final long TICK_BUDGET_NANOS = 2_000_000L;

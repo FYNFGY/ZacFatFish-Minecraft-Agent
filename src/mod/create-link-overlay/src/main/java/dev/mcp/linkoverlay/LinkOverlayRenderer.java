@@ -241,14 +241,15 @@ public final class LinkOverlayRenderer {
                                 float red, float green, float blue) {
         AABB dot = new AABB(pos).inflate(-0.24);
         drawFaces(pose, faces, dot, red, green, blue, 1.0F);
-        LevelRenderer.renderLineBox(pose, lines, dot, 0.05F, 0.05F, 0.05F, 1.0F);
+        LevelRenderer.renderLineBox(pose, lines, dot.inflate(0.012), red, green, blue, 1.0F);
     }
 
     private static void drawLabel(PoseStack pose, MultiBufferSource.BufferSource buffers,
                                   Minecraft mc, Vec3 camera, StressOverlay.Endpoint label) {
         Vec3 at = Vec3.atCenterOf(label.pos()).add(0.0, 1.35, 0.0);
         pose.pushPose();
-        pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
+        // The caller already translated the world pose by -camera. Do not subtract it twice.
+        pose.translate(at.x, at.y, at.z);
         pose.mulPose(mc.gameRenderer.getMainCamera().rotation());
         pose.scale(-0.035F, -0.035F, 0.035F);
         int width = mc.font.width(label.text());
