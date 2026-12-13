@@ -4,6 +4,7 @@ import com.simibubi.create.content.kinetics.KineticNetwork;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -11,9 +12,11 @@ import net.minecraft.world.level.ChunkPos;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Incremental snapshot of a Create kinetic/stress network.
@@ -155,7 +158,25 @@ public final class StressOverlay {
         } else {
             consumed = member.calculateStressApplied();
         }
-        nodes.put(pos, new Node(pos, provider, provided, Math.max(0.0F, consumed)));
+        nodes.put(pos, new Node(pos, provider, provided, Math.max(0.0F, consumed),
+                isLoadLike(member), isCog(member)));
+    }
+
+    private static boolean isLoadLike(KineticBlockEntity member) {
+        String path = BuiltInRegistries.BLOCK.getKey(member.getBlockState().getBlock()).getPath();
+        return !path.contains("shaft")
+                && !path.contains("cogwheel")
+                && !path.contains("gearbox")
+                && !path.contains("clutch")
+                && !path.contains("gearshift")
+                && !path.contains("stressometer")
+                && !path.contains("speedometer")
+                && !path.contains("gauge");
+    }
+
+    private static boolean isCog(KineticBlockEntity member) {
+        return BuiltInRegistries.BLOCK.getKey(member.getBlockState().getBlock())
+                .getPath().contains("cogwheel");
     }
 
     private static void refresh() {
@@ -163,25 +184,57 @@ public final class StressOverlay {
         List<Endpoint> providerList = new ArrayList<>();
         List<Endpoint> consumerList = new ArrayList<>();
         List<Edge> edgeList = new ArrayList<>();
-        BlockPos root = nodes.containsKey(selectedPos) ? selectedPos : memberList.getFirst();
+        Set<EdgeKey> edgeKeys = new HashSet<>();
 
         for (Node node : nodes.values()) {
-            if (!node.pos.equals(root)) {
-                edgeList.add(new Edge(root, node.pos));
-            }
             if (node.provider) {
                 providerList.add(new Endpoint(node.pos, "+" + Math.round(node.value) + " SU",
                         PROVIDER_COLOR));
             }
-            if (node.consumerValue > 0.0F) {
-                consumerList.add(new Endpoint(node.pos, "-" + Math.round(node.consumerValue) + " SU",
-                        CONSUMER_COLOR));
+            // Show load endpoints even if Create has not populated their stress map yet. This is
+            // essential when a network is overstressed; the endpoint must not silently disappear.
+            if (!node.provider && (node.loadLike || node.consumerValue > 0.0F)) {
+                consumerList.add(new Endpoint(node.pos,
+                        "-" + Math.round(node.consumerValue) + " SU", CONSUMER_COLOR));
+            }
+
+            for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.values()) {
+                Node other = nodes.get(node.pos.relative(direction));
+                if (other != null && addEdge(edgeKeys, edgeList, node.pos, other.pos)) {
+                    // edge added
+                }
+            }
+            if (node.cog) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            if (dx * dx + dy * dy + dz * dz != 2) {
+                                continue;
+                            }
+                            Node other = nodes.get(node.pos.offset(dx, dy, dz));
+                            if (other != null && other.cog) {
+                                addEdge(edgeKeys, edgeList, node.pos, other.pos);
+                            }
+                        }
+                    }
+                }
             }
         }
         members = List.copyOf(memberList);
         providers = List.copyOf(providerList);
         consumers = List.copyOf(consumerList);
         edges = List.copyOf(edgeList);
+    }
+
+    private static boolean addEdge(Set<EdgeKey> keys, List<Edge> edges, BlockPos a, BlockPos b) {
+        EdgeKey key = a.asLong() <= b.asLong()
+                ? new EdgeKey(a, b)
+                : new EdgeKey(b, a);
+        if (!keys.add(key)) {
+            return false;
+        }
+        edges.add(new Edge(a, b));
+        return true;
     }
 
     public static void clear() {
@@ -233,6 +286,10 @@ public final class StressOverlay {
     public record Edge(BlockPos from, BlockPos to) {
     }
 
-    private record Node(BlockPos pos, boolean provider, float value, float consumerValue) {
+    private record Node(BlockPos pos, boolean provider, float value, float consumerValue,
+                        boolean loadLike, boolean cog) {
+    }
+
+    private record EdgeKey(BlockPos a, BlockPos b) {
     }
 }
