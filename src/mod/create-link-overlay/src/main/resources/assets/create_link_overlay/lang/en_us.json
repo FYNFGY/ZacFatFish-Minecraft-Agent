@@ -1,0 +1,8 @@
+{
+  "key.categories.create_link_overlay": "Create Link Overlay",
+  "key.create_link_overlay.scan": "Scan Redstone Links",
+  "message.create_link_overlay.no_target": "Aim at a Create Redstone Link first",
+  "message.create_link_overlay.no_channel": "This Redstone Link has no frequency",
+  "message.create_link_overlay.found": "Highlighted %s same-channel Redstone Links",
+  "message.create_link_overlay.none": "No same-channel Redstone Links within 32 blocks"
+}
