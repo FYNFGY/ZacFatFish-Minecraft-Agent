@@ -206,10 +206,10 @@ public final class LinkOverlayRenderer {
 
             // Consumer load points are yellow; providers get a green marker.
             for (StressOverlay.Endpoint consumer : StressOverlay.consumers()) {
-                drawDot(pose, faces, consumer.pos(), 1.0F, 0.85F, 0.05F);
+                drawDot(pose, lines, faces, consumer.pos(), 1.0F, 1.0F, 0.0F);
             }
             for (StressOverlay.Endpoint provider : StressOverlay.providers()) {
-                drawDot(pose, faces, provider.pos(), 0.1F, 1.0F, 0.25F);
+                drawDot(pose, lines, faces, provider.pos(), 0.0F, 1.0F, 0.0F);
             }
 
             buffers.endBatch(SELECTION_FACES);
@@ -236,11 +236,12 @@ public final class LinkOverlayRenderer {
         }
     }
 
-    private static void drawDot(PoseStack pose, VertexConsumer faces,
+    private static void drawDot(PoseStack pose, VertexConsumer lines, VertexConsumer faces,
                                 net.minecraft.core.BlockPos pos,
                                 float red, float green, float blue) {
-        AABB dot = new AABB(pos).inflate(-0.36);
-        drawFaces(pose, faces, dot, red, green, blue);
+        AABB dot = new AABB(pos).inflate(-0.24);
+        drawFaces(pose, faces, dot, red, green, blue, 1.0F);
+        LevelRenderer.renderLineBox(pose, lines, dot, 0.05F, 0.05F, 0.05F, 1.0F);
     }
 
     private static void drawLabel(PoseStack pose, MultiBufferSource.BufferSource buffers,
@@ -270,6 +271,11 @@ public final class LinkOverlayRenderer {
 
     private static void drawFaces(PoseStack pose, VertexConsumer consumer, AABB box,
                                   float red, float green, float blue) {
+        drawFaces(pose, consumer, box, red, green, blue, FACE_ALPHA);
+    }
+
+    private static void drawFaces(PoseStack pose, VertexConsumer consumer, AABB box,
+                                  float red, float green, float blue, float alpha) {
         double x0 = box.minX;
         double y0 = box.minY;
         double z0 = box.minZ;
@@ -279,17 +285,17 @@ public final class LinkOverlayRenderer {
 
         // Down, up, north, south, west, east. Winding is not important because the type has NO_CULL.
         quad(pose, consumer, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1,
-                0.0F, -1.0F, 0.0F, red, green, blue);
+                0.0F, -1.0F, 0.0F, red, green, blue, alpha);
         quad(pose, consumer, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0,
-                0.0F, 1.0F, 0.0F, red, green, blue);
+                0.0F, 1.0F, 0.0F, red, green, blue, alpha);
         quad(pose, consumer, x0, y1, z0, x1, y1, z0, x1, y0, z0, x0, y0, z0,
-                0.0F, 0.0F, -1.0F, red, green, blue);
+                0.0F, 0.0F, -1.0F, red, green, blue, alpha);
         quad(pose, consumer, x1, y1, z1, x0, y1, z1, x0, y0, z1, x1, y0, z1,
-                0.0F, 0.0F, 1.0F, red, green, blue);
+                0.0F, 0.0F, 1.0F, red, green, blue, alpha);
         quad(pose, consumer, x0, y1, z1, x0, y1, z0, x0, y0, z0, x0, y0, z1,
-                -1.0F, 0.0F, 0.0F, red, green, blue);
+                -1.0F, 0.0F, 0.0F, red, green, blue, alpha);
         quad(pose, consumer, x1, y1, z0, x1, y1, z1, x1, y0, z1, x1, y0, z0,
-                1.0F, 0.0F, 0.0F, red, green, blue);
+                1.0F, 0.0F, 0.0F, red, green, blue, alpha);
     }
 
     private static void quad(PoseStack pose, VertexConsumer consumer,
@@ -298,19 +304,19 @@ public final class LinkOverlayRenderer {
                              double x2, double y2, double z2,
                              double x3, double y3, double z3,
                              float nx, float ny, float nz,
-                             float red, float green, float blue) {
-        vertex(pose, consumer, x0, y0, z0, 0.0F, 0.0F, nx, ny, nz, red, green, blue);
-        vertex(pose, consumer, x1, y1, z1, 1.0F, 0.0F, nx, ny, nz, red, green, blue);
-        vertex(pose, consumer, x2, y2, z2, 1.0F, 1.0F, nx, ny, nz, red, green, blue);
-        vertex(pose, consumer, x3, y3, z3, 0.0F, 1.0F, nx, ny, nz, red, green, blue);
+                             float red, float green, float blue, float alpha) {
+        vertex(pose, consumer, x0, y0, z0, 0.0F, 0.0F, nx, ny, nz, red, green, blue, alpha);
+        vertex(pose, consumer, x1, y1, z1, 1.0F, 0.0F, nx, ny, nz, red, green, blue, alpha);
+        vertex(pose, consumer, x2, y2, z2, 1.0F, 1.0F, nx, ny, nz, red, green, blue, alpha);
+        vertex(pose, consumer, x3, y3, z3, 0.0F, 1.0F, nx, ny, nz, red, green, blue, alpha);
     }
 
     private static void vertex(PoseStack pose, VertexConsumer consumer,
                                double x, double y, double z, float u, float v,
                                float nx, float ny, float nz,
-                               float red, float green, float blue) {
+                               float red, float green, float blue, float alpha) {
         consumer.addVertex(pose.last(), (float) x, (float) y, (float) z)
-                .setColor(red, green, blue, FACE_ALPHA)
+                .setColor(red, green, blue, alpha)
                 .setUv(u, v)
                 .setUv2(0xF000F0, 0)
                 .setNormal(pose.last(), nx, ny, nz)
