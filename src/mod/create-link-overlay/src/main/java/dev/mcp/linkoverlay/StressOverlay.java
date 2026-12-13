@@ -74,9 +74,23 @@ public final class StressOverlay {
 
         addNode(selected, null);
         enqueueNeighbors(selected);
-        // Do not inject all network.members/map sources here: the client map may contain both
-        // sides of an open clutch (or an erroneous network index). Only physically reachable
-        // members may enter the displayed network; the BFS below performs that validation.
+        // The native KineticNetwork map is authoritative for this network. It also exposes remote
+        // members (chain endpoints, large boiler shafts) that are not directly adjacent to the
+        // selected block. Clutch/disconnected networks have different native network objects.
+        if (network != null) {
+            for (Map.Entry<KineticBlockEntity, Float> entry : network.members.entrySet()) {
+                if (entry.getKey() != null) {
+                    addNode(entry.getKey(), entry.getValue());
+                    enqueueNeighbors(entry.getKey());
+                }
+            }
+            for (KineticBlockEntity source : network.sources.keySet()) {
+                if (source != null) {
+                    addNode(source, network.members.get(source));
+                    enqueueNeighbors(source);
+                }
+            }
+        }
         scanning = !frontier.isEmpty();
         refresh();
         return active;
@@ -308,6 +322,7 @@ public final class StressOverlay {
     private static void addChainEdges(Set<EdgeKey> keys, List<Edge> edgeList,
                                       List<Vec3> chainCenters) {
         Set<BlockPos> visited = new HashSet<>();
+        boolean added = false;
         for (Node node : nodes.values()) {
             if (!node.chain || visited.contains(node.pos)) {
                 continue;
@@ -343,6 +358,24 @@ public final class StressOverlay {
             addEdge(keys, edgeList, pair[0], pair[1]);
             chainCenters.add(Vec3.atCenterOf(pair[0]));
             chainCenters.add(Vec3.atCenterOf(pair[1]));
+            added = true;
+        }
+
+        if (!added) {
+            // Chain-drive endpoints can be separate blocks with an air gap between them. Pair the
+            // two farthest chain blocks so the transmission is still shown as two points + line.
+            List<BlockPos> allChain = new ArrayList<>();
+            for (Node node : nodes.values()) {
+                if (node.chain) {
+                    allChain.add(node.pos);
+                }
+            }
+            if (allChain.size() >= 2) {
+                BlockPos[] pair = farthestPair(allChain);
+                addEdge(keys, edgeList, pair[0], pair[1]);
+                chainCenters.add(Vec3.atCenterOf(pair[0]));
+                chainCenters.add(Vec3.atCenterOf(pair[1]));
+            }
         }
     }
 
