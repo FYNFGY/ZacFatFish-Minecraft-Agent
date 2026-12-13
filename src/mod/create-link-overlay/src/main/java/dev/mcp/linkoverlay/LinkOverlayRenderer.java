@@ -221,6 +221,8 @@ public final class LinkOverlayRenderer {
             for (StressOverlay.Endpoint endpoint : StressOverlay.consumers()) {
                 drawLabel(pose, buffers, mc, camera, endpoint);
             }
+            // Force the SEE_THROUGH font batch out on the same frame.
+            buffers.endBatch();
         } finally {
             // The batches above were already flushed before text; endBatch is idempotent.
             buffers.endBatch(SELECTION_FACES);
@@ -243,15 +245,15 @@ public final class LinkOverlayRenderer {
 
     private static void drawLabel(PoseStack pose, MultiBufferSource.BufferSource buffers,
                                   Minecraft mc, Vec3 camera, StressOverlay.Endpoint label) {
-        Vec3 at = Vec3.atCenterOf(label.pos()).add(0.0, 1.15, 0.0);
+        Vec3 at = Vec3.atCenterOf(label.pos()).add(0.0, 1.35, 0.0);
         pose.pushPose();
         pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
         pose.mulPose(mc.gameRenderer.getMainCamera().rotation());
-        pose.scale(-0.025F, -0.025F, 0.025F);
+        pose.scale(-0.035F, -0.035F, 0.035F);
         int width = mc.font.width(label.text());
         mc.font.drawInBatch(label.text(), -width / 2.0F, 0.0F,
                 0xFF000000 | label.color(), false, pose.last().pose(), buffers,
-                Font.DisplayMode.SEE_THROUGH, 0x40000000, 0xF000F0);
+                Font.DisplayMode.SEE_THROUGH, 0x80000000, 0xF000F0);
         pose.popPose();
     }
 

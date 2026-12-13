@@ -2,6 +2,7 @@ package dev.mcp.linkoverlay;
 
 import com.simibubi.create.content.kinetics.KineticNetwork;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.api.stress.BlockStressValues;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,8 +32,8 @@ public final class StressOverlay {
     public static final int PROVIDER_COLOR = 0x55FF55;
     public static final int CONSUMER_COLOR = 0xFF5555;
     private static final int MAX_MEMBERS = 1024;
-    private static final int CHUNKS_PER_TICK = 8;
-    private static final long TICK_BUDGET_NANOS = 1_500_000L;
+    private static final int CHUNKS_PER_TICK = 16;
+    private static final long TICK_BUDGET_NANOS = 2_000_000L;
 
     private static boolean active;
     private static boolean scanning;
@@ -85,13 +86,19 @@ public final class StressOverlay {
         int chunkRadius = Math.max(1, (simulationBlocks + 15) >> 4);
         int centerChunkX = selectedPos.getX() >> 4;
         int centerChunkZ = selectedPos.getZ() >> 4;
+        List<ChunkPos> queuedChunks = new ArrayList<>();
         for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
             for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
                 if (clientLevel.hasChunk(chunkX, chunkZ)) {
-                    pendingChunks.add(new ChunkPos(chunkX, chunkZ));
+                    queuedChunks.add(new ChunkPos(chunkX, chunkZ));
                 }
             }
         }
+        // Load the vicinity first; the network map may already contain distant members, and the
+        // local chunks are where the cursor's network is most likely to be.
+        queuedChunks.sort(java.util.Comparator.comparingDouble(chunk ->
+                chunk.distanceSquared(new ChunkPos(centerChunkX, centerChunkZ))));
+        pendingChunks.addAll(queuedChunks);
         scanning = !pendingChunks.isEmpty();
         refresh();
         return active;
@@ -139,7 +146,9 @@ public final class StressOverlay {
         if (nodes.containsKey(pos)) {
             return;
         }
+        var block = member.getBlockState().getBlock();
         boolean provider = member.isSource()
+                || BlockStressValues.getCapacity(block) > 0.0
                 || (network != null && network.sources.containsKey(member));
         float provided = 0.0F;
         if (provider) {
@@ -148,7 +157,8 @@ public final class StressOverlay {
                 // Create's getActualCapacityOf applies the generated-speed multiplier.
                 provided = source * Math.abs(member.getGeneratedSpeed());
             } else {
-                provided = member.calculateAddedStressCapacity();
+                provided = (float) BlockStressValues.getCapacity(block)
+                        * Math.abs(member.getGeneratedSpeed());
             }
         }
         float consumed;
@@ -156,22 +166,15 @@ public final class StressOverlay {
             // Create's getActualStressOf applies the theoretical-speed multiplier.
             consumed = networkStress * Math.abs(member.getTheoreticalSpeed());
         } else {
-            consumed = member.calculateStressApplied();
+            consumed = (float) BlockStressValues.getImpact(block)
+                    * Math.abs(member.getTheoreticalSpeed());
         }
         nodes.put(pos, new Node(pos, provider, provided, Math.max(0.0F, consumed),
                 isLoadLike(member), isCog(member)));
     }
 
     private static boolean isLoadLike(KineticBlockEntity member) {
-        String path = BuiltInRegistries.BLOCK.getKey(member.getBlockState().getBlock()).getPath();
-        return !path.contains("shaft")
-                && !path.contains("cogwheel")
-                && !path.contains("gearbox")
-                && !path.contains("clutch")
-                && !path.contains("gearshift")
-                && !path.contains("stressometer")
-                && !path.contains("speedometer")
-                && !path.contains("gauge");
+        return BlockStressValues.getImpact(member.getBlockState().getBlock()) > 0.0;
     }
 
     private static boolean isCog(KineticBlockEntity member) {
