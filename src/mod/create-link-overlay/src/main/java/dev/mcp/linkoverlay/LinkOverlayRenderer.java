@@ -251,11 +251,11 @@ public final class LinkOverlayRenderer {
         // The caller already translated the world pose by -camera. Do not subtract it twice.
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(mc.gameRenderer.getMainCamera().rotation());
-        pose.scale(-0.035F, -0.035F, 0.035F);
+        pose.scale(0.05F, -0.05F, 0.05F);
         int width = mc.font.width(label.text());
         mc.font.drawInBatch(label.text(), -width / 2.0F, 0.0F,
-                0xFF000000 | label.color(), false, pose.last().pose(), buffers,
-                Font.DisplayMode.SEE_THROUGH, 0x80000000, 0xF000F0);
+                0xFF000000 | label.color(), true, pose.last().pose(), buffers,
+                Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
         pose.popPose();
     }
 
