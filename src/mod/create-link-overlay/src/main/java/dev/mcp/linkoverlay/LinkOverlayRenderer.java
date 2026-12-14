@@ -117,14 +117,20 @@ public final class LinkOverlayRenderer {
             // Draw every box at its current world-space center. This intentionally avoids a
             // sub-level-only matrix path: world centers already include Sable's render pose and
             // remain visible even if the block is on a moving Aeronautics structure.
+            Vec3 hint = LinkOverlayClient.targetHint();
             for (LinkOverlayClient.LinkRef ref : highlights) {
                 Vec3 center = LinkOverlayClient.worldCenter(ref, partialTick);
+                if (ref.equals(selected) && hint != null && hint.distanceToSqr(center) > 4.0) {
+                    // Fail-safe: also show the raycast-world-space marker when Sable's sub-level
+                    // transform and the hit result disagree.
+                    drawBox(pose, lines, faces, ref, hint);
+                }
                 drawBox(pose, lines, faces, ref, center);
             }
 
             // A line from the selected link to every other same-frequency link. The line takes the
             // colour of the endpoint it points at, matching that endpoint's box.
-            Vec3 from = LinkOverlayClient.worldCenter(selected, partialTick);
+            Vec3 from = hint != null && selected != null ? hint : LinkOverlayClient.worldCenter(selected, partialTick);
             for (LinkOverlayClient.LinkRef ref : highlights) {
                 if (ref.equals(selected)) {
                     continue;

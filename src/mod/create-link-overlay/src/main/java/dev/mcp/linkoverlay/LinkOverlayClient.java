@@ -58,6 +58,7 @@ public final class LinkOverlayClient {
 
     private static List<LinkRef> highlights = List.of();
     private static LinkRef target;
+    private static Vec3 targetHint;
     private static Method networkKeyMethod;
 
     private LinkOverlayClient() {
@@ -152,6 +153,9 @@ public final class LinkOverlayClient {
         }
 
         Vec3 targetWorld = worldCenter(selected, partial);
+        // The raycast hit is in the player's world space. Keep it as a fail-safe marker for the
+        // selected target; Sable's sub-level render transform can differ from the hit space.
+        targetHint = Vec3.atCenterOf(hit.getBlockPos());
         Vec3 playerWorld = mc.player.position();
         int simulationBlocks = simulationBlocks(mc);
         int linkRange = AllConfigs.server().logistics.linkRange.get();
@@ -356,6 +360,7 @@ public final class LinkOverlayClient {
     private static void clear() {
         highlights = List.of();
         target = null;
+        targetHint = null;
     }
 
     private static void message(Minecraft mc, String key, ChatFormatting color) {
@@ -409,6 +414,10 @@ public final class LinkOverlayClient {
     public static LinkRef target() {
         highlights();
         return target;
+    }
+
+    public static Vec3 targetHint() {
+        return targetHint;
     }
 
     public record LinkRef(BlockPos pos, boolean receiver, ClientSubLevel subLevel, boolean signalActive) {
