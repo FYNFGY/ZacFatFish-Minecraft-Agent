@@ -153,9 +153,9 @@ public final class LinkOverlayClient {
         }
 
         Vec3 targetWorld = worldCenter(selected, partial);
-        // The raycast hit is in the player's world space. Keep it as a fail-safe marker for the
-        // selected target; Sable's sub-level render transform can differ from the hit space.
-        targetHint = Vec3.atCenterOf(hit.getBlockPos());
+        // Sable's BlockGetterMixin returns the sub-level raycast in plot-local coordinates.
+        // Only the main-world hit result is usable as a world-space hint.
+        targetHint = selected.subLevel() == null ? Vec3.atCenterOf(hit.getBlockPos()) : null;
         Vec3 playerWorld = mc.player.position();
         int simulationBlocks = simulationBlocks(mc);
         int linkRange = AllConfigs.server().logistics.linkRange.get();
