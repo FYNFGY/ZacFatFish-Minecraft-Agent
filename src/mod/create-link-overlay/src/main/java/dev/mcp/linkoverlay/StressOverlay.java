@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -423,6 +424,10 @@ public final class StressOverlay {
         }
         boolean[] used = new boolean[raw.size()];
         List<Endpoint> result = new ArrayList<>();
+        Map<BlockPos, Integer> byBlock = new HashMap<>();
+        for (int i = 0; i < raw.size(); i++) {
+            byBlock.putIfAbsent(BlockPos.containing(raw.get(i).center()), i);
+        }
         for (int i = 0; i < raw.size(); i++) {
             if (used[i]) {
                 continue;
@@ -435,16 +440,15 @@ public final class StressOverlay {
                 int index = queue.poll();
                 group.add(index);
                 BlockPos current = BlockPos.containing(raw.get(index).center());
-                for (int j = 0; j < raw.size(); j++) {
-                    if (used[j]) {
-                        continue;
-                    }
-                    BlockPos other = BlockPos.containing(raw.get(j).center());
-                    if (Math.abs(current.getX() - other.getX()) <= 1
-                            && Math.abs(current.getY() - other.getY()) <= 1
-                            && Math.abs(current.getZ() - other.getZ()) <= 1) {
-                        used[j] = true;
-                        queue.add(j);
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            Integer neighbor = byBlock.get(current.offset(dx, dy, dz));
+                            if (neighbor != null && !used[neighbor]) {
+                                used[neighbor] = true;
+                                queue.add(neighbor);
+                            }
+                        }
                     }
                 }
             }

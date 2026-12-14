@@ -309,7 +309,12 @@ public final class LinkOverlayClient {
 
     private static boolean hasSignal(ClientLevel level, BlockPos pos, BlockState state) {
         if (state.getValue(RedstoneLinkBlock.RECEIVER)) {
-            // A receiver is powered by the wireless network and exposes that state as POWERED.
+            // Prefer the same receivedSignal value that Create's receiver tick uses. The block
+            // state POWERED flag can lag behind a Linked Controller remote update.
+            BlockEntity be = level.getBlockEntity(pos);
+            if (be instanceof RedstoneLinkBlockEntity link && link.getReceivedSignal() > 0) {
+                return true;
+            }
             return state.hasProperty(RedstoneLinkBlock.POWERED)
                     && state.getValue(RedstoneLinkBlock.POWERED);
         }
