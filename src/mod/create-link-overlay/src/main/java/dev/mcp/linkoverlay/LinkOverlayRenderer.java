@@ -119,10 +119,23 @@ public final class LinkOverlayRenderer {
             // remain visible even if the block is on a moving Aeronautics structure.
             Vec3 hint = LinkOverlayClient.targetHint();
             for (LinkOverlayClient.LinkRef ref : highlights) {
+                if (ref.subLevel() != null) {
+                    // Reproduce Sable's block-entity matrix exactly:
+                    // transformation = translate(position - camera) * rotate * scale, then
+                    // translate by (localBlockPos - rotationPoint).
+                    PoseStack local = new PoseStack();
+                    local.mulPose(SableCompat.renderTransformation(ref.subLevel(), camera));
+                    Vec3 rotationPoint = SableCompat.rotationPoint(ref.subLevel());
+                    local.translate(
+                            ref.pos().getX() - rotationPoint.x,
+                            ref.pos().getY() - rotationPoint.y,
+                            ref.pos().getZ() - rotationPoint.z);
+                    drawBox(local, lines, faces, ref, new Vec3(0.5, 0.5, 0.5));
+                }
                 Vec3 center = LinkOverlayClient.worldCenter(ref, partialTick);
                 if (ref.equals(selected) && hint != null && hint.distanceToSqr(center) > 4.0) {
-                    // Fail-safe: also show the raycast-world-space marker when Sable's sub-level
-                    // transform and the hit result disagree.
+                    // Fail-safe: also show the raycast marker when Sable's sub-level transform and
+                    // the hit result disagree. Sable returns local block positions from its raycast.
                     drawBox(pose, lines, faces, ref, hint);
                 }
                 drawBox(pose, lines, faces, ref, center);

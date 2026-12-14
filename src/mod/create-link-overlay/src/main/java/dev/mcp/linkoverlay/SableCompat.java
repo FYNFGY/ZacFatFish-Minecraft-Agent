@@ -49,6 +49,19 @@ public final class SableCompat {
         return BlockPos.containing(subLevel.renderPose(partialTick).transformPositionInverse(worldPos));
     }
 
+    public static Vec3 rotationPoint(ClientSubLevel subLevel) {
+        var point = subLevel.renderPose().rotationPoint();
+        return new Vec3(point.x(), point.y(), point.z());
+    }
+
+    /**
+     * Exact transform used by Sable's block-entity render dispatcher:
+     * {@code translate(position - camera) * rotate * scale}.
+     */
+    public static Matrix4f renderTransformation(ClientSubLevel subLevel, Vec3 camera) {
+        return subLevel.getRenderData().getTransformation(camera.x, camera.y, camera.z);
+    }
+
     public static void applyRenderPose(PoseStack pose, ClientSubLevel subLevel, float partialTick) {
         Matrix4d matrix = new Matrix4d();
         subLevel.renderPose(partialTick).bakeIntoMatrix(matrix);
