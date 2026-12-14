@@ -131,11 +131,14 @@ public final class LinkOverlayRenderer {
                             ref.pos().getY() - rotationPoint.y,
                             ref.pos().getZ() - rotationPoint.z);
                     drawBox(local, lines, faces, ref, new Vec3(0.5, 0.5, 0.5));
+                    // Sable's exact local transform already places the box at the dynamic
+                    // structure's current world position. Do not also draw an axis-aligned
+                    // main-world box here: that was the duplicate parallel-to-world box.
+                    continue;
                 }
                 Vec3 center = LinkOverlayClient.worldCenter(ref, partialTick);
                 if (ref.equals(selected) && hint != null && hint.distanceToSqr(center) > 4.0) {
-                    // Fail-safe: also show the raycast marker when Sable's sub-level transform and
-                    // the hit result disagree. Sable returns local block positions from its raycast.
+                    // Main-world fail-safe only; Sable hits use plot-local coordinates.
                     drawBox(pose, lines, faces, ref, hint);
                 }
                 drawBox(pose, lines, faces, ref, center);
