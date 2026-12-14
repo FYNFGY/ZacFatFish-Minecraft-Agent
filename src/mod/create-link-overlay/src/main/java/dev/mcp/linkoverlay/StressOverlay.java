@@ -222,7 +222,7 @@ public final class StressOverlay {
         EdgeKey key = from.asLong() <= to.asLong()
                 ? new EdgeKey(from, to)
                 : new EdgeKey(to, from);
-        discoveredEdges.putIfAbsent(key, new Edge(from, to));
+        discoveredEdges.putIfAbsent(key, new Edge(from, to, edgeSpeed(from, to)));
     }
 
     private static void addNode(KineticBlockEntity member, Float networkStress) {
@@ -255,7 +255,9 @@ public final class StressOverlay {
                     * Math.abs(member.getTheoreticalSpeed());
         }
         nodes.put(pos, new Node(pos, provider, provided, Math.max(0.0F, consumed),
-                isLoadLike(member), isCog(member), member.getBlockState().getBlock() instanceof ChainDriveBlock));
+                isLoadLike(member), isCog(member),
+                member.getBlockState().getBlock() instanceof ChainDriveBlock,
+                Math.abs(member.getSpeed())));
     }
 
     private static boolean isLoadLike(KineticBlockEntity member) {
@@ -380,8 +382,17 @@ public final class StressOverlay {
         if (!keys.add(key)) {
             return false;
         }
-        edges.add(new Edge(a, b));
+        edges.add(new Edge(a, b, edgeSpeed(a, b)));
         return true;
+    }
+
+    private static float edgeSpeed(BlockPos a, BlockPos b) {
+        Node first = nodes.get(a);
+        Node second = nodes.get(b);
+        if (first == null || second == null) {
+            return 0.0F;
+        }
+        return (first.speed + second.speed) * 0.5F;
     }
 
     private static BlockPos[] farthestPair(List<BlockPos> positions) {
@@ -515,14 +526,14 @@ public final class StressOverlay {
     public record Endpoint(Vec3 center, String text, int color, float amount) {
     }
 
-    public record Edge(BlockPos from, BlockPos to) {
+    public record Edge(BlockPos from, BlockPos to, float speed) {
     }
 
     private record Frontier(BlockPos pos, BlockPos from) {
     }
 
     private record Node(BlockPos pos, boolean provider, float value, float consumerValue,
-                        boolean loadLike, boolean cog, boolean chain) {
+                        boolean loadLike, boolean cog, boolean chain, float speed) {
     }
 
     private record EdgeKey(BlockPos a, BlockPos b) {

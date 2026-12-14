@@ -3,6 +3,7 @@ package dev.mcp.linkoverlay;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.gauge.StressGaugeBlockEntity;
+import com.simibubi.create.infrastructure.config.AllConfigs;
 import com.simibubi.create.content.redstone.link.LinkBehaviour;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
@@ -46,7 +47,6 @@ import java.util.Set;
  */
 public final class LinkOverlayClient {
     public static final String MODID = LinkOverlayMod.MODID;
-    private static final long HIGHLIGHT_MS = 30_000L;
 
     public static final KeyMapping SCAN_KEY = new KeyMapping(
             "key.create_debuger.scan",
@@ -56,7 +56,6 @@ public final class LinkOverlayClient {
 
     private static List<LinkRef> highlights = List.of();
     private static LinkRef target;
-    private static long expiresAt;
     private static Method networkKeyMethod;
 
     private LinkOverlayClient() {
@@ -81,9 +80,6 @@ public final class LinkOverlayClient {
         StressOverlay.tick();
         while (SCAN_KEY.consumeClick()) {
             handleDebugKey(mc);
-        }
-        if (System.currentTimeMillis() > expiresAt) {
-            clear();
         }
     }
 
@@ -154,16 +150,19 @@ public final class LinkOverlayClient {
         }
 
         Vec3 targetWorld = worldCenter(selected, partial);
+        Vec3 playerWorld = mc.player.position();
         int simulationBlocks = simulationBlocks(mc);
+        int linkRange = AllConfigs.server().logistics.linkRange.get();
         Set<LinkRef> found = new LinkedHashSet<>();
 
         // The main level.
-        scanLevel(mc.level, null, selected, targetChannel, targetWorld, simulationBlocks, partial, found);
+        scanLevel(mc.level, null, selected, targetChannel, playerWorld, targetWorld,
+                simulationBlocks, linkRange, partial, found);
 
         // Every loaded Sable sub-level (Create Aeronautics moving structures).
         for (ClientSubLevel subLevel : SableCompat.subLevels(mc.level)) {
             scanLevel(subLevel.getLevel(), subLevel, selected, targetChannel,
-                    targetWorld, simulationBlocks, partial, found);
+                    playerWorld, targetWorld, simulationBlocks, linkRange, partial, found);
         }
 
         if (found.isEmpty()) {
@@ -173,7 +172,6 @@ public final class LinkOverlayClient {
 
         target = selected;
         highlights = List.copyOf(found);
-        expiresAt = System.currentTimeMillis() + HIGHLIGHT_MS;
         mc.player.displayClientMessage(
                 Component.translatable("message.create_debuger.found", highlights.size())
                         .withStyle(ChatFormatting.AQUA),
@@ -224,21 +222,21 @@ public final class LinkOverlayClient {
     }
 
     private static void scanLevel(ClientLevel level, ClientSubLevel subLevel, LinkRef selected,
-                                  Object targetChannel, Vec3 targetWorld, int simulationBlocks,
-                                  float partial, Set<LinkRef> found) {
+                                  Object targetChannel, Vec3 playerWorld, Vec3 targetWorld,
+                                  int simulationBlocks, int linkRange, float partial,
+                                  Set<LinkRef> found) {
         BlockPos localCenter;
         if (subLevel == null) {
-            localCenter = BlockPos.containing(targetWorld);
-        } else if (selected.subLevel() == subLevel) {
-            localCenter = selected.pos();
+            localCenter = BlockPos.containing(playerWorld);
         } else {
-            localCenter = SableCompat.inverseLocal(subLevel, targetWorld, partial);
+            localCenter = SableCompat.inverseLocal(subLevel, playerWorld, partial);
         }
 
         int chunkRadius = Math.max(1, (simulationBlocks + 15) >> 4);
         int centerChunkX = localCenter.getX() >> 4;
         int centerChunkZ = localCenter.getZ() >> 4;
-        int maxDistanceSq = simulationBlocks * simulationBlocks;
+        int maxPlayerDistanceSq = simulationBlocks * simulationBlocks;
+        int maxLinkDistanceSq = linkRange * linkRange;
 
         for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
             for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
@@ -262,7 +260,11 @@ public final class LinkOverlayClient {
                     Vec3 world = subLevel == null
                             ? Vec3.atCenterOf(pos)
                             : SableCompat.worldCenter(subLevel, pos, partial);
-                    if (world.distanceToSqr(targetWorld) > maxDistanceSq) {
+                    if (world.distanceToSqr(playerWorld) > maxPlayerDistanceSq) {
+                        continue;
+                    }
+                    // A line requires both terminals to be mutually within Create's link range.
+                    if (world.distanceToSqr(targetWorld) > maxLinkDistanceSq) {
                         continue;
                     }
                     Object channel = channelOf(link);
@@ -331,7 +333,6 @@ public final class LinkOverlayClient {
     private static void clear() {
         highlights = List.of();
         target = null;
-        expiresAt = 0L;
     }
 
     private static void message(Minecraft mc, String key, ChatFormatting color) {
@@ -341,10 +342,6 @@ public final class LinkOverlayClient {
     }
 
     public static List<LinkRef> highlights() {
-        if (System.currentTimeMillis() > expiresAt) {
-            clear();
-            return highlights;
-        }
         if (highlights.isEmpty()) {
             return highlights;
         }

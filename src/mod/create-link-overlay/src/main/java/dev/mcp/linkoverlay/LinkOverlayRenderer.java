@@ -199,10 +199,11 @@ public final class LinkOverlayRenderer {
             pose.pushPose();
             pose.translate(-camera.x, -camera.y, -camera.z);
 
-            // Blue stress-network tree; enough width to read through walls.
+            // Stress-network transmission edges use a green-to-red speed gradient.
             for (StressOverlay.Edge edge : StressOverlay.edges()) {
+                float[] color = speedColor(edge.speed());
                 drawLine(pose, lines, Vec3.atCenterOf(edge.from()), Vec3.atCenterOf(edge.to()),
-                        0.15F, 0.45F, 1.0F);
+                        color[0], color[1], color[2]);
             }
 
             // Consumer load points are yellow; providers get a green marker.
@@ -240,6 +241,16 @@ public final class LinkOverlayRenderer {
             RenderSystem.depthMask(true);
             RenderSystem.enableDepthTest();
         }
+    }
+
+    private static float[] speedColor(float speed) {
+        float t = Math.max(0.0F, Math.min(1.0F, Math.abs(speed) / 256.0F));
+        if (t < 0.5F) {
+            // green -> yellow
+            return new float[]{t * 2.0F, 1.0F, 0.0F};
+        }
+        // yellow -> red
+        return new float[]{1.0F, 2.0F * (1.0F - t), 0.0F};
     }
 
     private static void drawDot(PoseStack pose, VertexConsumer lines, VertexConsumer faces,
