@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.simibubi.create.AllSpecialTextures;
-import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -18,10 +17,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.OptionalDouble;
 
 /**
@@ -76,9 +72,8 @@ public final class LinkOverlayRenderer {
     }
 
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        // After particles/block entities, labels and geometry are above mechanical arms, belts and
-        // their particles. The depth-independent text is then drawn last within this method.
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+        // After block entities (mechanical arms, belts), so they cannot cover the overlay.
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
 
@@ -119,22 +114,12 @@ public final class LinkOverlayRenderer {
             pose.pushPose();
             pose.translate(-camera.x, -camera.y, -camera.z);
 
-            // Group boxes by sub-level. Main-level boxes use an empty group key.
-            Map<ClientSubLevel, List<LinkOverlayClient.LinkRef>> groups = new LinkedHashMap<>();
+            // Draw every box at its current world-space center. This intentionally avoids a
+            // sub-level-only matrix path: world centers already include Sable's render pose and
+            // remain visible even if the block is on a moving Aeronautics structure.
             for (LinkOverlayClient.LinkRef ref : highlights) {
-                groups.computeIfAbsent(ref.subLevel(), ignored -> new ArrayList<>()).add(ref);
-            }
-
-            for (Map.Entry<ClientSubLevel, List<LinkOverlayClient.LinkRef>> entry : groups.entrySet()) {
-                ClientSubLevel subLevel = entry.getKey();
-                pose.pushPose();
-                if (subLevel != null) {
-                    SableCompat.applyRenderPose(pose, subLevel, partialTick);
-                }
-                for (LinkOverlayClient.LinkRef ref : entry.getValue()) {
-                    drawBox(pose, lines, faces, ref);
-                }
-                pose.popPose();
+                Vec3 center = LinkOverlayClient.worldCenter(ref, partialTick);
+                drawBox(pose, lines, faces, ref, center);
             }
 
             // A line from the selected link to every other same-frequency link. The line takes the
@@ -161,9 +146,13 @@ public final class LinkOverlayRenderer {
     }
 
     private static void drawBox(PoseStack pose, VertexConsumer lines, VertexConsumer faces,
-                                LinkOverlayClient.LinkRef ref) {
+                                LinkOverlayClient.LinkRef ref, Vec3 center) {
         float[] color = colorOf(ref);
-        drawPosBox(pose, lines, faces, ref.pos(), color[0], color[1], color[2]);
+        AABB box = new AABB(
+                center.x - 0.5, center.y - 0.5, center.z - 0.5,
+                center.x + 0.5, center.y + 0.5, center.z + 0.5).inflate(0.003);
+        LevelRenderer.renderLineBox(pose, lines, box, color[0], color[1], color[2], 1.0F);
+        drawFaces(pose, faces, box, color[0], color[1], color[2]);
     }
 
     private static void drawPosBox(PoseStack pose, VertexConsumer lines, VertexConsumer faces,
