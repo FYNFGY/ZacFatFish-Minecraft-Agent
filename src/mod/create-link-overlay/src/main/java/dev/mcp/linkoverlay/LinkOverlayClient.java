@@ -8,6 +8,7 @@ import com.simibubi.create.content.redstone.link.LinkBehaviour;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import dev.ryanhcode.sable.sublevel.plot.ClientLevelPlot;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -16,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.BlockHitResult;
@@ -154,6 +156,9 @@ public final class LinkOverlayClient {
         int simulationBlocks = simulationBlocks(mc);
         int linkRange = AllConfigs.server().logistics.linkRange.get();
         Set<LinkRef> found = new LinkedHashSet<>();
+        // The aimed terminal is guaranteed to be in its own network; add it even if a sub-level
+        // chunk lookup fails on this frame.
+        found.add(selected);
 
         // The main level.
         scanLevel(mc.level, null, selected, targetChannel, playerWorld, targetWorld,
@@ -225,55 +230,68 @@ public final class LinkOverlayClient {
                                   Object targetChannel, Vec3 playerWorld, Vec3 targetWorld,
                                   int simulationBlocks, int linkRange, float partial,
                                   Set<LinkRef> found) {
-        BlockPos localCenter;
-        if (subLevel == null) {
-            localCenter = BlockPos.containing(playerWorld);
-        } else {
-            localCenter = SableCompat.inverseLocal(subLevel, playerWorld, partial);
-        }
-
-        int chunkRadius = Math.max(1, (simulationBlocks + 15) >> 4);
-        int centerChunkX = localCenter.getX() >> 4;
-        int centerChunkZ = localCenter.getZ() >> 4;
         int maxPlayerDistanceSq = simulationBlocks * simulationBlocks;
         int maxLinkDistanceSq = linkRange * linkRange;
 
-        for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
-            for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
-                if (!level.hasChunk(chunkX, chunkZ)) {
+        List<ChunkPos> chunks = new ArrayList<>();
+        if (subLevel == null) {
+            BlockPos localCenter = BlockPos.containing(playerWorld);
+            int chunkRadius = Math.max(1, (simulationBlocks + 15) >> 4);
+            int centerChunkX = localCenter.getX() >> 4;
+            int centerChunkZ = localCenter.getZ() >> 4;
+            for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
+                for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
+                    if (level.hasChunk(chunkX, chunkZ)) {
+                        chunks.add(new ChunkPos(chunkX, chunkZ));
+                    }
+                }
+            }
+        } else {
+            // Sable plots are small. Iterate the whole loaded plot rather than trying to invert
+            // the moving player position into the sub-level coordinate system.
+            ClientLevelPlot plot = subLevel.getPlot();
+            ChunkPos min = plot.getChunkMin();
+            ChunkPos max = plot.getChunkMax();
+            for (int chunkX = min.x; chunkX <= max.x; chunkX++) {
+                for (int chunkZ = min.z; chunkZ <= max.z; chunkZ++) {
+                    if (level.hasChunk(chunkX, chunkZ)) {
+                        chunks.add(new ChunkPos(chunkX, chunkZ));
+                    }
+                }
+            }
+        }
+
+        for (ChunkPos chunkPos : chunks) {
+            LevelChunk chunk = level.getChunkSource()
+                    .getChunk(chunkPos.x, chunkPos.z, ChunkStatus.FULL, false);
+            if (chunk == null) {
+                continue;
+            }
+            for (BlockEntity entity : chunk.getBlockEntities().values()) {
+                if (!(entity instanceof RedstoneLinkBlockEntity link)) {
                     continue;
                 }
-                LevelChunk chunk = level.getChunkSource()
-                        .getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
-                if (chunk == null) {
+                BlockPos pos = entity.getBlockPos();
+                BlockState state = level.getBlockState(pos);
+                if (!(state.getBlock() instanceof RedstoneLinkBlock)) {
                     continue;
                 }
-                for (BlockEntity entity : chunk.getBlockEntities().values()) {
-                    if (!(entity instanceof RedstoneLinkBlockEntity link)) {
-                        continue;
-                    }
-                    BlockPos pos = entity.getBlockPos();
-                    BlockState state = level.getBlockState(pos);
-                    if (!(state.getBlock() instanceof RedstoneLinkBlock)) {
-                        continue;
-                    }
-                    Vec3 world = subLevel == null
-                            ? Vec3.atCenterOf(pos)
-                            : SableCompat.worldCenter(subLevel, pos, partial);
-                    if (world.distanceToSqr(playerWorld) > maxPlayerDistanceSq) {
-                        continue;
-                    }
-                    // A line requires both terminals to be mutually within Create's link range.
-                    if (world.distanceToSqr(targetWorld) > maxLinkDistanceSq) {
-                        continue;
-                    }
-                    Object channel = channelOf(link);
-                    if (!Objects.equals(targetChannel, channel)) {
-                        continue;
-                    }
-                    found.add(new LinkRef(pos, state.getValue(RedstoneLinkBlock.RECEIVER),
-                            subLevel, hasSignal(level, pos, state)));
+                Vec3 world = subLevel == null
+                        ? Vec3.atCenterOf(pos)
+                        : SableCompat.worldCenter(subLevel, pos, partial);
+                if (world.distanceToSqr(playerWorld) > maxPlayerDistanceSq) {
+                    continue;
                 }
+                // A line requires both terminals to be mutually within Create's link range.
+                if (world.distanceToSqr(targetWorld) > maxLinkDistanceSq) {
+                    continue;
+                }
+                Object channel = channelOf(link);
+                if (!Objects.equals(targetChannel, channel)) {
+                    continue;
+                }
+                found.add(new LinkRef(pos, state.getValue(RedstoneLinkBlock.RECEIVER),
+                        subLevel, hasSignal(level, pos, state)));
             }
         }
     }
