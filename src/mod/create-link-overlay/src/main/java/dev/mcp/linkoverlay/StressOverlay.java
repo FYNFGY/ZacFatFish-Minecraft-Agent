@@ -75,20 +75,16 @@ public final class StressOverlay {
 
         addNode(selected, null);
         enqueueNeighbors(selected);
-        // The native KineticNetwork map is authoritative for this network. It also exposes remote
-        // members (chain endpoints, large boiler shafts) that are not directly adjacent to the
-        // selected block. Clutch/disconnected networks have different native network objects.
+        // Do not seed the whole native map: Create keeps both sides of a clutch in the same
+        // KineticNetwork, so map seeding would bypass the clutch isolation check. Chain endpoints
+        // are the exception because their iron links can span air; seed only chain-drive nodes.
         if (network != null) {
             for (Map.Entry<KineticBlockEntity, Float> entry : network.members.entrySet()) {
-                if (entry.getKey() != null) {
-                    addNode(entry.getKey(), entry.getValue());
-                    enqueueNeighbors(entry.getKey());
-                }
-            }
-            for (KineticBlockEntity source : network.sources.keySet()) {
-                if (source != null) {
-                    addNode(source, network.members.get(source));
-                    enqueueNeighbors(source);
+                KineticBlockEntity member = entry.getKey();
+                if (member != null
+                        && member.getBlockState().getBlock() instanceof ChainDriveBlock) {
+                    addNode(member, entry.getValue());
+                    enqueueNeighbors(member);
                 }
             }
         }
