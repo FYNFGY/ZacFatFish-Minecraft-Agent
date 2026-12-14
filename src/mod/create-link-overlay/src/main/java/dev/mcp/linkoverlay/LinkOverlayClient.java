@@ -197,8 +197,9 @@ public final class LinkOverlayClient {
         BlockEntity mainEntity = mc.level.getBlockEntity(hitPos);
         if (mainState.getBlock() instanceof RedstoneLinkBlock
                 && mainEntity instanceof RedstoneLinkBlockEntity) {
+            ClientSubLevel owner = SableCompat.subLevelOf(mainEntity);
             return new LinkRef(hitPos, mainState.getValue(RedstoneLinkBlock.RECEIVER),
-                    null, hasSignal(mc.level, hitPos, mainState));
+                    owner, hasSignal(mc.level, hitPos, mainState));
         }
 
         if (!SableCompat.isLoaded()) {

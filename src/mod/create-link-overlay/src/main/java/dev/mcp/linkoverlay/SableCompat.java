@@ -3,9 +3,11 @@ package dev.mcp.linkoverlay;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.ryanhcode.sable.api.sublevel.ClientSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.joml.Matrix4d;
@@ -38,6 +40,19 @@ public final class SableCompat {
             return client.getAllSubLevels();
         }
         return List.of();
+    }
+
+    /**
+     * Sable stores sub-level chunks in the main ClientLevel's chunk source, so a block-entity
+     * lookup at plot coordinates can return a sub-level block with a null-looking owner. Ask
+     * Sable explicitly before treating it as a main-world block.
+     */
+    public static ClientSubLevel subLevelOf(BlockEntity entity) {
+        if (!isLoaded()) {
+            return null;
+        }
+        var access = Sable.HELPER.getContainingClient(entity);
+        return access instanceof ClientSubLevel subLevel ? subLevel : null;
     }
 
     public static Vec3 worldCenter(ClientSubLevel subLevel, BlockPos localPos, float partialTick) {
