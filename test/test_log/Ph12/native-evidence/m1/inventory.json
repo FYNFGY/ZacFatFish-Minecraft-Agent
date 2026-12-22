@@ -1,0 +1,145 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-22T09:20:34.460Z",
+  "command": "node test/m1-inventory.mjs",
+  "pass": 34,
+  "fail": 0,
+  "results": [
+    {
+      "name": "capacity: partial stack accepts 10 (dryRun)",
+      "ok": true
+    },
+    {
+      "name": "capacity: 10 partial + 0 slots cannot accept 11",
+      "ok": true
+    },
+    {
+      "name": "capacity dryRun did not craft",
+      "ok": true
+    },
+    {
+      "name": "full + no target: exit 1",
+      "ok": true
+    },
+    {
+      "name": "full + no target: both reasons",
+      "ok": true
+    },
+    {
+      "name": "full + no target: no collect_item job RPC",
+      "ok": true
+    },
+    {
+      "name": "full + target: inventory_full only",
+      "ok": true
+    },
+    {
+      "name": "full + target: no collect_item job RPC",
+      "ok": true
+    },
+    {
+      "name": "full + target: InfoTxt has INVENTORY_FULL",
+      "ok": true
+    },
+    {
+      "name": "capacity + no target: item_not_found_in_range",
+      "ok": true
+    },
+    {
+      "name": "capacity + no target: no collect_item job RPC",
+      "ok": true
+    },
+    {
+      "name": "success: jobId returned",
+      "ok": true
+    },
+    {
+      "name": "success: only requested id sent",
+      "ok": true
+    },
+    {
+      "name": "success: job result collected=3",
+      "ok": true
+    },
+    {
+      "name": "success: InfoTxt has INVENTORY + item",
+      "ok": true
+    },
+    {
+      "name": "partial: jobId returned",
+      "ok": true
+    },
+    {
+      "name": "partial: inventoryFull true",
+      "ok": true
+    },
+    {
+      "name": "partial: InfoTxt has INVENTORY_FULL",
+      "ok": true
+    },
+    {
+      "name": "craft full: immediate precondition",
+      "ok": true
+    },
+    {
+      "name": "craft full: downstream craft not called",
+      "ok": true
+    },
+    {
+      "name": "fish full: immediate precondition",
+      "ok": true
+    },
+    {
+      "name": "fish full: downstream fish not called",
+      "ok": true
+    },
+    {
+      "name": "loot_chest full: immediate precondition",
+      "ok": true
+    },
+    {
+      "name": "loot_chest full: downstream loot_chest not called",
+      "ok": true
+    },
+    {
+      "name": "trade_select full: immediate precondition",
+      "ok": true
+    },
+    {
+      "name": "trade_select full: downstream trade_select not called",
+      "ok": true
+    },
+    {
+      "name": "container_move full: immediate precondition",
+      "ok": true
+    },
+    {
+      "name": "container_move full: downstream container_move not called",
+      "ok": true
+    },
+    {
+      "name": "env_read full: alerts has inventory_full",
+      "ok": true
+    },
+    {
+      "name": "env_read full: InfoTxt has INVENTORY_FULL",
+      "ok": true
+    },
+    {
+      "name": "query_entities: total>=5",
+      "ok": true
+    },
+    {
+      "name": "query_entities: includes mob/item/boat/arrow",
+      "ok": true
+    },
+    {
+      "name": "query_entities: pos/bbox present",
+      "ok": true
+    },
+    {
+      "name": "query alias works",
+      "ok": true
+    }
+  ]
+}

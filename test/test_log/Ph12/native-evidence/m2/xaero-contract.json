@@ -1,0 +1,65 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-22T09:20:36.937Z",
+  "command": "node test/m2-xaero.mjs",
+  "pass": 14,
+  "fail": 0,
+  "results": [
+    {
+      "name": "map-status installed=true",
+      "ok": true
+    },
+    {
+      "name": "query_xaero_map Full a=8",
+      "ok": true
+    },
+    {
+      "name": "query_xaero_map 8x8 chunks = 128 blocks",
+      "ok": true
+    },
+    {
+      "name": "query_xaero_map path fixed",
+      "ok": true
+    },
+    {
+      "name": "query_xaero_map entities metadata",
+      "ok": true
+    },
+    {
+      "name": "query_xaero_map hillshade+contours",
+      "ok": true
+    },
+    {
+      "name": "query_xaero_map Layered y=64",
+      "ok": true
+    },
+    {
+      "name": "Layered missing y rejected",
+      "ok": true
+    },
+    {
+      "name": "a>16 rejected before bridge",
+      "ok": true
+    },
+    {
+      "name": "env_read MAP available",
+      "ok": true
+    },
+    {
+      "name": "map-status installed=false but available=true",
+      "ok": true
+    },
+    {
+      "name": "no Xaero -> generic map still works",
+      "ok": true
+    },
+    {
+      "name": "no Xaero -> map RPC is called",
+      "ok": true
+    },
+    {
+      "name": "env_read MAP no dependency",
+      "ok": true
+    }
+  ]
+}

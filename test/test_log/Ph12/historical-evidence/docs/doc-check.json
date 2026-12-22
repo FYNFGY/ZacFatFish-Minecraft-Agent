@@ -1,0 +1,257 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-09T15:33:26.675Z",
+  "checks": [
+    {
+      "name": "required docs/README.md",
+      "ok": true,
+      "detail": "docs/README.md"
+    },
+    {
+      "name": "required docs/00-overview/CLIENT-ARCHITECTURE.md",
+      "ok": true,
+      "detail": "docs/00-overview/CLIENT-ARCHITECTURE.md"
+    },
+    {
+      "name": "required docs/00-overview/STANDALONE-CLIENT.md",
+      "ok": true,
+      "detail": "docs/00-overview/STANDALONE-CLIENT.md"
+    },
+    {
+      "name": "required docs/00-overview/LAUNCHER.md",
+      "ok": true,
+      "detail": "docs/00-overview/LAUNCHER.md"
+    },
+    {
+      "name": "required docs/00-overview/DEBUGGER.md",
+      "ok": true,
+      "detail": "docs/00-overview/DEBUGGER.md"
+    },
+    {
+      "name": "required docs/00-overview/MOD-PACKAGES.md",
+      "ok": true,
+      "detail": "docs/00-overview/MOD-PACKAGES.md"
+    },
+    {
+      "name": "required docs/00-overview/MEMORY.md",
+      "ok": true,
+      "detail": "docs/00-overview/MEMORY.md"
+    },
+    {
+      "name": "required docs/00-overview/Mission.md",
+      "ok": true,
+      "detail": "docs/00-overview/Mission.md"
+    },
+    {
+      "name": "required docs/ph10/README.md",
+      "ok": true,
+      "detail": "docs/ph10/README.md"
+    },
+    {
+      "name": "required skills/zff-client/SKILL.md",
+      "ok": true,
+      "detail": "skills/zff-client/SKILL.md"
+    },
+    {
+      "name": "required skills/zff-client/references/TOOL-PROTOCOL.md",
+      "ok": true,
+      "detail": "skills/zff-client/references/TOOL-PROTOCOL.md"
+    },
+    {
+      "name": "required skills/zff-client/references/TOOL-CATALOG.md",
+      "ok": true,
+      "detail": "skills/zff-client/references/TOOL-CATALOG.md"
+    },
+    {
+      "name": "required skills/zff-client/references/CLI-REPL.md",
+      "ok": true,
+      "detail": "skills/zff-client/references/CLI-REPL.md"
+    },
+    {
+      "name": "required skills/zff-client/references/AI-PLAYER-MANUAL.md",
+      "ok": true,
+      "detail": "skills/zff-client/references/AI-PLAYER-MANUAL.md"
+    },
+    {
+      "name": "tool docs moved out of docs/00-overview/TOOL-PROTOCOL.md",
+      "ok": true,
+      "detail": "docs/00-overview/TOOL-PROTOCOL.md"
+    },
+    {
+      "name": "tool docs moved out of docs/00-overview/CLI-REPL.md",
+      "ok": true,
+      "detail": "docs/00-overview/CLI-REPL.md"
+    },
+    {
+      "name": "tool docs moved out of docs/00-overview/AI PLAYER MANUEL.md",
+      "ok": true,
+      "detail": "docs/00-overview/AI PLAYER MANUEL.md"
+    },
+    {
+      "name": "tool docs moved out of docs/10-tools/TOOL-CATALOG.md",
+      "ok": true,
+      "detail": "docs/10-tools/TOOL-CATALOG.md"
+    },
+    {
+      "name": "catalog 129 primitives",
+      "ok": true,
+      "detail": "129"
+    },
+    {
+      "name": "catalog doc lists 129",
+      "ok": true,
+      "detail": "skills/zff-client/references/TOOL-CATALOG.md"
+    },
+    {
+      "name": "catalog doc lists root wait_event",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog doc lists action/perception/base",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "docs/README.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "docs/00-overview/CLIENT-ARCHITECTURE.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "docs/00-overview/STANDALONE-CLIENT.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "docs/00-overview/MEMORY.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "docs/00-overview/Mission.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skills/zff-client/references/TOOL-PROTOCOL.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skills/zff-client/references/TOOL-CATALOG.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skills/zff-client/references/CLI-REPL.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skills/zff-client/references/AI-PLAYER-MANUAL.md has no mcp__mc__",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "docs/README.md link 00-overview/CLIENT-ARCHITECTURE.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\00-overview\\CLIENT-ARCHITECTURE.md"
+    },
+    {
+      "name": "docs/README.md link 00-overview/STANDALONE-CLIENT.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\00-overview\\STANDALONE-CLIENT.md"
+    },
+    {
+      "name": "docs/README.md link 00-overview/LAUNCHER.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\00-overview\\LAUNCHER.md"
+    },
+    {
+      "name": "docs/README.md link 00-overview/DEBUGGER.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\00-overview\\DEBUGGER.md"
+    },
+    {
+      "name": "docs/README.md link 00-overview/MOD-PACKAGES.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\00-overview\\MOD-PACKAGES.md"
+    },
+    {
+      "name": "docs/README.md link 00-overview/MEMORY.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\00-overview\\MEMORY.md"
+    },
+    {
+      "name": "docs/README.md link 00-overview/Mission.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\00-overview\\Mission.md"
+    },
+    {
+      "name": "docs/README.md link ph10/README.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\ph10\\README.md"
+    },
+    {
+      "name": "docs/README.md link ph11/README.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\docs\\ph11\\README.md"
+    },
+    {
+      "name": "docs/README.md link ../README.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\README.md"
+    },
+    {
+      "name": "docs/README.md link ../skills/zff-client/SKILL.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\SKILL.md"
+    },
+    {
+      "name": "docs/README.md link ../skills/zff-client/references/TOOL-PROTOCOL.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\references\\TOOL-PROTOCOL.md"
+    },
+    {
+      "name": "docs/README.md link ../skills/zff-client/references/TOOL-CATALOG.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\references\\TOOL-CATALOG.md"
+    },
+    {
+      "name": "docs/README.md link ../skills/zff-client/references/CLI-REPL.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\references\\CLI-REPL.md"
+    },
+    {
+      "name": "docs/README.md link ../skills/zff-client/references/AI-PLAYER-MANUAL.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\references\\AI-PLAYER-MANUAL.md"
+    },
+    {
+      "name": "skills/zff-client/SKILL.md link references/TOOL-PROTOCOL.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\references\\TOOL-PROTOCOL.md"
+    },
+    {
+      "name": "skills/zff-client/SKILL.md link references/TOOL-CATALOG.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\references\\TOOL-CATALOG.md"
+    },
+    {
+      "name": "skills/zff-client/SKILL.md link references/CLI-REPL.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\references\\CLI-REPL.md"
+    },
+    {
+      "name": "skills/zff-client/SKILL.md link references/AI-PLAYER-MANUAL.md",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\skills\\zff-client\\references\\AI-PLAYER-MANUAL.md"
+    }
+  ],
+  "failures": []
+}

@@ -1,28 +1,24 @@
-# Dependencies / local runtime
-node_modules/
-runtime/
-.selfcheck-tmp/
-.zff-client/
-*.log
+# Node dependencies and local build outputs
+development/src/node_modules/
+development/src/.gradle/
+development/src/build/
+development/src/**/build/
+development/src/**/.gradle/
 
-# Large test environments and historical evidence
-test/env/
-test/evidence/
-evidence/
-ph7-env/
-MCP-GitHub Release/
+# Local test environments (document them in README, never commit game instances/secrets)
+test/test_env/*
+!test/test_env/README.md
 
-# Build caches/outputs
-src/**/.gradle/
-src/**/build/
-src/mod/mod-mdk/.gradle/
-src/mod/mod-mdk/build/
-**/*.class
+# Runtime state
+development/src/runtime/
+test/test_env/runtime/
 
-# Runtime binaries (shipped in release/, not source)
-src/client/bin/node.exe
-src/client/bin/*.exe
+# Release: packaged artifacts are versioned, unpacked copies are local-only
+development/release/*/client/
+development/release/*/zff-mc-plugin/
 
-# Release products are local artifacts; keep only the release README in git.
-release/*
-!release/README.md
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

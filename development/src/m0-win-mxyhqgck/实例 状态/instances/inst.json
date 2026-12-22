@@ -1,0 +1,11 @@
+{
+  "protocol": 1,
+  "port": 52632,
+  "token": "win-token",
+  "gameDir": "D:\\mc\\ZFF MC Agent Development\\development\\src\\m0-win-mxyhqgck\\游戏 目录",
+  "loader": "NeoForge",
+  "mcVersion": "1.21.1",
+  "bridgeVersion": "0.2.0-test",
+  "started": 1797931054922,
+  "heartbeatAt": 1797931064922
+}

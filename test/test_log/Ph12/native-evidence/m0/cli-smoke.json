@@ -1,0 +1,194 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-22T09:20:29.244Z",
+  "command": "node test/m0-cli-smoke.mjs",
+  "pass": 46,
+  "fail": 0,
+  "results": [
+    {
+      "name": "version exit 0",
+      "ok": true
+    },
+    {
+      "name": "version pure JSON",
+      "ok": true
+    },
+    {
+      "name": "version tools=129",
+      "ok": true
+    },
+    {
+      "name": "version manual exists",
+      "ok": true
+    },
+    {
+      "name": "tool list exit 0",
+      "ok": true
+    },
+    {
+      "name": "tool list count=129",
+      "ok": true
+    },
+    {
+      "name": "tool list contains get_state",
+      "ok": true
+    },
+    {
+      "name": "tool schema exit 0",
+      "ok": true
+    },
+    {
+      "name": "tool schema required x/y/z",
+      "ok": true
+    },
+    {
+      "name": "clients exit 0",
+      "ok": true
+    },
+    {
+      "name": "clients count=1",
+      "ok": true
+    },
+    {
+      "name": "clients username filled",
+      "ok": true
+    },
+    {
+      "name": "clients token never printed",
+      "ok": true
+    },
+    {
+      "name": "clients no client exit 2",
+      "ok": true
+    },
+    {
+      "name": "clients no client error=not_connected",
+      "ok": true
+    },
+    {
+      "name": "clients no client pure JSON",
+      "ok": true
+    },
+    {
+      "name": "no client + bad tool exit 3",
+      "ok": true
+    },
+    {
+      "name": "no client + bad args exit 3",
+      "ok": true
+    },
+    {
+      "name": "get_state exit 0",
+      "ok": true
+    },
+    {
+      "name": "get_state player.name",
+      "ok": true
+    },
+    {
+      "name": "get_state result.infoTxt is []",
+      "ok": true
+    },
+    {
+      "name": "get_state pure JSON",
+      "ok": true
+    },
+    {
+      "name": "get_state stderr has no token",
+      "ok": true
+    },
+    {
+      "name": "path_to exit 0",
+      "ok": true
+    },
+    {
+      "name": "path_to returns jobId",
+      "ok": true
+    },
+    {
+      "name": "unknown tool exit 3",
+      "ok": true
+    },
+    {
+      "name": "unknown tool error=unknown_tool",
+      "ok": true
+    },
+    {
+      "name": "bad args exit 3",
+      "ok": true
+    },
+    {
+      "name": "bad args error=invalid_args",
+      "ok": true
+    },
+    {
+      "name": "missing required exit 3",
+      "ok": true
+    },
+    {
+      "name": "missing required error=invalid_args",
+      "ok": true
+    },
+    {
+      "name": "--args-file exit 0",
+      "ok": true
+    },
+    {
+      "name": "--args-file result ok",
+      "ok": true
+    },
+    {
+      "name": "multi clients exit 0 (list succeeded)",
+      "ok": true
+    },
+    {
+      "name": "multi clients count=2",
+      "ok": true
+    },
+    {
+      "name": "multi clients selection ambiguous",
+      "ok": true
+    },
+    {
+      "name": "multi tool call exit 2",
+      "ok": true
+    },
+    {
+      "name": "multi tool call error=multiple_instances",
+      "ok": true
+    },
+    {
+      "name": "--instance b exit 0",
+      "ok": true
+    },
+    {
+      "name": "--instance b selected",
+      "ok": true
+    },
+    {
+      "name": "manual digest exit 0",
+      "ok": true
+    },
+    {
+      "name": "manual digest has sections",
+      "ok": true
+    },
+    {
+      "name": "manual section 下矿/远征准备 non-empty",
+      "ok": true
+    },
+    {
+      "name": "status exit 0",
+      "ok": true
+    },
+    {
+      "name": "status connected",
+      "ok": true
+    },
+    {
+      "name": "status legacyPortsOpen=false",
+      "ok": true
+    }
+  ],
+  "stateDir": "C:\\Users\\ALIENW~1\\AppData\\Local\\Temp\\zff-cli-BJ8ZGb\\state-main"
+}
