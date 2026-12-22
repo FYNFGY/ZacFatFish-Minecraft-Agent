@@ -1,0 +1,521 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-09T15:33:15.162Z",
+  "command": "node test/m0-windows-smoke.mjs",
+  "pass": 16,
+  "fail": 0,
+  "powershell5": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+  "powershell7": "skipped_not_installed",
+  "rows": [
+    {
+      "name": "node CLI: spaces/Chinese path exit 0",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "node CLI: stdout JSON",
+      "ok": true,
+      "detail": {
+        "name": "ParityBot",
+        "x": 10.5,
+        "y": 64,
+        "z": -3.5,
+        "yaw": 12.5,
+        "pitch": -3,
+        "blockX": 10,
+        "blockY": 64,
+        "blockZ": -4,
+        "health": 20,
+        "maxHealth": 20,
+        "food": 20,
+        "saturation": 5,
+        "xpLevel": 3,
+        "xpProgress": 0.5,
+        "onGround": true,
+        "inWater": false,
+        "underWater": false,
+        "sleeping": false,
+        "bedPos": null,
+        "sleepTimer": 0,
+        "air": 300,
+        "maxAir": 300,
+        "blockLight": 15,
+        "skyLight": 15,
+        "headBlockLight": 15,
+        "fluidAtFeet": null,
+        "fluidAtFeetSource": null,
+        "dimension": "minecraft:overworld",
+        "selectedSlot": 0,
+        "mainHand": {
+          "id": "minecraft:stone_pickaxe",
+          "count": 1,
+          "durability": 100
+        },
+        "gameMode": "survival",
+        "alive": true,
+        "inventory": {
+          "usedSlots": 2,
+          "freeSlots": 34,
+          "items": [
+            {
+              "id": "minecraft:stone",
+              "count": 12,
+              "slot": 0
+            },
+            {
+              "id": "minecraft:bread",
+              "count": 3,
+              "slot": 1
+            }
+          ],
+          "hotbar": [
+            {
+              "id": "minecraft:stone_pickaxe",
+              "count": 1,
+              "slot": 0
+            },
+            {
+              "id": "minecraft:stone",
+              "count": 12,
+              "slot": 1
+            },
+            {
+              "id": "minecraft:bread",
+              "count": 3,
+              "slot": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "node CLI: workspace echoed",
+      "ok": true,
+      "detail": "D:\\mc\\MCP Development\\m0-win-mxgaf958\\中文 工作 目录"
+    },
+    {
+      "name": "node CLI: no token in stderr",
+      "ok": true
+    },
+    {
+      "name": "cmd shim: version exit 0",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cmd shim: pure JSON",
+      "ok": true,
+      "detail": {
+        "shimJson": {
+          "ok": true,
+          "name": "zff-mc",
+          "version": "0.1.0",
+          "runtimeVersion": "0.2.0-m2",
+          "protocol": 1,
+          "node": "v22.19.0",
+          "platform": "win32",
+          "arch": "x64",
+          "pluginRoot": "D:\\mc\\zff-mc",
+          "workspace": "D:\\mc\\MCP Development",
+          "tools": 135,
+          "manual": {
+            "path": "D:\\mc\\zff-mc\\AI PLAYER MANUEL.md",
+            "version": "2b0549f4ad0b",
+            "bytes": 13048
+          }
+        },
+        "stderr": ""
+      }
+    },
+    {
+      "name": "cmd shim: call exit 0",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cmd shim: call JSON",
+      "ok": true,
+      "detail": {
+        "name": "ParityBot",
+        "x": 10.5,
+        "y": 64,
+        "z": -3.5,
+        "yaw": 12.5,
+        "pitch": -3,
+        "blockX": 10,
+        "blockY": 64,
+        "blockZ": -4,
+        "health": 20,
+        "maxHealth": 20,
+        "food": 20,
+        "saturation": 5,
+        "xpLevel": 3,
+        "xpProgress": 0.5,
+        "onGround": true,
+        "inWater": false,
+        "underWater": false,
+        "sleeping": false,
+        "bedPos": null,
+        "sleepTimer": 0,
+        "air": 300,
+        "maxAir": 300,
+        "blockLight": 15,
+        "skyLight": 15,
+        "headBlockLight": 15,
+        "fluidAtFeet": null,
+        "fluidAtFeetSource": null,
+        "dimension": "minecraft:overworld",
+        "selectedSlot": 0,
+        "mainHand": {
+          "id": "minecraft:stone_pickaxe",
+          "count": 1,
+          "durability": 100
+        },
+        "gameMode": "survival",
+        "alive": true,
+        "inventory": {
+          "usedSlots": 2,
+          "freeSlots": 34,
+          "items": [
+            {
+              "id": "minecraft:stone",
+              "count": 12,
+              "slot": 0
+            },
+            {
+              "id": "minecraft:bread",
+              "count": 3,
+              "slot": 1
+            }
+          ],
+          "hotbar": [
+            {
+              "id": "minecraft:stone_pickaxe",
+              "count": 1,
+              "slot": 0
+            },
+            {
+              "id": "minecraft:stone",
+              "count": 12,
+              "slot": 1
+            },
+            {
+              "id": "minecraft:bread",
+              "count": 3,
+              "slot": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PowerShell 5.1: exit 0",
+      "ok": true,
+      "detail": {
+        "code": 0,
+        "stderr": "[chat] rules loaded: enabled=true matcher=\"^鱼\"\n[interrupts] config loaded cooldowns={\"chat\":10,\"damage\":5,\"hunger\":30,\"fall\":30,\"inventory_full\":30}\n"
+      }
+    },
+    {
+      "name": "PowerShell 5.1: JSON result",
+      "ok": true,
+      "detail": {
+        "json": {
+          "ok": true,
+          "result": {
+            "ok": true,
+            "player": {
+              "name": "ParityBot",
+              "x": 10.5,
+              "y": 64,
+              "z": -3.5,
+              "yaw": 12.5,
+              "pitch": -3,
+              "blockX": 10,
+              "blockY": 64,
+              "blockZ": -4,
+              "health": 20,
+              "maxHealth": 20,
+              "food": 20,
+              "saturation": 5,
+              "xpLevel": 3,
+              "xpProgress": 0.5,
+              "onGround": true,
+              "inWater": false,
+              "underWater": false,
+              "sleeping": false,
+              "bedPos": null,
+              "sleepTimer": 0,
+              "air": 300,
+              "maxAir": 300,
+              "blockLight": 15,
+              "skyLight": 15,
+              "headBlockLight": 15,
+              "fluidAtFeet": null,
+              "fluidAtFeetSource": null,
+              "dimension": "minecraft:overworld",
+              "selectedSlot": 0,
+              "mainHand": {
+                "id": "minecraft:stone_pickaxe",
+                "count": 1,
+                "durability": 100
+              },
+              "gameMode": "survival",
+              "alive": true,
+              "inventory": {
+                "usedSlots": 2,
+                "freeSlots": 34,
+                "items": [
+                  {
+                    "id": "minecraft:stone",
+                    "count": 12,
+                    "slot": 0
+                  },
+                  {
+                    "id": "minecraft:bread",
+                    "count": 3,
+                    "slot": 1
+                  }
+                ],
+                "hotbar": [
+                  {
+                    "id": "minecraft:stone_pickaxe",
+                    "count": 1,
+                    "slot": 0
+                  },
+                  {
+                    "id": "minecraft:stone",
+                    "count": 12,
+                    "slot": 1
+                  },
+                  {
+                    "id": "minecraft:bread",
+                    "count": 3,
+                    "slot": 2
+                  }
+                ]
+              }
+            },
+            "world": {
+              "dimension": "minecraft:overworld",
+              "timeOfDay": 6000,
+              "day": 3,
+              "isDay": true,
+              "moonPhase": 0,
+              "time": 123456,
+              "weather": "clear",
+              "raining": false,
+              "thundering": false,
+              "difficulty": "normal",
+              "playerCount": 1,
+              "server": "fake"
+            },
+            "screen": null,
+            "damage": [],
+            "ghostCount": 0,
+            "ghostEvents": [],
+            "bridge": {
+              "version": "0.2.0-test",
+              "protocol": 1
+            },
+            "infoTxt": []
+          },
+          "meta": {
+            "instance": "ParityBot",
+            "instanceId": "inst",
+            "port": 53346,
+            "username": "ParityBot",
+            "inWorld": true,
+            "workspace": "D:\\mc\\MCP Development\\m0-win-mxgaf958\\中文 工作 目录",
+            "tool": "get_state",
+            "ms": 47
+          }
+        },
+        "stdout": "{\"ok\":true,\"result\":{\"ok\":true,\"player\":{\"name\":\"ParityBot\",\"x\":10.5,\"y\":64,\"z\":-3.5,\"yaw\":12.5,\"pitch\":-3,\"blockX\":10,\"blockY\":64,\"blockZ\":-4,\"health\":20,\"maxHealth\":20,\"food\":20,\"saturation\":5,\"xpLevel\":3,\"xpProgress\":0.5,\"onGround\":true,\"inWater\":false,\"underWater\":false,\"sleeping\":false,\"bedPos\""
+      }
+    },
+    {
+      "name": "PowerShell 5.1 inline --args: exit 0",
+      "ok": true,
+      "detail": {
+        "code": 0,
+        "stdout": "{\"ok\":true,\"result\":{\"ok\":true,\"player\":{\"name\":\"ParityBot\",\"x\":10.5,\"y\":64,\"z\":-3.5,\"yaw\":12.5,\"pitch\":-3,\"blockX\":10,\"blockY\":64,\"blockZ\":-4,\"health\":20,\"maxHealth\":20,\"food\":20,\"saturation\":5,\"xpLevel\":3,\"xpProgress\":0.5,\"onGround\":true,\"inWater\":false,\"underWater\":false,\"sleeping\":false,\"bedPos\"",
+        "stderr": "[chat] rules loaded: enabled=true matcher=\"^鱼\"\n[interrupts] config loaded cooldowns={\"chat\":10,\"damage\":5,\"hunger\":30,\"fall\":30,\"inventory_full\":30}\n"
+      }
+    },
+    {
+      "name": "PowerShell 5.1 inline --args: JSON result",
+      "ok": true,
+      "detail": {
+        "json": {
+          "ok": true,
+          "result": {
+            "ok": true,
+            "player": {
+              "name": "ParityBot",
+              "x": 10.5,
+              "y": 64,
+              "z": -3.5,
+              "yaw": 12.5,
+              "pitch": -3,
+              "blockX": 10,
+              "blockY": 64,
+              "blockZ": -4,
+              "health": 20,
+              "maxHealth": 20,
+              "food": 20,
+              "saturation": 5,
+              "xpLevel": 3,
+              "xpProgress": 0.5,
+              "onGround": true,
+              "inWater": false,
+              "underWater": false,
+              "sleeping": false,
+              "bedPos": null,
+              "sleepTimer": 0,
+              "air": 300,
+              "maxAir": 300,
+              "blockLight": 15,
+              "skyLight": 15,
+              "headBlockLight": 15,
+              "fluidAtFeet": null,
+              "fluidAtFeetSource": null,
+              "dimension": "minecraft:overworld",
+              "selectedSlot": 0,
+              "mainHand": {
+                "id": "minecraft:stone_pickaxe",
+                "count": 1,
+                "durability": 100
+              },
+              "gameMode": "survival",
+              "alive": true,
+              "inventory": {
+                "usedSlots": 2,
+                "freeSlots": 34,
+                "items": [
+                  {
+                    "id": "minecraft:stone",
+                    "count": 12,
+                    "slot": 0
+                  },
+                  {
+                    "id": "minecraft:bread",
+                    "count": 3,
+                    "slot": 1
+                  }
+                ],
+                "hotbar": [
+                  {
+                    "id": "minecraft:stone_pickaxe",
+                    "count": 1,
+                    "slot": 0
+                  },
+                  {
+                    "id": "minecraft:stone",
+                    "count": 12,
+                    "slot": 1
+                  },
+                  {
+                    "id": "minecraft:bread",
+                    "count": 3,
+                    "slot": 2
+                  }
+                ]
+              }
+            },
+            "world": {
+              "dimension": "minecraft:overworld",
+              "timeOfDay": 6000,
+              "day": 3,
+              "isDay": true,
+              "moonPhase": 0,
+              "time": 123456,
+              "weather": "clear",
+              "raining": false,
+              "thundering": false,
+              "difficulty": "normal",
+              "playerCount": 1,
+              "server": "fake"
+            },
+            "screen": null,
+            "damage": [],
+            "ghostCount": 0,
+            "ghostEvents": [],
+            "bridge": {
+              "version": "0.2.0-test",
+              "protocol": 1
+            },
+            "infoTxt": []
+          },
+          "meta": {
+            "instance": "ParityBot",
+            "instanceId": "inst",
+            "port": 53346,
+            "username": "ParityBot",
+            "inWorld": true,
+            "workspace": "D:\\mc\\MCP Development\\m0-win-mxgaf958\\中文 工作 目录",
+            "tool": "get_state",
+            "ms": 44
+          }
+        },
+        "stdout": "{\"ok\":true,\"result\":{\"ok\":true,\"player\":{\"name\":\"ParityBot\",\"x\":10.5,\"y\":64,\"z\":-3.5,\"yaw\":12.5,\"pitch\":-3,\"blockX\":10,\"blockY\":64,\"blockZ\":-4,\"health\":20,\"maxHealth\":20,\"food\":20,\"saturation\":5,\"xpLevel\":3,\"xpProgress\":0.5,\"onGround\":true,\"inWater\":false,\"underWater\":false,\"sleeping\":false,\"bedPos\""
+      }
+    },
+    {
+      "name": "PowerShell 7: not installed (skipped)",
+      "ok": true,
+      "skipped": "pwsh7_not_installed"
+    },
+    {
+      "name": "no PATH + ZFF_MC_NODE: exit 0",
+      "ok": true,
+      "detail": {
+        "code": 0,
+        "stdout": "{\"ok\":true,\"name\":\"zff-mc\",\"version\":\"0.1.0\",\"runtimeVersion\":\"0.2.0-m2\",\"protocol\":1,\"node\":\"v22.19.0\",\"platform\":\"win32\",\"arch\":\"x64\",\"pluginRoot\":\"D:\\\\mc\\\\zff-mc\",\"workspace\":\"D:\\\\mc\\\\MCP Development\",\"tools\":135,\"manual\":{\"path\":\"D:\\\\mc\\\\zff-mc\\\\AI PLAYER MANUEL.md\",\"version\":\"2b0549f4ad0b\",\"byt",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "no PATH + ZFF_MC_NODE: JSON",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "name": "zff-mc",
+        "version": "0.1.0",
+        "runtimeVersion": "0.2.0-m2",
+        "protocol": 1,
+        "node": "v22.19.0",
+        "platform": "win32",
+        "arch": "x64",
+        "pluginRoot": "D:\\mc\\zff-mc",
+        "workspace": "D:\\mc\\MCP Development",
+        "tools": 135,
+        "manual": {
+          "path": "D:\\mc\\zff-mc\\AI PLAYER MANUEL.md",
+          "version": "2b0549f4ad0b",
+          "bytes": 13048
+        }
+      }
+    },
+    {
+      "name": "no PATH + no node: exit 3",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "no PATH + no node: JSON error",
+      "ok": true,
+      "detail": {
+        "stdout": "{\"ok\":false,\"error\":\"node_not_found\",\"message\":\"node.exe not found; set ZFF_MC_NODE or install Node.js 22+\",\"code\":3}\r\n",
+        "stderr": ""
+      }
+    }
+  ],
+  "paths": {
+    "root": "D:\\mc\\MCP Development\\m0-win-mxgaf958",
+    "workspace": "D:\\mc\\MCP Development\\m0-win-mxgaf958\\中文 工作 目录",
+    "stateDir": "D:\\mc\\MCP Development\\m0-win-mxgaf958\\实例 状态",
+    "gameDir": "D:\\mc\\MCP Development\\m0-win-mxgaf958\\游戏 目录",
+    "argsFile": "D:\\mc\\MCP Development\\m0-win-mxgaf958\\参数 文件.json"
+  }
+}

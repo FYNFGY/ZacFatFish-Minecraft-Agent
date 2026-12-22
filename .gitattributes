@@ -1,0 +1,6 @@
+# Keep binary artifacts from being line-ending converted
+*.jar binary
+*.zip binary
+*.png binary
+*.exe binary
+*.node binary

@@ -1,0 +1,50 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-22T09:20:39.774Z",
+  "command": "node test/m0-plugin-gate.mjs",
+  "pass": 12,
+  "fail": 0,
+  "spawnCalls": [
+    {
+      "file": "D:\\Node\\node.exe",
+      "args": [
+        "D:\\mc\\ZFF MC Agent Development\\development\\src\\src\\plugin\\zff-mc\\src\\cli.mjs",
+        "clients",
+        "--json",
+        "--workspace",
+        "C:\\Users\\ALIENW~1\\AppData\\Local\\Temp\\zff-gate-8dWwFM\\workspace"
+      ]
+    },
+    {
+      "file": "D:\\Node\\node.exe",
+      "args": [
+        "D:\\mc\\ZFF MC Agent Development\\development\\src\\src\\plugin\\zff-mc\\src\\cli.mjs",
+        "status",
+        "--json",
+        "--workspace",
+        "C:\\Users\\ALIENW~1\\AppData\\Local\\Temp\\zff-gate-8dWwFM\\workspace"
+      ]
+    },
+    {
+      "file": "D:\\Node\\node.exe",
+      "args": [
+        "D:\\mc\\ZFF MC Agent Development\\development\\src\\src\\plugin\\zff-mc\\src\\cli.mjs",
+        "clients",
+        "--json",
+        "--workspace",
+        "C:\\Users\\ALIENW~1\\AppData\\Local\\Temp\\zff-gate-8dWwFM\\workspace"
+      ]
+    },
+    {
+      "file": "D:\\Node\\node.exe",
+      "args": [
+        "D:\\mc\\ZFF MC Agent Development\\development\\src\\src\\plugin\\zff-mc\\src\\cli.mjs",
+        "clients",
+        "--json",
+        "--workspace",
+        "C:\\Users\\ALIENW~1\\AppData\\Local\\Temp\\zff-gate-8dWwFM\\workspace"
+      ]
+    }
+  ],
+  "registeredGameTools": 140
+}
