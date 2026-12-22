@@ -16,6 +16,7 @@
 - [Ph11/README.md](Ph11/README.md) — Ph11 状态/结果/工具契约设计
 - [Ph12/README.md](Ph12/README.md) — Ph12 仓库结构迁移与收尾
 - [Ph12/2026-12-22.md](Ph12/2026-12-22.md) — Ph12 开发日志
+- [Ph12 release](../release/Ph12/README.md) — Ph12 编译产物与校验
 - [../readme.md](../readme.md) — 项目入口
 
 ## 工具使用文档（已迁入 skill）
