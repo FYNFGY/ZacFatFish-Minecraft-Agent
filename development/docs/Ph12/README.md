@@ -1,4 +1,4 @@
-# Ph12 Phase Report — 仓库结构迁移与收尾
+﻿# Ph12 Phase Report — 仓库结构迁移与收尾
 
 - Phase: **Ph12**
 - Status: **closed**
@@ -53,7 +53,7 @@
 ## 验证结果
 
 - `node test/run-all.mjs`: **39/39 suites passed**
-- `node scripts/check-docs.mjs`: **55/55 checks passed**
+- `node scripts/check-docs.mjs`: **56/56 checks passed**
 - `node scripts/build-release.mjs`: 成功生成 Bridge jar、client zip、plugin zip 和 manifest
 - 完整证据：`test/test_log/Ph12/`
 

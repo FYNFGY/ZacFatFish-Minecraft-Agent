@@ -57,7 +57,7 @@ node scripts/check-docs.mjs
 Result:
 
 ```text
-docs check: 55/55 passed
+docs check: 56/56 passed
 ```
 
 Evidence: [doc-check.json](doc-check.json)

@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-22T09:20:58.227Z",
+  "generatedAt": "2026-12-22T09:23:15.905Z",
   "checks": [
     {
       "name": "required docs/README.md",
@@ -226,6 +226,11 @@
       "name": "docs/README.md link Ph12/2026-12-22.md",
       "ok": true,
       "detail": "D:\\mc\\ZFF MC Agent Development\\development\\docs\\Ph12\\2026-12-22.md"
+    },
+    {
+      "name": "docs/README.md link ../release/Ph12/README.md",
+      "ok": true,
+      "detail": "D:\\mc\\ZFF MC Agent Development\\development\\release\\Ph12\\README.md"
     },
     {
       "name": "docs/README.md link ../readme.md",
